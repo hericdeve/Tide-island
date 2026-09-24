@@ -23,6 +23,51 @@ PagePanel {
         { "label": "Home", "value": 0 },
         { "label": "Remember Last", "value": 1 }
     ]
+    readonly property var commandPresetOptions: [
+        { "label": "Control Center", "value": "library" },
+        { "label": "Clipboard History", "value": "clipboard" },
+        { "label": "Weather Forecast", "value": "weather" },
+        { "label": "Calendar", "value": "calendar" },
+        { "label": "Expanded Player", "value": "expanded" },
+        { "label": "Notification Center", "value": "notifications" },
+        { "label": "Desktop Overview", "value": "overview" },
+        { "label": "Power Menu", "value": "power" },
+        { "label": "Application Launcher", "value": "launcher" },
+        { "label": "Wallpaper Picker", "value": "wallpaper" },
+        { "label": "File Shelf", "value": "fileshelf" },
+        { "label": "Settings App", "value": "settings" },
+        { "label": "Live Lyrics", "value": "toggleLyrics" },
+        { "label": "Custom Command...", "value": "__custom__" }
+    ]
+
+    function presetIndexForCommand(cmd, fallback) {
+        const trimmed = String(cmd || "").trim().toLowerCase();
+        if (!trimmed) {
+            const fallbackTrimmed = String(fallback || "").trim().toLowerCase();
+            if (!fallbackTrimmed) {
+                return root.commandPresetOptions.length - 1;
+            }
+            return presetIndexForCommand(fallback, "");
+        }
+        for (let i = 0; i < root.commandPresetOptions.length - 1; i++) {
+            const optVal = root.commandPresetOptions[i].value.toLowerCase();
+            if (trimmed === optVal) return i;
+            if (optVal === "library" && (trimmed === "widget_library" || trimmed === "togglelibrary" || trimmed === "openlibrary")) return i;
+            if (optVal === "clipboard" && (trimmed === "toggleclipboard" || trimmed === "openclipboard" || trimmed === "showclipboard")) return i;
+            if (optVal === "weather" && (trimmed === "toggleweather" || trimmed === "openweather" || trimmed === "showweather")) return i;
+            if (optVal === "calendar" && (trimmed === "togglecalendar" || trimmed === "opencalendar" || trimmed === "showcalendar")) return i;
+            if (optVal === "expanded" && (trimmed === "expandedplayer" || trimmed === "toggleexpanded" || trimmed === "openexpanded")) return i;
+            if (optVal === "notifications" && (trimmed === "notification_center" || trimmed === "togglenotifications" || trimmed === "opennotificationcenter")) return i;
+            if (optVal === "overview" && (trimmed === "toggleoverview" || trimmed === "openoverview")) return i;
+            if (optVal === "power" && (trimmed === "powermenu" || trimmed === "togglepower" || trimmed === "togglepowermenu")) return i;
+            if (optVal === "launcher" && (trimmed === "applauncher" || trimmed === "applicationlauncher" || trimmed === "togglelauncher")) return i;
+            if (optVal === "wallpaper" && (trimmed === "wallpaperpicker" || trimmed === "togglewallpaper")) return i;
+            if (optVal === "fileshelf" && (trimmed === "shelf" || trimmed === "togglefileshelf" || trimmed === "toggleshelf")) return i;
+            if (optVal === "settings" && (trimmed === "opensettings" || trimmed === "config")) return i;
+            if (optVal === "togglelyrics" && (trimmed === "lyrics" || trimmed === "showlyrics")) return i;
+        }
+        return root.commandPresetOptions.length - 1;
+    }
 
     property int revision: 0
 
@@ -332,33 +377,21 @@ PagePanel {
 
                     SplitLine { width: parent.width }
 
-                    ConfigRow {
-                        title: "Right Click Command"
-                        description: "Internal command ('clipboard', 'weather', 'calendar', 'library', etc.) or shell command"
+                    CommandPickerRow {
+                        title: "Right Click Action"
+                        description: "Action or command executed when right-clicking the closed notch"
                         keyName: "notchRightClickCommand"
                         fallbackText: "library"
-                        numeric: false
                         width: parent.width
                     }
 
                     SplitLine { width: parent.width }
 
-                    ConfigRow {
-                        title: "Middle Click Command"
-                        description: "Internal command ('clipboard', 'weather', 'calendar', 'library', etc.) or shell command"
+                    CommandPickerRow {
+                        title: "Middle Click Action"
+                        description: "Action or command executed when middle-clicking the closed notch"
                         keyName: "notchMiddleClickCommand"
                         fallbackText: ""
-                        numeric: false
-                        width: parent.width
-                    }
-
-                    SplitLine { width: parent.width }
-
-                    ActionButtonRow {
-                        title: "Clipboard History"
-                        description: "Mouse button that toggles clipboard history"
-                        actionName: root.clipboardAction
-                        fallbackButton: 2
                         width: parent.width
                     }
                 }
@@ -631,6 +664,193 @@ PagePanel {
                 configField.text = String(root.saveInt(configRow.keyName, configField.text, Number(configRow.fallbackText), configRow.minimumValue, configRow.maximumValue))
             } else {
                 configField.text = root.saveClickCommand(configRow.keyName, configField.text, configRow.fallbackText)
+            }
+        }
+    }
+
+    component CommandPickerRow: Item {
+        id: pickerRow
+
+        property string title: ""
+        property string description: ""
+        property string keyName: ""
+        property string fallbackText: ""
+
+        readonly property string currentCommand: root.textValue(keyName, fallbackText)
+        property int currentIndex: root.presetIndexForCommand(currentCommand, fallbackText)
+        readonly property bool isCustom: currentIndex === root.commandPresetOptions.length - 1
+
+        width: parent.width
+        implicitHeight: isCustom ? (baseItem.height + customInputRow.height + 10) : baseItem.height
+        height: implicitHeight
+
+        Behavior on height { NumberAnimation { duration: Theme.animationDuration } }
+
+        Item {
+            id: baseItem
+            width: parent.width
+            height: 49
+
+            Text {
+                id: rowTitle
+                text: pickerRow.title
+                font.family: Theme.textFontFamily
+                font.pixelSize: 18
+                color: Theme.textColor
+                anchors.top: parent.top
+                anchors.left: parent.left
+            }
+
+            Text {
+                text: pickerRow.description
+                font.family: Theme.textFontFamily
+                font.pixelSize: 14
+                anchors.top: rowTitle.bottom
+                anchors.topMargin: 5
+                anchors.left: rowTitle.left
+                width: Math.max(80, parent.width - commandBox.width - 28)
+                elide: Text.ElideRight
+                color: Theme.subtleTextColor
+            }
+
+            ComboBox {
+                id: commandBox
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: 220
+                height: 36
+                model: root.commandPresetOptions
+                textRole: "label"
+                currentIndex: pickerRow.currentIndex
+                hoverEnabled: true
+
+                background: Rectangle {
+                    id: comboBg
+                    radius: 6
+                    color: commandBox.pressed ? Theme.controlPressedColor
+                                              : commandBox.hovered ? Theme.inputHoverBgColor
+                                                                   : Theme.inputBgColor
+                    border.width: 1
+                    border.color: commandBox.activeFocus ? Theme.focusBorderColor
+                                                         : commandBox.hovered ? Theme.inputHoverBorderColor
+                                                                              : Theme.inputBorderColor
+
+                    Behavior on color { ColorAnimation { duration: Theme.animationDuration } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.animationDuration } }
+                }
+
+                contentItem: Text {
+                    leftPadding: 12
+                    rightPadding: 28
+                    text: commandBox.displayText
+                    color: Theme.textColor
+                    font.family: Theme.textFontFamily
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+
+                indicator: Text {
+                    x: commandBox.width - width - 12
+                    y: (commandBox.height - height) / 2
+                    text: "▾"
+                    color: Theme.secondaryTextColor
+                    font.family: Theme.textFontFamily
+                    font.pixelSize: 13
+                    font.weight: Font.Bold
+                }
+
+                popup: Popup {
+                    y: commandBox.height + 6
+                    width: commandBox.width
+                    implicitHeight: Math.min(contentItem.implicitHeight + 8, 300)
+                    padding: 4
+
+                    background: Rectangle {
+                        radius: 8
+                        color: Theme.cardBgColor
+                        border.width: 1
+                        border.color: Theme.cardBorderColor
+                    }
+
+                    contentItem: ListView {
+                        clip: true
+                        implicitHeight: contentHeight
+                        model: commandBox.popup.visible ? commandBox.delegateModel : null
+                        currentIndex: commandBox.highlightedIndex
+                    }
+                }
+
+                delegate: ItemDelegate {
+                    width: commandBox.width - 8
+                    height: 34
+                    highlighted: commandBox.highlightedIndex === index
+
+                    background: Rectangle {
+                        radius: 6
+                        color: highlighted ? Theme.controlHoverColor : "transparent"
+                    }
+
+                    contentItem: Text {
+                        text: modelData.label
+                        color: Theme.textColor
+                        font.family: Theme.textFontFamily
+                        font.pixelSize: 13
+                        font.weight: (pickerRow.currentIndex === index) ? Font.DemiBold : Font.Normal
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+
+                onActivated: function(index) {
+                    pickerRow.currentIndex = index
+                    if (index < root.commandPresetOptions.length - 1) {
+                        const val = root.commandPresetOptions[index].value
+                        root.saveClickCommand(pickerRow.keyName, val, pickerRow.fallbackText)
+                        customField.text = val
+                    } else {
+                        customField.field.forceActiveFocus()
+                    }
+                }
+            }
+        }
+
+        Item {
+            id: customInputRow
+            anchors.top: baseItem.bottom
+            anchors.topMargin: 6
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 36
+            visible: pickerRow.isCustom
+
+            Text {
+                text: "Command:"
+                font.family: Theme.textFontFamily
+                font.pixelSize: 13
+                color: Theme.subtleTextColor
+                anchors.left: parent.left
+                anchors.leftMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            ConfigTextField {
+                id: customField
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(380, parent.width - 100)
+                height: 36
+                placeholderText: "e.g. quickshell ipc call clipboard toggle, or shell command"
+                text: pickerRow.currentCommand
+
+                onAccepted: commit()
+                onEditingFinished: commit()
+
+                function commit() {
+                    const saved = root.saveClickCommand(pickerRow.keyName, text, pickerRow.fallbackText)
+                    text = saved
+                    pickerRow.currentIndex = root.presetIndexForCommand(saved, pickerRow.fallbackText)
+                }
             }
         }
     }
