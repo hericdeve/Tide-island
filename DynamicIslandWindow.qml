@@ -4253,6 +4253,7 @@ PanelWindow {
                         weatherService: root.weatherService
                         onWeatherRequested: islandContainer.showWeather()
                         onCalendarRequested: islandContainer.showCalendar()
+                        onClipboardRequested: islandContainer.showClipboard()
                     }
                 }
             }

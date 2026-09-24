@@ -15,6 +15,7 @@ Item {
     signal requestNotification(string appName, string summary, string body)
     signal weatherRequested()
     signal calendarRequested()
+    signal clipboardRequested()
 
     readonly property var userConfig: UserConfig
 
@@ -1564,6 +1565,48 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: controlCenter.weatherRequested()
+                    }
+                }
+
+                Rectangle {
+                    id: clipboardChip
+                    anchors.left: (weatherChip.visible ? weatherChip.right : dateLabel.right)
+                    anchors.leftMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 22
+                    width: clipboardChipRow.implicitWidth + 14
+                    radius: 11
+                    color: clipboardHover.containsMouse ? StyleTokens.moduleHover : StyleTokens.module
+
+                    Row {
+                        id: clipboardChipRow
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "\uf0ea"
+                            color: StyleTokens.accent
+                            font.pixelSize: 11
+                            font.family: controlCenter.iconFontFamily
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Clipboard"
+                            color: StyleTokens.textPrimary
+                            font.pixelSize: 11
+                            font.family: controlCenter.textFontFamily
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    MouseArea {
+                        id: clipboardHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: controlCenter.clipboardRequested()
                     }
                 }
             }
