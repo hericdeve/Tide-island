@@ -1690,11 +1690,47 @@ PanelWindow {
                 root.toggleOverviewEverywhere();
                 return;
             }
+            if (lower === "clipboard" || lower === "openclipboard") {
+                showClipboard();
+                return;
+            }
+            if (lower === "toggleclipboard") {
+                if (islandState === "clipboard")
+                    smartRestoreState();
+                else
+                    showClipboard();
+                return;
+            }
+            if (lower === "weather" || lower === "openweather") {
+                showWeather();
+                return;
+            }
+            if (lower === "toggleweather") {
+                if (islandState === "weather")
+                    smartRestoreState();
+                else
+                    showWeather();
+                return;
+            }
+            if (lower === "calendar" || lower === "opencalendar") {
+                showCalendar();
+                return;
+            }
+            if (lower === "togglecalendar") {
+                if (islandState === "calendar")
+                    smartRestoreState();
+                else
+                    showCalendar();
+                return;
+            }
             if (["toggleExpandedPlayer", "openExpandedPlayer", "closeExpandedPlayer",
                  "toggleNotificationCenter", "openNotificationCenter", "closeNotificationCenter",
                  "toggleControlCenter", "toggleWidgetLibrary", "openControlCenter", "openWidgetLibrary",
                  "closeControlCenter", "closeWidgetLibrary", "toggleOverview", "openOverview", "closeOverview",
-                 "toggleLyrics", "showLyrics", "showTime", "restoreRestingCapsule"].indexOf(trimmed) !== -1) {
+                 "toggleLyrics", "showLyrics", "showTime", "restoreRestingCapsule",
+                 "toggleClipboard", "openClipboard", "closeClipboard", "showClipboard",
+                 "toggleWeather", "openWeather", "closeWeather", "showWeather",
+                 "toggleCalendar", "openCalendar", "closeCalendar", "showCalendar"].indexOf(trimmed) !== -1) {
                 handleConfiguredClickAction(trimmed);
                 return;
             }
