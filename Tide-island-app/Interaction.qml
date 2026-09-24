@@ -334,7 +334,7 @@ PagePanel {
 
                     ConfigRow {
                         title: "Right Click Command"
-                        description: "Command executed when right-clicking the closed notch ('library' or shell command)"
+                        description: "Internal command ('clipboard', 'weather', 'calendar', 'library', etc.) or shell command"
                         keyName: "notchRightClickCommand"
                         fallbackText: "library"
                         numeric: false
@@ -345,7 +345,7 @@ PagePanel {
 
                     ConfigRow {
                         title: "Middle Click Command"
-                        description: "Command executed when middle-clicking the closed notch ('library' or shell command)"
+                        description: "Internal command ('clipboard', 'weather', 'calendar', 'library', etc.) or shell command"
                         keyName: "notchMiddleClickCommand"
                         fallbackText: ""
                         numeric: false
