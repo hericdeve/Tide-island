@@ -1,5 +1,6 @@
 import QtCore
 import QtQuick
+import QtQuick.Controls
 import TideIsland 1.0
 
 PagePanel {
@@ -56,6 +57,19 @@ PagePanel {
         contentHeight: content.height
         boundsBehavior: Flickable.StopAtBounds
         boundsMovement: Flickable.StopAtBounds
+        interactive: true
+
+        ScrollBar.vertical: ScrollBar {
+            policy: ScrollBar.AsNeeded
+            width: 8
+            contentItem: Rectangle {
+                implicitWidth: 6
+                radius: 3
+                color: Theme.splitLineColor
+                opacity: parent.active ? 0.8 : 0.4
+                Behavior on opacity { NumberAnimation { duration: Theme.animationDuration } }
+            }
+        }
 
         Item {
             id: content
@@ -66,7 +80,7 @@ PagePanel {
             Column {
                 id: pageColumn
 
-                x: 30
+                x: 32
                 y: 50
                 width: Math.max(300, parent.width - 70)
                 spacing: 26

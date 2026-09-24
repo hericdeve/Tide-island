@@ -13,7 +13,19 @@ PagePanel {
         contentHeight: content.height
         boundsBehavior: Flickable.StopAtBounds
         boundsMovement: Flickable.StopAtBounds
-        interactive: false
+        interactive: true
+
+        ScrollBar.vertical: ScrollBar {
+            policy: ScrollBar.AsNeeded
+            width: 8
+            contentItem: Rectangle {
+                implicitWidth: 6
+                radius: 3
+                color: Theme.splitLineColor
+                opacity: parent.active ? 0.8 : 0.4
+                Behavior on opacity { NumberAnimation { duration: Theme.animationDuration } }
+            }
+        }
 
         WheelHandler {
             target: null
@@ -38,7 +50,7 @@ PagePanel {
                 text: "Wallpaper"
                 color: Theme.textColor
                 font.pixelSize: 30
-                x: 60
+                x: 32
                 y: 50
             }
 

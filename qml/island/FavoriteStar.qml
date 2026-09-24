@@ -175,9 +175,16 @@ Item {
         }
     }
 
-    TapHandler {
-        acceptedButtons: Qt.LeftButton
-        onTapped: root.toggleRequested()
+    Item {
+        anchors.centerIn: parent
+        width: 36
+        height: 36
+
+        TapHandler {
+            acceptedButtons: Qt.LeftButton
+            cursorShape: Qt.PointingHandCursor
+            onTapped: root.toggleRequested()
+        }
     }
 
     Component.onCompleted: {

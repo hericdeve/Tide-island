@@ -77,10 +77,10 @@ Item {
                         MouseArea {
                             id: dotMouse
                             anchors.fill: parent
-                            anchors.topMargin: -10
-                            anchors.bottomMargin: -10
-                            anchors.leftMargin: -4
-                            anchors.rightMargin: -4
+                            anchors.topMargin: -12
+                            anchors.bottomMargin: -12
+                            anchors.leftMargin: -6
+                            anchors.rightMargin: -6
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.pageSelected(dotIndex)
@@ -245,6 +245,7 @@ Item {
                 MouseArea {
                     id: addPageMouse
                     anchors.fill: parent
+                    anchors.margins: -6
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.addPageRequested()
@@ -308,6 +309,7 @@ Item {
                     MouseArea {
                         id: decMouse
                         anchors.fill: parent
+                        anchors.margins: -4
                         hoverEnabled: true
                         cursorShape: parent.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: root.setSlotsRequested(root.currentPage, root.currentSlotCount - 1)
@@ -346,6 +348,7 @@ Item {
                     MouseArea {
                         id: incMouse
                         anchors.fill: parent
+                        anchors.margins: -4
                         hoverEnabled: true
                         cursorShape: parent.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: root.setSlotsRequested(root.currentPage, root.currentSlotCount + 1)
@@ -410,6 +413,7 @@ Item {
                     MouseArea {
                         id: moveLeftMouse
                         anchors.fill: parent
+                        anchors.margins: -4
                         hoverEnabled: true
                         cursorShape: parent.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
@@ -452,6 +456,7 @@ Item {
                     MouseArea {
                         id: moveRightMouse
                         anchors.fill: parent
+                        anchors.margins: -4
                         hoverEnabled: true
                         cursorShape: parent.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
@@ -508,6 +513,7 @@ Item {
             MouseArea {
                 id: camMouse
                 anchors.fill: parent
+                anchors.margins: -6
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 enabled: camBtn.shouldShow
@@ -548,6 +554,7 @@ Item {
             MouseArea {
                 id: editMouse
                 anchors.fill: parent
+                anchors.margins: -6
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.editModeToggleRequested()
@@ -645,6 +652,7 @@ Item {
             MouseArea {
                 id: modeToggleMouse
                 anchors.fill: parent
+                anchors.margins: -6
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -724,6 +732,7 @@ Item {
             MouseArea {
                 id: resizeMouse
                 anchors.fill: parent
+                anchors.margins: -6
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.dynamicResizeToggleRequested()
@@ -758,6 +767,7 @@ Item {
             MouseArea {
                 id: settingsMouse
                 anchors.fill: parent
+                anchors.margins: -6
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.settingsRequested()

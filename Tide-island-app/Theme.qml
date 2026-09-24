@@ -26,8 +26,8 @@ QtObject {
     readonly property color focusRingColor: darkMode ? "#59382f" : "#f3e7df"
 
     readonly property color textColor: darkMode ? "#f9f9f7" : "#1f1e1b"
-    readonly property color secondaryTextColor: darkMode ? "#c3c2b7" : "#6b6a63"
-    readonly property color subtleTextColor: darkMode ? "#97958d" : "#6b6a63"
+    readonly property color secondaryTextColor: darkMode ? "#c3c2b7" : "#484742"
+    readonly property color subtleTextColor: darkMode ? "#97958d" : "#595852"
     readonly property color splitLineColor: darkMode ? "#3d3d3b" : "#e8e6dd"
 
     readonly property color buttonColor: darkMode ? "#d97757" : "#cc785c"

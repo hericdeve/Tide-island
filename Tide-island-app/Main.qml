@@ -7,6 +7,8 @@ ApplicationWindow {
     visible: true
     width: 1000
     height: 600
+    minimumWidth: 800
+    minimumHeight: 540
     title: "Tide Island Settings"
     color: Theme.totalBgColor
     palette.window: Theme.totalBgColor
@@ -37,11 +39,15 @@ ApplicationWindow {
         case 4:
             return widgetsPage
         case 5:
-            return wallpaperPage
+            return launcherPage
         case 6:
-            return fontPage
+            return wallpaperPage
         case 7:
+            return fontPage
+        case 8:
             return shortcutPage
+        case 9:
+            return documentPage
         default:
             return null
         }
@@ -65,6 +71,9 @@ ApplicationWindow {
         }
 
         if (nextPage) {
+            if (nextPage === launcherPage && typeof launcherPage.refreshFavorites === "function") {
+                launcherPage.refreshFavorites()
+            }
             nextPage.showPage()
         }
     }
@@ -78,7 +87,7 @@ ApplicationWindow {
         y: 30
 
         DragHandler {
-            target: parent
+            target: mainSplitLine
             xAxis.enabled: true
             yAxis.enabled: false
             xAxis.minimum: 50
@@ -122,37 +131,60 @@ ApplicationWindow {
             id: navColumn
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: title.bottom
-            anchors.topMargin: 30
-            spacing: 14
+            anchors.topMargin: 20
+            spacing: 8
 
             Repeater {
                 model: [
-                    { id: 1, label: "General", shortLabel: "G" },
-                    { id: 2, label: "Island", shortLabel: "I" },
-                    { id: 3, label: "Interaction", shortLabel: "A" },
-                    { id: 4, label: "Widgets", shortLabel: "W" },
-                    { id: 5, label: "Wallpaper", shortLabel: "P" },
-                    { id: 6, label: "Typography", shortLabel: "T" },
-                    { id: 7, label: "Shortcuts", shortLabel: "S" }
+                    { id: 1, label: "General", shortLabel: "⚙", tip: "General Settings" },
+                    { id: 2, label: "Island & Notch", shortLabel: "⬭", tip: "Island & Notch Layout" },
+                    { id: 3, label: "Interaction", shortLabel: "⇄", tip: "Interaction & Gestures" },
+                    { id: 4, label: "Widgets", shortLabel: "▦", tip: "Widgets" },
+                    { id: 5, label: "Launcher", shortLabel: "⊞", tip: "Application Launcher" },
+                    { id: 6, label: "Wallpaper", shortLabel: "🖼", tip: "Wallpaper & Animations" },
+                    { id: 7, label: "Typography", shortLabel: "Aa", tip: "Font & Typography" },
+                    { id: 8, label: "Shortcuts", shortLabel: "⌨", tip: "Compositor Shortcuts" },
+                    { id: 9, label: "Documentation", shortLabel: "ℹ", tip: "Documentation & System" }
                 ]
 
-                delegate: Text {
-                    id: tabItem
+                delegate: Item {
+                    id: tabDelegate
                     readonly property bool selected: window.currentPage === modelData.id
                     readonly property bool compact: mainSplitLine.x < 130
 
+                    width: compact ? 36 : Math.max(80, outline.width - 24)
+                    height: 30
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: selected ? Theme.selectedColor : Theme.textColor
-                    text: compact ? modelData.shortLabel : modelData.label
-                    font.family: Theme.titleFontFamily
-                    font.pixelSize: 20
-                    font.weight: selected ? Font.Bold : Font.Normal
 
-                    Behavior on color { ColorAnimation { duration: Theme.animationDuration } }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 6
+                        color: tabDelegate.selected
+                            ? Theme.accentSoftColor
+                            : (tabMouse.containsMouse ? Theme.controlHoverColor : "transparent")
+
+                        Behavior on color { ColorAnimation { duration: Theme.animationDuration } }
+                    }
+
+                    Text {
+                        id: tabItem
+                        anchors.centerIn: parent
+                        color: tabDelegate.selected ? Theme.selectedColor : Theme.textColor
+                        text: tabDelegate.compact ? modelData.shortLabel : modelData.label
+                        font.family: tabDelegate.compact ? Theme.fontFamily : Theme.titleFontFamily
+                        font.pixelSize: tabDelegate.compact ? 16 : 17
+                        font.weight: tabDelegate.selected ? Font.Bold : Font.Normal
+
+                        Behavior on color { ColorAnimation { duration: Theme.animationDuration } }
+                    }
+
+                    ToolTip.visible: tabDelegate.compact && tabMouse.containsMouse
+                    ToolTip.text: modelData.tip
+                    ToolTip.delay: 300
 
                     MouseArea {
+                        id: tabMouse
                         anchors.fill: parent
-                        anchors.margins: -4
                         cursorShape: Qt.PointingHandCursor
                         hoverEnabled: true
                         onClicked: window.selectPage(modelData.id)
@@ -165,11 +197,11 @@ ApplicationWindow {
             id: appearanceButton
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 36
+            anchors.bottomMargin: 28
             text: Theme.darkMode ? "Dark" : "Light"
             color: Theme.textColor
             font.family: Theme.titleFontFamily
-            font.pixelSize: 21
+            font.pixelSize: 20
 
             Behavior on color {
                 ColorAnimation { duration: Theme.animationDuration }
@@ -182,7 +214,12 @@ ApplicationWindow {
                 cursorShape: Qt.PointingHandCursor
                 onEntered: appearanceButton.color = Theme.selectedColor
                 onExited: appearanceButton.color = Theme.textColor
-                onClicked: backend.setColorScheme(Theme.darkMode ? "light" : "dark")
+                onClicked: {
+                    const nextDark = !Theme.darkMode
+                    ConfigStore.setValue("themeStyle", nextDark ? "black" : "white")
+                    ConfigStore.save()
+                    backend.setColorScheme(nextDark ? "dark" : "light")
+                }
             }
         }
     }
@@ -198,6 +235,7 @@ ApplicationWindow {
             id: generalPage
             anchors.fill: parent
             visible: true
+            enabled: true
             opacity: 1
         }
 
@@ -205,6 +243,7 @@ ApplicationWindow {
             id: islandPage
             anchors.fill: parent
             visible: false
+            enabled: false
             opacity: 0
         }
 
@@ -212,6 +251,7 @@ ApplicationWindow {
             id: interactionPage
             anchors.fill: parent
             visible: false
+            enabled: false
             opacity: 0
         }
 
@@ -219,6 +259,15 @@ ApplicationWindow {
             id: widgetsPage
             anchors.fill: parent
             visible: false
+            enabled: false
+            opacity: 0
+        }
+
+        ApplicationLauncherSettings {
+            id: launcherPage
+            anchors.fill: parent
+            visible: false
+            enabled: false
             opacity: 0
         }
 
@@ -226,6 +275,7 @@ ApplicationWindow {
             id: wallpaperPage
             anchors.fill: parent
             visible: false
+            enabled: false
             opacity: 0
         }
 
@@ -233,6 +283,7 @@ ApplicationWindow {
             id: fontPage
             anchors.fill: parent
             visible: false
+            enabled: false
             opacity: 0
         }
 
@@ -240,6 +291,15 @@ ApplicationWindow {
             id: shortcutPage
             anchors.fill: parent
             visible: false
+            enabled: false
+            opacity: 0
+        }
+
+        Document {
+            id: documentPage
+            anchors.fill: parent
+            visible: false
+            enabled: false
             opacity: 0
         }
     }
@@ -310,6 +370,61 @@ ApplicationWindow {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: ConfigStore.save()
+            }
+        }
+    }
+
+    Rectangle {
+        id: saveFeedbackToast
+        z: 30
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24
+        width: toastRow.implicitWidth + 24
+        height: 32
+        radius: 16
+        color: Theme.cardBgColor
+        border.width: 1
+        border.color: Theme.accentColor
+        opacity: 0
+        visible: opacity > 0.01
+
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+
+        Row {
+            id: toastRow
+            anchors.centerIn: parent
+            spacing: 6
+
+            Text {
+                text: "✓"
+                color: Theme.accentColor
+                font.pixelSize: 13
+                font.weight: Font.Bold
+            }
+
+            Text {
+                text: "Settings saved"
+                color: Theme.textColor
+                font.family: Theme.textFontFamily
+                font.pixelSize: 12
+                font.weight: Font.Medium
+            }
+        }
+
+        Timer {
+            id: toastTimer
+            interval: 1600
+            onTriggered: saveFeedbackToast.opacity = 0
+        }
+    }
+
+    Connections {
+        target: ConfigStore
+        function onSaved(success) {
+            if (success) {
+                saveFeedbackToast.opacity = 1
+                toastTimer.restart()
             }
         }
     }

@@ -892,7 +892,9 @@ FocusScope {
             Text {
                 anchors.centerIn: parent
                 visible: root.visibleApplicationCount === 0
-                text: root.query === "" ? "没有找到可启动的应用" : "没有找到“" + root.query + "”"
+                text: root.query === ""
+                    ? qsTr("No launchable applications found")
+                    : qsTr("No applications found for \"%1\"").arg(root.query)
                 color: "#696b72"
                 font.family: root.textFontFamily
                 font.pixelSize: 13

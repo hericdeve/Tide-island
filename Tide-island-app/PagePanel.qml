@@ -10,11 +10,14 @@ Rectangle {
 
     function showPage() {
         hideAnim.stop()
+        pagePanel.visible = true
+        pagePanel.enabled = true
         showAnim.start()
     }
 
     function hidePage() {
         showAnim.stop()
+        pagePanel.enabled = false
         hideAnim.start()
     }
 
@@ -30,7 +33,10 @@ Rectangle {
         }
 
         ScriptAction {
-            script: pagePanel.visible = false
+            script: {
+                pagePanel.visible = false
+                pagePanel.enabled = false
+            }
         }
     }
 
@@ -40,6 +46,7 @@ Rectangle {
         ScriptAction {
             script: {
                 pagePanel.visible = true
+                pagePanel.enabled = true
                 pagePanel.opacity = 0
             }
         }

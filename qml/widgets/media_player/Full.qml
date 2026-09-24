@@ -146,11 +146,11 @@ Item {
 
                     WidgetTextView {
                         width: parent.width
-                        text: root.currentArtist
+                        text: root.currentArtist !== "" ? root.currentArtist : (root.currentTrack !== "" ? "" : "Start audio or video on your system")
                         role: "body"
                         overflowMode: "elide"
                         colorOverride: StyleTokens.textSecondary
-                        visible: root.currentArtist !== ""
+                        visible: text !== ""
                         widgetContext: root.widgetContext
                     }
 

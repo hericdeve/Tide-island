@@ -805,6 +805,33 @@ Item {
 
                 Text {
                     width: parent.width
+                    visible: !root.isBluetooth && root.provider
+                        && root.provider.wifiSupported
+                        && root.provider.wifiAvailable
+                        && !root.provider.wifiEnabled
+                    text: "Turn on Wi-Fi to see available networks."
+                    color: StyleTokens.textMuted
+                    font.pixelSize: 12
+                    font.family: root.textFontFamily
+                    wrapMode: Text.Wrap
+                }
+
+                Text {
+                    width: parent.width
+                    visible: !root.isBluetooth && root.provider
+                        && root.provider.wifiSupported
+                        && root.provider.wifiAvailable
+                        && root.provider.wifiEnabled
+                        && (root.wifiNetworks ? root.wifiNetworks.length === 0 : true)
+                    text: root.provider.wifiBusy ? "Scanning for Wi-Fi networks..." : "No Wi-Fi networks found."
+                    color: StyleTokens.textMuted
+                    font.pixelSize: 12
+                    font.family: root.textFontFamily
+                    wrapMode: Text.Wrap
+                }
+
+                Text {
+                    width: parent.width
                     visible: root.isBluetooth && root.provider && root.provider.bluetoothAvailable && !root.provider.bluetoothEnabled
                     text: "Turn on Bluetooth to see nearby devices."
                     color: StyleTokens.textMuted

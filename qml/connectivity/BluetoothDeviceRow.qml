@@ -122,11 +122,12 @@ Rectangle {
                 MouseArea {
                     id: forgetMouse
                     anchors.fill: parent
-                    anchors.margins: -6
+                    anchors.margins: -8
                     enabled: root.canForget
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
+                    onClicked: function(mouse) {
+                        mouse.accepted = true;
                         if (root.provider && root.device)
                             root.provider.forgetBluetoothDevice(root.device);
                     }

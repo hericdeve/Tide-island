@@ -318,7 +318,7 @@ Item {
 
         onPositionChanged: (mouse) => {
             if (mouse.buttons & Qt.LeftButton) {
-                if (Math.abs(mouse.x - startX) > 8 || Math.abs(mouse.y - startY) > 8) {
+                if (Math.hypot(mouse.x - startX, mouse.y - startY) > 20) {
                     moved = true;
                     holdProgressAnim.stop();
                     root.holdProgress = 0.0;
@@ -357,7 +357,7 @@ Item {
             const dx = mouse.x - startX;
             const dy = mouse.y - startY;
             if (moved) {
-                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
+                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 20) {
                     if (dx < 0)
                         root.settlePage(root.currentPage + 1);
                     else

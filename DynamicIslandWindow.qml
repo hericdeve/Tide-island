@@ -127,10 +127,10 @@ PanelWindow {
 
         Region {
             intersection: Intersection.Combine
-            x: Math.floor(mainCapsule.x)
-            y: Math.floor(mainCapsule.y)
-            width: Math.ceil(mainCapsule.width)
-            height: Math.ceil(mainCapsule.height)
+            x: Math.floor(mainCapsule.x - 12)
+            y: Math.floor(mainCapsule.y - (root.isBottom ? 12 : 0))
+            width: Math.ceil(mainCapsule.width + 24)
+            height: Math.ceil(mainCapsule.height + 12)
         }
 
         Region {
@@ -3283,7 +3283,7 @@ PanelWindow {
                         swipeStartProgress
                     );
 
-                    swipeMoved = swipeMoved || Math.abs(nextProgress - swipeStartProgress) > 0.03 || deltaY > 6;
+                    swipeMoved = swipeMoved || Math.abs(nextProgress - swipeStartProgress) > 0.04 || deltaY > 18;
                     swipeLastX = mappedPoint.x;
                     islandContainer.swipeTransitionProgress = nextProgress;
                     mainCapsule.displayedWidth = mainCapsule.sideSwipePreviewWidth;
@@ -3816,7 +3816,10 @@ PanelWindow {
                 asynchronous: false
                 visible: opacity > 0.001
                 opacity: islandContainer.expandedLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutCubic } }
+                transform: Translate {
+                    y: (1.0 - expandedPlayerLoader.opacity) * (root.isBottom ? 8 : -8)
+                }
                 onActiveChanged: dynamicResizeEngine.updateRequestedSizes()
 
                 Timer {

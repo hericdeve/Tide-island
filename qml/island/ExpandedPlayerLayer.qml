@@ -188,7 +188,7 @@ Item {
         WheelHandler {
             id: horizontalWheelHandler
             target: null
-            orientation: Qt.Horizontal | Qt.Vertical
+            orientation: Qt.Horizontal
             acceptedDevices: PointerDevice.AllDevices
             property real accumulated: 0
             property bool gestureLocked: false

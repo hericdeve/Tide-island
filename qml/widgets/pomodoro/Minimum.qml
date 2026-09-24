@@ -12,6 +12,7 @@ Item {
     readonly property bool connected: PomotroidBackend.connected
     readonly property bool isRunning: PomotroidBackend.running
     readonly property bool isPaused: PomotroidBackend.paused
+    readonly property bool hasEvent: !isRunning && !isPaused && PomotroidBackend.hasCalendarEvent
     readonly property string roundType: PomotroidBackend.roundType
     readonly property int remainingSeconds: PomotroidBackend.remainingSeconds
     readonly property int roundNumber: PomotroidBackend.roundNumber
@@ -24,6 +25,25 @@ Item {
 
     readonly property string timeDisplay: PomotroidBackend.formatTime(root.remainingSeconds)
 
+    readonly property string badgeContent: {
+        if (root.hasEvent) {
+            var remSecs = PomotroidBackend.calendarEventRemainingSeconds;
+            var remMins = Math.ceil(remSecs / 60);
+            var timeStr = remMins > 0 ? (remMins + "m") : PomotroidBackend.calendarEventEndTime;
+            if (PomotroidBackend.calendarEventCount > 1) {
+                return timeStr + " · " + (PomotroidBackend.selectedCalendarEventIndex + 1) + "/" + PomotroidBackend.calendarEventCount;
+            }
+            return timeStr + " left";
+        }
+        if (root.subject !== "") {
+            if (PomotroidBackend.subjectTopic !== "") {
+                return root.subject + " · " + PomotroidBackend.subjectTopic;
+            }
+            return root.subject;
+        }
+        return root.roundNumber + "/" + root.roundsTotal;
+    }
+
     anchors.fill: parent
 
     Row {
@@ -32,29 +52,41 @@ Item {
         spacing: 6
 
         WidgetTextView {
-            text: root.connected ? root.timeDisplay : "Pomotroid"
+            id: mainMetricText
+            text: {
+                if (root.hasEvent) {
+                    return PomotroidBackend.calendarEventName;
+                }
+                return root.connected ? root.timeDisplay : "Pomotroid";
+            }
             role: "metric"
-            colorOverride: root.connected ? StyleTokens.textPrimaryBright : StyleTokens.textSecondary
+            colorOverride: root.connected || root.hasEvent ? StyleTokens.textPrimaryBright : StyleTokens.textSecondary
+            overflowMode: root.hasEvent ? "marquee" : "clip"
+            width: root.hasEvent ? Math.min(measuredWidth, Math.max(0, root.width - (badgeRect.visible ? badgeRect.width + 12 : 12))) : measuredWidth
             widgetContext: root.widgetContext
             anchors.verticalCenter: parent.verticalCenter
         }
 
-        // Secondary badge (subject or round fraction)
+        // Secondary badge (subject or round fraction or event info)
         Rectangle {
-            visible: root.connected
+            id: badgeRect
+            visible: root.connected || root.hasEvent
             height: 18
-            width: badgeText.measuredWidth + 12
+            readonly property real maxBadgeWidth: Math.max(24, root.width - mainMetricText.width - 20)
+            width: Math.min(badgeText.measuredWidth + 12, maxBadgeWidth)
             radius: 9
-            color: StyleTokens.track
+            color: root.hasEvent ? StyleTokens.moduleHover : StyleTokens.track
             anchors.verticalCenter: parent.verticalCenter
 
             WidgetTextView {
                 id: badgeText
                 anchors.centerIn: parent
-                text: root.subject ? root.subject : (root.roundNumber + "/" + root.roundsTotal)
+                text: root.badgeContent
                 role: "caption"
                 overflowMode: "elide"
-                colorOverride: StyleTokens.textPrimary
+                width: Math.max(0, badgeRect.width - 12)
+                horizontalAlignment: Text.AlignHCenter
+                colorOverride: root.hasEvent ? StyleTokens.accent : StyleTokens.textPrimary
                 widgetContext: root.widgetContext
             }
         }

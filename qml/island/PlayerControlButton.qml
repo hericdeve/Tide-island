@@ -47,6 +47,7 @@ Item {
         anchors.margins: -15
         enabled: root.enabled
         preventStealing: true
+        cursorShape: Qt.PointingHandCursor
 
         onPressed: function(mouse) {
             root.buttonPressed();

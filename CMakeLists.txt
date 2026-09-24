@@ -177,7 +177,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/pomotroid_backend_tests.cpp")
         Qt6::Test
     )
 
-    add_test(NAME pomotroid_backend COMMAND pomotroid_backend_tests)
+    find_program(DBUS_RUN_SESSION_EXECUTABLE NAMES dbus-run-session)
+    if(DBUS_RUN_SESSION_EXECUTABLE)
+        add_test(
+            NAME pomotroid_backend
+            COMMAND "${DBUS_RUN_SESSION_EXECUTABLE}" --
+                "${CMAKE_COMMAND}" -E env
+                TIDE_ISLAND_POMOTROID_TEST_ISOLATED=1
+                "$<TARGET_FILE:pomotroid_backend_tests>"
+        )
+    else()
+        add_test(
+            NAME pomotroid_backend
+            COMMAND "${CMAKE_COMMAND}" -E env
+                TIDE_ISLAND_POMOTROID_TEST_ISOLATED=1
+                "$<TARGET_FILE:pomotroid_backend_tests>"
+        )
+    endif()
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/compositor_backend_tests.cpp")

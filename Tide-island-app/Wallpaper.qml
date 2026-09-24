@@ -195,6 +195,9 @@ Rectangle {
             anchors.left: rowTitle.left
             anchors.top: rowTitle.bottom
             anchors.topMargin: 5
+            anchors.right: field.left
+            anchors.rightMargin: 16
+            elide: Text.ElideRight
         }
 
         ConfigTextField {
@@ -274,9 +277,13 @@ Rectangle {
             anchors.left: rowTitle.left
             anchors.top: rowTitle.bottom
             anchors.topMargin: 5
+            anchors.right: switchControl.left
+            anchors.rightMargin: 16
+            elide: Text.ElideRight
         }
 
         StyledSwitch {
+            id: switchControl
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             checked: root.boolValue(row.keyName, row.fallbackValue)
@@ -495,7 +502,7 @@ Rectangle {
         }
 
         Text {
-            text: "awww wallpaper switch animation"
+            text: "swww wallpaper switch animation"
             font.family: Theme.textFontFamily
             font.pixelSize: 14
             color: Theme.subtleTextColor
@@ -564,7 +571,7 @@ Rectangle {
             indicator: Text {
                 x: transitionTypeBox.width - width - 12
                 y: (transitionTypeBox.height - height) / 2
-                text: "v"
+                text: "▾"
                 color: Theme.secondaryTextColor
                 font.family: Theme.textFontFamily
                 font.pixelSize: 13

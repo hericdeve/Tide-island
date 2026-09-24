@@ -128,7 +128,10 @@ Rectangle {
             MouseArea {
                 id: sliderArea
                 anchors.fill: parent
+                anchors.topMargin: -8
+                anchors.bottomMargin: -8
                 hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
 
                 function update(mouseX) {
                     root.valueMoved(root.clamp01(mouseX / width));

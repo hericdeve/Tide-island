@@ -19,6 +19,7 @@ Item {
     readonly property bool connected: PomotroidBackend.connected
     readonly property bool isRunning: PomotroidBackend.running
     readonly property bool isPaused: PomotroidBackend.paused
+    readonly property bool sessionActive: isRunning || isPaused
     readonly property string roundType: PomotroidBackend.roundType
     readonly property int elapsedSeconds: PomotroidBackend.elapsedSeconds
     readonly property int totalSeconds: PomotroidBackend.totalSeconds
@@ -36,6 +37,7 @@ Item {
     readonly property color themeColor: isWork ? StyleTokens.danger : (isLongBreak ? StyleTokens.accent : StyleTokens.success)
     readonly property color themeColorBg: Qt.rgba(themeColor.r, themeColor.g, themeColor.b, 0.15)
     readonly property string roundLabel: isWork ? "Focus" : (isLongBreak ? "Long Break" : "Short Break")
+    readonly property bool hasEvent: !sessionActive && PomotroidBackend.hasCalendarEvent
 
     // Local tag inputs bound to backend state
     property string currentSubject: PomotroidBackend.subject
@@ -356,14 +358,16 @@ Item {
                         }
                     }
 
-                    // Center: Countdown clock centered in the pomodoro side
+                    // Center: Countdown clock centered in the pomodoro side OR Calendar Event Card
                     Item {
                         width: parent.width
                         height: parent.height - 24 - 30 - 8
 
+                        // Standard countdown view (when session is running/paused or no active calendar event)
                         Column {
                             anchors.centerIn: parent
                             spacing: 1
+                            visible: !root.hasEvent
 
                             WidgetTextView {
                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -375,6 +379,50 @@ Item {
                                 widgetContext: root.widgetContext
                             }
 
+                            Row {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: 6
+                                visible: root.currentSubject !== ""
+
+                                Rectangle {
+                                    height: 18
+                                    width: Math.min(subjectBadgeText.measuredWidth + 12, 170)
+                                    radius: 9
+                                    color: StyleTokens.moduleHover
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    WidgetTextView {
+                                        id: subjectBadgeText
+                                        anchors.centerIn: parent
+                                        text: root.currentSubject + (root.currentTopic !== "" ? " · " + root.currentTopic : "")
+                                        role: "caption"
+                                        overflowMode: "elide"
+                                        width: Math.max(0, parent.width - 12)
+                                        horizontalAlignment: Text.AlignHCenter
+                                        colorOverride: StyleTokens.textPrimaryBright
+                                        widgetContext: root.widgetContext
+                                    }
+                                }
+
+                                Rectangle {
+                                    height: 18
+                                    width: studyTypeBadgeText.measuredWidth + 12
+                                    radius: 9
+                                    color: root.themeColorBg
+                                    visible: root.currentStudyType !== ""
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    WidgetTextView {
+                                        id: studyTypeBadgeText
+                                        anchors.centerIn: parent
+                                        text: root.currentStudyType
+                                        role: "caption"
+                                        colorOverride: root.themeColor
+                                        widgetContext: root.widgetContext
+                                    }
+                                }
+                            }
+
                             WidgetTextView {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.isRunning ? "RUNNING" : (root.isPaused ? "PAUSED" : "IDLE")
@@ -384,92 +432,243 @@ Item {
                                 widgetContext: root.widgetContext
                             }
                         }
+
+                        // Calendar Event Card (when no session is running and calendar event is active)
+                        Column {
+                            anchors.centerIn: parent
+                            width: parent.width - 16
+                            spacing: 3
+                            visible: root.hasEvent
+
+                            // Overlapping events switcher header (if count > 1)
+                            Row {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: 8
+                                visible: PomotroidBackend.calendarEventCount > 1
+
+                                WidgetActionButton {
+                                    width: 18
+                                    height: 18
+                                    variant: "icon"
+                                    buttonStyle: "ghost"
+                                    icon: "󰅁"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    widgetContext: root.widgetContext
+                                    onClicked: PomotroidBackend.previousCalendarEvent()
+                                }
+
+                                WidgetTextView {
+                                    text: "Event " + (PomotroidBackend.selectedCalendarEventIndex + 1) + " of " + PomotroidBackend.calendarEventCount
+                                    role: "caption"
+                                    colorOverride: StyleTokens.textSecondary
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    widgetContext: root.widgetContext
+                                }
+
+                                WidgetActionButton {
+                                    width: 18
+                                    height: 18
+                                    variant: "icon"
+                                    buttonStyle: "ghost"
+                                    icon: "󰅂"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    widgetContext: root.widgetContext
+                                    onClicked: PomotroidBackend.nextCalendarEvent()
+                                }
+                            }
+
+                            // Event Title & Glyph
+                            Row {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: 6
+
+                                WidgetIconGlyph {
+                                    id: wideEvIcon
+                                    glyph: "󰸗"
+                                    size: 14
+                                    color: PomotroidBackend.calendarEventColor ? PomotroidBackend.calendarEventColor : StyleTokens.accent
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    widgetContext: root.widgetContext
+                                }
+
+                                WidgetTextView {
+                                    text: PomotroidBackend.calendarEventName
+                                    role: "title"
+                                    colorOverride: StyleTokens.textPrimaryBright
+                                    overflowMode: "elide"
+                                    width: Math.min(measuredWidth, parent.parent.width - 28)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    widgetContext: root.widgetContext
+                                }
+                            }
+
+                            // Event Tags & Type
+                            WidgetTextView {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: {
+                                    var parts = [];
+                                    if (PomotroidBackend.calendarEventSubject) parts.push(PomotroidBackend.calendarEventSubject);
+                                    if (PomotroidBackend.calendarEventTopic) parts.push(PomotroidBackend.calendarEventTopic);
+                                    if (PomotroidBackend.calendarEventStudyType) parts.push(PomotroidBackend.calendarEventStudyType);
+                                    return parts.length > 0 ? parts.join(" • ") : "Scheduled Event";
+                                }
+                                role: "caption"
+                                colorOverride: StyleTokens.textSecondary
+                                overflowMode: "elide"
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                widgetContext: root.widgetContext
+                            }
+
+                            // Time Range & Remaining
+                            WidgetTextView {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: {
+                                    var remMins = Math.ceil(PomotroidBackend.calendarEventRemainingSeconds / 60);
+                                    var timePart = (PomotroidBackend.calendarEventStartTime && PomotroidBackend.calendarEventEndTime)
+                                        ? (PomotroidBackend.calendarEventStartTime + " – " + PomotroidBackend.calendarEventEndTime)
+                                        : "";
+                                    var remPart = remMins > 0 ? (remMins + "m remaining") : "ending soon";
+                                    return timePart ? (timePart + "  •  " + remPart) : remPart;
+                                }
+                                role: "caption"
+                                colorOverride: StyleTokens.accent
+                                horizontalAlignment: Text.AlignHCenter
+                                widgetContext: root.widgetContext
+                            }
+
+                            // Event Progress Bar
+                            WidgetProgressBar {
+                                width: parent.width
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                value: PomotroidBackend.calendarEventProgress
+                                fillColor: PomotroidBackend.calendarEventColor ? PomotroidBackend.calendarEventColor : StyleTokens.accent
+                                trackColor: StyleTokens.track
+                                barHeight: 4
+                            }
+                        }
                     }
 
-                    // Bottom: Control Buttons (Start button centered with the timer)
+                    // Bottom: Control Buttons
                     Item {
                         width: parent.width
                         height: 30
 
-                        // Previous / Restart button (opposite of skip button)
-                        WidgetActionButton {
-                            id: prevBtn
-                            anchors.right: playPauseBtn.left
-                            anchors.rightMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 28
-                            height: 28
-                            variant: "icon"
-                            buttonStyle: "secondary"
-                            icon: "󰒮"
-                            widgetContext: root.widgetContext
-                            onClicked: PomotroidBackend.restartRound()
-                        }
-
-                        // Play / Pause / Resume (Start button centered with timer)
-                        WidgetActionButton {
-                            id: playPauseBtn
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(120, Math.max(72, Math.round(parent.width * 0.28)))
-                            height: 28
-                            variant: "capsule"
-                            buttonStyle: root.isWork ? "danger" : "primary"
-                            icon: root.isRunning ? "󰏤" : "󰐊"
-                            label: root.isRunning ? "Pause" : (root.isPaused ? "Resume" : "Start")
-                            widgetContext: root.widgetContext
-                            onClicked: PomotroidBackend.toggleTimer()
-                        }
-
-                        // Controls to the right of Start button (Next, Reset, Round Badge)
+                        // Idle with Active Calendar Event: "Start {Event}" + "Start Custom Session"
                         Row {
-                            anchors.left: playPauseBtn.right
-                            anchors.leftMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 6
+                            anchors.centerIn: parent
+                            spacing: 8
+                            visible: root.hasEvent
 
-                            // Next / Skip button
                             WidgetActionButton {
-                                width: 28
                                 height: 28
-                                variant: "icon"
-                                buttonStyle: "secondary"
-                                icon: "󰒭"
+                                variant: "capsule"
+                                buttonStyle: "primary"
+                                icon: "󰐊"
+                                label: "Start " + PomotroidBackend.calendarEventName
                                 widgetContext: root.widgetContext
-                                onClicked: PomotroidBackend.skipRound()
+                                onClicked: PomotroidBackend.startEventSession()
                             }
 
-                            // Reset button (same secondary style as previous & skip)
                             WidgetActionButton {
-                                width: 28
                                 height: 28
-                                variant: "icon"
+                                variant: "capsule"
                                 buttonStyle: "secondary"
-                                icon: "󰦛"
+                                icon: "󰄉"
+                                label: "Start Custom Session"
                                 widgetContext: root.widgetContext
-                                onClicked: PomotroidBackend.resetTimer()
+                                onClicked: PomotroidBackend.startCustomSession()
                             }
+                        }
 
-                            // Current Round Badge (moved to the right side of the buttons)
-                            Rectangle {
-                                height: 22
-                                width: roundBadgeRow.implicitWidth + 12
-                                radius: 11
-                                color: root.themeColorBg
-                                border.width: 1
-                                border.color: root.themeColor
+                        // Standard Timer Controls (when session running/paused, or idle without calendar event)
+                        Item {
+                            anchors.fill: parent
+                            visible: !root.hasEvent
+
+                            // Previous / Restart button (opposite of skip button)
+                            WidgetActionButton {
+                                id: prevBtn
+                                visible: root.sessionActive
+                                anchors.right: playPauseBtn.left
+                                anchors.rightMargin: 6
                                 anchors.verticalCenter: parent.verticalCenter
+                                width: 28
+                                height: 28
+                                variant: "icon"
+                                buttonStyle: "secondary"
+                                icon: "󰒮"
+                                widgetContext: root.widgetContext
+                                onClicked: PomotroidBackend.restartRound()
+                            }
 
-                                Row {
-                                    id: roundBadgeRow
-                                    anchors.centerIn: parent
+                            // Play / Pause / Resume (Start button centered with timer)
+                            WidgetActionButton {
+                                id: playPauseBtn
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(120, Math.max(72, Math.round(parent.width * 0.28)))
+                                height: 28
+                                variant: "capsule"
+                                buttonStyle: root.isWork ? "danger" : "primary"
+                                icon: root.isRunning ? "󰏤" : "󰐊"
+                                label: root.isRunning ? "Pause" : (root.isPaused ? "Resume" : "Start")
+                                widgetContext: root.widgetContext
+                                onClicked: PomotroidBackend.toggleTimer()
+                            }
 
-                                    WidgetTextView {
-                                        text: root.roundNumber + "/" + root.roundsTotal
-                                        role: "caption"
-                                        tabularFigures: true
-                                        colorOverride: root.themeColor
-                                        widgetContext: root.widgetContext
+                            // Controls to the right of Start button (Next, Reset, Round Badge)
+                            Row {
+                                anchors.left: playPauseBtn.right
+                                anchors.leftMargin: 6
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 6
+
+                                // Next / Skip button
+                                WidgetActionButton {
+                                    visible: root.sessionActive
+                                    width: 28
+                                    height: 28
+                                    variant: "icon"
+                                    buttonStyle: "secondary"
+                                    icon: "󰒭"
+                                    widgetContext: root.widgetContext
+                                    onClicked: PomotroidBackend.skipRound()
+                                }
+
+                                // Reset button (same secondary style as previous & skip)
+                                WidgetActionButton {
+                                    visible: root.sessionActive
+                                    width: 28
+                                    height: 28
+                                    variant: "icon"
+                                    buttonStyle: "secondary"
+                                    icon: "󰦛"
+                                    widgetContext: root.widgetContext
+                                    onClicked: PomotroidBackend.resetTimer()
+                                }
+
+                                // Current Round Badge (moved to the right side of the buttons)
+                                Rectangle {
+                                    height: 22
+                                    width: roundBadgeRow.implicitWidth + 12
+                                    radius: 11
+                                    color: root.themeColorBg
+                                    border.width: 1
+                                    border.color: root.themeColor
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    Row {
+                                        id: roundBadgeRow
+                                        anchors.centerIn: parent
+
+                                        WidgetTextView {
+                                            text: root.roundNumber + "/" + root.roundsTotal
+                                            role: "caption"
+                                            tabularFigures: true
+                                            colorOverride: root.themeColor
+                                            widgetContext: root.widgetContext
+                                        }
                                     }
                                 }
                             }
@@ -577,9 +776,124 @@ Item {
                 height: parent.height - 29
                 visible: root.singleSlotTab === 0
 
+                // Active Calendar Event Idle View
+                Column {
+                    anchors.fill: parent
+                    spacing: 4
+                    visible: root.hasEvent
+
+                    // Overlap Stepper (if count > 1)
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 6
+                        visible: PomotroidBackend.calendarEventCount > 1
+
+                        WidgetActionButton {
+                            width: 16
+                            height: 16
+                            variant: "icon"
+                            buttonStyle: "ghost"
+                            icon: "󰅁"
+                            widgetContext: root.widgetContext
+                            onClicked: PomotroidBackend.previousCalendarEvent()
+                        }
+
+                        WidgetTextView {
+                            text: (PomotroidBackend.selectedCalendarEventIndex + 1) + "/" + PomotroidBackend.calendarEventCount
+                            role: "caption"
+                            colorOverride: StyleTokens.textSecondary
+                            widgetContext: root.widgetContext
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        WidgetActionButton {
+                            width: 16
+                            height: 16
+                            variant: "icon"
+                            buttonStyle: "ghost"
+                            icon: "󰅂"
+                            widgetContext: root.widgetContext
+                            onClicked: PomotroidBackend.nextCalendarEvent()
+                        }
+                    }
+
+                    // Event Title & Remaining Time
+                    Column {
+                        width: parent.width
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 1
+
+                        WidgetTextView {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: PomotroidBackend.calendarEventName
+                            role: "title"
+                            overflowMode: "elide"
+                            width: parent.width - 12
+                            horizontalAlignment: Text.AlignHCenter
+                            colorOverride: StyleTokens.textPrimaryBright
+                            widgetContext: root.widgetContext
+                        }
+
+                        WidgetTextView {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: {
+                                var remMins = Math.ceil(PomotroidBackend.calendarEventRemainingSeconds / 60);
+                                var tStr = remMins > 0 ? (remMins + "m remaining") : "ending soon";
+                                return PomotroidBackend.calendarEventSubject ? (PomotroidBackend.calendarEventSubject + " • " + tStr) : tStr;
+                            }
+                            role: "caption"
+                            colorOverride: StyleTokens.accent
+                            overflowMode: "elide"
+                            width: parent.width - 12
+                            horizontalAlignment: Text.AlignHCenter
+                            widgetContext: root.widgetContext
+                        }
+                    }
+
+                    // Event Progress Bar
+                    WidgetProgressBar {
+                        width: parent.width - 20
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        value: PomotroidBackend.calendarEventProgress
+                        fillColor: PomotroidBackend.calendarEventColor ? PomotroidBackend.calendarEventColor : StyleTokens.accent
+                        trackColor: StyleTokens.track
+                        barHeight: 4
+                    }
+
+                    // Action buttons
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 4
+
+                        WidgetActionButton {
+                            width: Math.max(80, parent.parent.width - 76)
+                            height: 26
+                            variant: "capsule"
+                            buttonStyle: "primary"
+                            icon: "󰐊"
+                            label: "Start " + PomotroidBackend.calendarEventName
+                            widgetContext: root.widgetContext
+                            onClicked: PomotroidBackend.startEventSession()
+                        }
+
+                        WidgetActionButton {
+                            width: 60
+                            height: 26
+                            variant: "capsule"
+                            buttonStyle: "secondary"
+                            icon: "󰄉"
+                            label: "Custom"
+                            widgetContext: root.widgetContext
+                            onClicked: PomotroidBackend.startCustomSession()
+                        }
+                    }
+                }
+
+                // Standard Countdown & Controls Column
                 Column {
                     anchors.fill: parent
                     spacing: 5
+                    visible: !root.hasEvent
 
                     // Center countdown & subject label
                     Column {
@@ -599,7 +913,15 @@ Item {
 
                         WidgetTextView {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: root.currentSubject ? (root.currentSubject + (root.currentTopic ? " • " + root.currentTopic : "")) : (root.isRunning ? "RUNNING" : "IDLE")
+                            text: {
+                                if (root.currentSubject) {
+                                    var str = root.currentSubject;
+                                    if (root.currentTopic) str += " • " + root.currentTopic;
+                                    if (root.currentStudyType) str += " (" + root.currentStudyType + ")";
+                                    return str;
+                                }
+                                return root.isRunning ? "RUNNING" : "IDLE";
+                            }
                             role: "caption"
                             colorOverride: root.currentSubject ? StyleTokens.textSecondary : StyleTokens.textTertiary
                             overflowMode: "elide"
@@ -626,6 +948,7 @@ Item {
 
                         // Previous / Restart button (opposite of skip)
                         WidgetActionButton {
+                            visible: root.sessionActive
                             width: 28
                             height: 26
                             variant: "icon"
@@ -636,7 +959,7 @@ Item {
                         }
 
                         WidgetActionButton {
-                            width: Math.max(46, parent.width - 28 * 3 - 4 * 3 - 8)
+                            width: root.sessionActive ? Math.max(46, parent.width - 28 * 3 - 4 * 3 - 8) : Math.min(120, Math.max(72, Math.round(parent.width * 0.55)))
                             height: 26
                             variant: "capsule"
                             buttonStyle: root.isWork ? "danger" : "primary"
@@ -648,6 +971,7 @@ Item {
 
                         // Next / Skip button
                         WidgetActionButton {
+                            visible: root.sessionActive
                             width: 28
                             height: 26
                             variant: "icon"
@@ -659,6 +983,7 @@ Item {
 
                         // Reset button (same secondary style as previous & skip)
                         WidgetActionButton {
+                            visible: root.sessionActive
                             width: 28
                             height: 26
                             variant: "icon"

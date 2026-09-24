@@ -567,6 +567,18 @@ FocusScope {
         anchors.rightMargin: panelSeparator.visible ? 10 : 0
         anchors.bottomMargin: 0
 
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 40, 380)
+            height: Math.min(parent.height - 20, 112)
+            radius: 14
+            color: Qt.rgba(StyleTokens.isDark ? 1 : 0, StyleTokens.isDark ? 1 : 0, StyleTokens.isDark ? 1 : 0, 0.03)
+            border.width: 1
+            border.color: Qt.rgba(StyleTokens.isDark ? 1 : 0, StyleTokens.isDark ? 1 : 0, StyleTokens.isDark ? 1 : 0, 0.12)
+            visible: root.dropPreviewOnly || FileShelf.count === 0
+            z: 1
+        }
+
         Column {
             z: 2
             anchors.centerIn: parent

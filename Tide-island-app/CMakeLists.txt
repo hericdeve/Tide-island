@@ -92,6 +92,9 @@ qt_add_qml_module(tide-island-config-app
         ApplicationLauncherSettings.qml
         NotchSettings.qml
         WidgetsSettings.qml
+        Document.qml
+        SettingsSliderRow.qml
+        SettingsSpinBoxRow.qml
 )
 
 install(TARGETS tide-island-config-app

@@ -71,7 +71,7 @@ PanelWindow {
             NumberAnimation { duration: 180; easing.type: Easing.InOutQuad }
         }
 
-        // Frosted glass bar body
+        // Bar background body matching tide-island background
         Rectangle {
             id: backdropRect
             anchors.left: parent.left
@@ -79,50 +79,28 @@ PanelWindow {
             anchors.top: !root.isBottom ? parent.top : undefined
             anchors.bottom: root.isBottom ? parent.bottom : undefined
             height: Math.max(1, userConfig.barOverlayHeight)
+            color: Qt.rgba(StyleTokens.panel.r, StyleTokens.panel.g, StyleTokens.panel.b, userConfig.islandBackgroundOpacity / 100.0)
 
-            // Modern macOS translucent glass gradient
-            gradient: Gradient {
-                GradientStop {
-                    position: 0.0
-                    color: Qt.rgba(
-                        Math.min(1.0, StyleTokens.panel.r * 1.12 + (StyleTokens.isDark ? 0.03 : 0.02)),
-                        Math.min(1.0, StyleTokens.panel.g * 1.12 + (StyleTokens.isDark ? 0.03 : 0.02)),
-                        Math.min(1.0, StyleTokens.panel.b * 1.12 + (StyleTokens.isDark ? 0.03 : 0.02)),
-                        Math.max(0.0, Math.min(1.0, (userConfig.islandBackgroundOpacity / 100.0) * (StyleTokens.isDark ? 0.94 : 0.90)))
-                    )
-                }
-                GradientStop {
-                    position: 1.0
-                    color: Qt.rgba(
-                        StyleTokens.panel.r,
-                        StyleTokens.panel.g,
-                        StyleTokens.panel.b,
-                        Math.max(0.0, Math.min(1.0, userConfig.islandBackgroundOpacity / 100.0))
-                    )
-                }
+            Behavior on color {
+                ColorAnimation { duration: 280; easing.type: Easing.InOutQuad }
             }
 
-            // Top specular glass highlight (macOS glass rim reflection)
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: !root.isBottom ? parent.top : undefined
-                anchors.bottom: root.isBottom ? parent.bottom : undefined
-                height: 1
-                color: StyleTokens.isDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.65)
-            }
-
-            // Bottom hairline border / separator (crisp macOS divider)
+            // Bottom hairline border matching island border outline if enabled
             Rectangle {
                 id: hairlineBorder
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: !root.isBottom ? parent.bottom : undefined
                 anchors.top: root.isBottom ? parent.top : undefined
-                height: userConfig.notchBorderEnabled ? Math.max(1, userConfig.notchBorderWidth) : 1
+                height: userConfig.notchBorderEnabled ? Math.max(1, userConfig.notchBorderWidth) : 0
                 color: userConfig.notchBorderEnabled
-                    ? (StyleTokens.isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.16))
-                    : (StyleTokens.isDark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.09))
+                    ? (StyleTokens.isDark ? "#33ffffff" : "#26000000")
+                    : StyleTokens.clearBlack
+                visible: userConfig.notchBorderEnabled && height > 0
+
+                Behavior on color {
+                    ColorAnimation { duration: 260; easing.type: Easing.InOutQuad }
+                }
             }
         }
 

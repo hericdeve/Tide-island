@@ -42,7 +42,19 @@ PagePanel {
         contentHeight: content.height
         boundsBehavior: Flickable.StopAtBounds
         boundsMovement: Flickable.StopAtBounds
-        interactive: false
+        interactive: true
+
+        ScrollBar.vertical: ScrollBar {
+            policy: ScrollBar.AsNeeded
+            width: 8
+            contentItem: Rectangle {
+                implicitWidth: 6
+                radius: 3
+                color: Theme.splitLineColor
+                opacity: parent.active ? 0.8 : 0.4
+                Behavior on opacity { NumberAnimation { duration: Theme.animationDuration } }
+            }
+        }
 
         WheelHandler {
             target: null
@@ -59,15 +71,15 @@ PagePanel {
         Item {
             id: content
             width: scroller.width
-            height: fontPanel.y + fontPanel.height + 40
+            height: specimenPanel.y + specimenPanel.height + 40
 
             Text {
                 id: title
                 font.family: Theme.titleFontFamily
-                text: "Font"
+                text: "Typography"
                 color: Theme.textColor
                 font.pixelSize: 30
-                x: 60
+                x: 32
                 y: 50
             }
 
@@ -150,51 +162,123 @@ PagePanel {
 
                     SplitLine { width: parent.width }
 
-                    ConfigRow {
+            SettingsSpinBoxRow {
                         title: "Body Font Size"
                         description: "Base pixel size for body text"
                         keyName: "bodyFontSize"
-                        fallbackText: "16"
-                        numeric: true
-                        maximumValue: 200
+                        fallbackValue: 16
+                        minimumValue: 8
+                        maximumValue: 48
+                        stepSize: 1
+                        suffix: "px"
                         width: parent.width
                     }
 
                     SplitLine { width: parent.width }
 
-                    ConfigRow {
+                    SettingsSpinBoxRow {
                         title: "Title Font Size"
                         description: "Base pixel size for headings and hero text"
                         keyName: "titleFontSize"
-                        fallbackText: "20"
-                        numeric: true
-                        maximumValue: 200
+                        fallbackValue: 20
+                        minimumValue: 10
+                        maximumValue: 64
+                        stepSize: 1
+                        suffix: "px"
                         width: parent.width
                     }
 
                     SplitLine { width: parent.width }
 
-                    ConfigRow {
+                    SettingsSpinBoxRow {
                         title: "Icon Font Size"
                         description: "Base pixel size for icon glyphs"
                         keyName: "iconFontSize"
-                        fallbackText: "18"
-                        numeric: true
-                        maximumValue: 200
+                        fallbackValue: 18
+                        minimumValue: 10
+                        maximumValue: 48
+                        stepSize: 1
+                        suffix: "px"
                         width: parent.width
                     }
 
                     SplitLine { width: parent.width }
 
-                    ConfigRow {
+                    SettingsSpinBoxRow {
                         title: "Text Scroll Speed"
                         description: "General overflow text scroll speed in pixels per second"
                         keyName: "textScrollSpeed"
-                        fallbackText: "17"
-                        numeric: true
+                        fallbackValue: 17
                         minimumValue: 1
                         maximumValue: 100
+                        stepSize: 1
+                        suffix: "px/s"
                         width: parent.width
+                    }
+                }
+            }
+
+            Text {
+                id: specimenTitle
+                text: "Live Specimen Preview"
+                anchors.top: fontPanel.bottom
+                anchors.topMargin: 30
+                anchors.left: parent.left
+                anchors.leftMargin: 32
+                anchors.right: parent.right
+                anchors.rightMargin: 40
+                font.family: Theme.titleFontFamily
+                font.pixelSize: 23
+                color: Theme.textColor
+            }
+
+            Rectangle {
+                id: specimenPanel
+                color: Theme.cardBgColor
+                radius: 16
+                border.width: 1
+                border.color: Theme.splitLineColor
+                anchors.top: specimenTitle.bottom
+                anchors.topMargin: 15
+                anchors.left: parent.left
+                anchors.leftMargin: 30
+                anchors.right: parent.right
+                anchors.rightMargin: 40
+                height: specimenColumn.implicitHeight + 36
+
+                Column {
+                    id: specimenColumn
+                    anchors.top: parent.top
+                    anchors.topMargin: 18
+                    anchors.left: parent.left
+                    anchors.leftMargin: 20
+                    anchors.right: parent.right
+                    anchors.rightMargin: 20
+                    spacing: 12
+
+                    Text {
+                        text: "Hero Heading Preview"
+                        font.family: { ConfigStore.revision; return root.textValue("heroFontFamily", "Sans Serif") }
+                        font.pixelSize: { ConfigStore.revision; return Number(ConfigStore.value("titleFontSize", 20)) }
+                        font.weight: Font.Bold
+                        color: Theme.textColor
+                    }
+
+                    Text {
+                        text: "The quick brown fox jumps over the lazy dog. 0123456789"
+                        font.family: { ConfigStore.revision; return root.textValue("textFontFamily", "Sans Serif") }
+                        font.pixelSize: { ConfigStore.revision; return Number(ConfigStore.value("bodyFontSize", 16)) }
+                        color: Theme.secondaryTextColor
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Text {
+                        text: "12:45:08 PM • Time Font Preview"
+                        font.family: { ConfigStore.revision; return root.textValue("timeFontFamily", "Sans Serif") }
+                        font.pixelSize: { ConfigStore.revision; return Number(ConfigStore.value("bodyFontSize", 16)) + 2 }
+                        font.weight: Font.Medium
+                        color: Theme.accentColor
                     }
                 }
             }

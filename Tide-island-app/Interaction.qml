@@ -231,7 +231,19 @@ PagePanel {
         contentHeight: content.height
         boundsBehavior: Flickable.StopAtBounds
         boundsMovement: Flickable.StopAtBounds
-        interactive: false
+        interactive: true
+
+        ScrollBar.vertical: ScrollBar {
+            policy: ScrollBar.AsNeeded
+            width: 8
+            contentItem: Rectangle {
+                implicitWidth: 6
+                radius: 3
+                color: Theme.splitLineColor
+                opacity: parent.active ? 0.8 : 0.4
+                Behavior on opacity { NumberAnimation { duration: Theme.animationDuration } }
+            }
+        }
 
         WheelHandler {
             target: null
@@ -255,7 +267,7 @@ PagePanel {
                 id: title
 
                 text: "Interaction"
-                x: 60
+                x: 32
                 y: 50
                 color: Theme.textColor
                 font.family: Theme.titleFontFamily
@@ -1084,7 +1096,6 @@ PagePanel {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     const next = !toggleRow.checkedState
-                    toggleRow.checkedState = next
                     ConfigStore.setValue(toggleRow.keyName, toggleRow.invert ? !next : next)
                     ConfigStore.save()
                 }

@@ -36,7 +36,19 @@ PagePanel {
         contentHeight: content.height
         boundsBehavior: Flickable.StopAtBounds
         boundsMovement: Flickable.StopAtBounds
-        interactive: false
+        interactive: true
+
+        ScrollBar.vertical: ScrollBar {
+            policy: ScrollBar.AsNeeded
+            width: 8
+            contentItem: Rectangle {
+                implicitWidth: 6
+                radius: 3
+                color: Theme.splitLineColor
+                opacity: parent.active ? 0.8 : 0.4
+                Behavior on opacity { NumberAnimation { duration: Theme.animationDuration } }
+            }
+        }
 
         WheelHandler {
             target: null
@@ -60,7 +72,7 @@ PagePanel {
                 text: "Island & Notch"
                 color: Theme.textColor
                 font.pixelSize: 30
-                x: 60
+                x: 32
                 y: 50
             }
 
@@ -141,14 +153,15 @@ PagePanel {
 
                     SplitLine { width: parent.width }
 
-                    ConfigRow {
+                    SettingsSliderRow {
                         title: "Horizontal Alignment (%)"
                         description: "Horizontal position percentage along screen edge (50% = center)"
                         keyName: "islandPositionX"
-                        fallbackText: "50"
-                        numeric: true
+                        fallbackValue: 50
                         minimumValue: 0
                         maximumValue: 100
+                        stepSize: 1
+                        suffix: "%"
                         width: parent.width
                     }
                 }
@@ -199,14 +212,15 @@ PagePanel {
 
                     SplitLine { width: parent.width }
 
-                    ConfigRow {
+                    SettingsSliderRow {
                         title: "Background Opacity (%)"
                         description: "Opacity of the island background (0% = transparent, 100% = solid)"
                         keyName: "islandBackgroundOpacity"
-                        fallbackText: "60"
-                        numeric: true
+                        fallbackValue: 60
                         minimumValue: 0
                         maximumValue: 100
+                        stepSize: 5
+                        suffix: "%"
                         width: parent.width
                     }
 
@@ -222,14 +236,15 @@ PagePanel {
 
                     SplitLine { width: parent.width }
 
-                    ConfigRow {
+                    SettingsSliderRow {
                         title: "Circle Unfocused Opacity (%)"
                         description: "Opacity of the circle widget when unfocused and not hovered (0-100%, default 40%)"
                         keyName: "circleDynamicOpacityInactive"
-                        fallbackText: "40"
-                        numeric: true
+                        fallbackValue: 40
                         minimumValue: 0
                         maximumValue: 100
+                        stepSize: 5
+                        suffix: "%"
                         width: parent.width
                     }
 
@@ -564,14 +579,15 @@ PagePanel {
                     anchors.rightMargin: 18
                     spacing: 16
 
-                    ConfigRow {
+                    SettingsSliderRow {
                         title: "Expanded View Max Growth (%)"
                         description: "Maximum percentage expanded notch can grow for long content (default 40%)"
                         keyName: "dynamicResizeMaxPctFull"
-                        fallbackText: "40"
-                        numeric: true
+                        fallbackValue: 40
                         minimumValue: 10
                         maximumValue: 200
+                        stepSize: 5
+                        suffix: "%"
                         width: parent.width
                     }
 
@@ -923,7 +939,6 @@ PagePanel {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     const next = !toggleRow.checkedState
-                    toggleRow.checkedState = next
                     ConfigStore.setValue(toggleRow.keyName, toggleRow.invert ? !next : next)
                     ConfigStore.save()
                 }

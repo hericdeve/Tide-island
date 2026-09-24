@@ -19,7 +19,19 @@ PagePanel {
         contentHeight: content.height
         boundsBehavior: Flickable.StopAtBounds
         boundsMovement: Flickable.StopAtBounds
-        interactive: false
+        interactive: true
+
+        ScrollBar.vertical: ScrollBar {
+            policy: ScrollBar.AsNeeded
+            width: 8
+            contentItem: Rectangle {
+                implicitWidth: 6
+                radius: 3
+                color: Theme.splitLineColor
+                opacity: parent.active ? 0.8 : 0.4
+                Behavior on opacity { NumberAnimation { duration: Theme.animationDuration } }
+            }
+        }
 
         WheelHandler {
             target: null
@@ -44,7 +56,7 @@ PagePanel {
                 text: "Widgets"
                 color: Theme.textColor
                 font.pixelSize: 30
-                x: 60
+                x: 32
                 y: 50
             }
 
@@ -380,7 +392,6 @@ PagePanel {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     const next = !toggleRow.checkedState
-                    toggleRow.checkedState = next
                     ConfigStore.setValue(toggleRow.keyName, toggleRow.invert ? !next : next)
                     ConfigStore.save()
                 }
@@ -1037,9 +1048,10 @@ PagePanel {
                                     spacing: 6
 
                                     Text {
-                                        text: "󰊫"
+                                        text: "G"
                                         color: Theme.buttonTextColor
                                         font.pixelSize: 14
+                                        font.weight: Font.Bold
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
 
@@ -1124,7 +1136,7 @@ PagePanel {
                                     spacing: 8
 
                                     Text {
-                                        text: calRow.showCustomCredentials ? "󰅃" : "󰅀"
+                                        text: calRow.showCustomCredentials ? "▴" : "▾"
                                         color: Theme.textColor
                                         font.pixelSize: 14
                                         anchors.verticalCenter: parent.verticalCenter
@@ -1158,7 +1170,7 @@ PagePanel {
                                         spacing: 5
 
                                         Text {
-                                            text: backend.hasCustomGoogleCredentials() ? "󰌾" : "󰌿"
+                                            text: backend.hasCustomGoogleCredentials() ? "🔒" : "🔓"
                                             color: backend.hasCustomGoogleCredentials() ? "#81c784" : Theme.subtleTextColor
                                             font.pixelSize: 11
                                             anchors.verticalCenter: parent.verticalCenter
@@ -1265,9 +1277,11 @@ PagePanel {
 
                                             Text {
                                                 anchors.centerIn: parent
-                                                text: calRow.showSecret ? "󰈈" : "󰈉"
+                                                text: calRow.showSecret ? "Hide" : "Show"
                                                 color: eyeMouse.containsMouse ? Theme.textColor : Theme.subtleTextColor
-                                                font.pixelSize: 15
+                                                font.pixelSize: 11
+                                                font.family: Theme.textFontFamily
+                                                font.weight: Font.Medium
                                             }
 
                                             MouseArea {
@@ -1298,9 +1312,10 @@ PagePanel {
                                             spacing: 6
 
                                             Text {
-                                                text: "󰄲"
+                                                text: "✓"
                                                 color: Theme.buttonTextColor
-                                                font.pixelSize: 12
+                                                font.pixelSize: 13
+                                                font.weight: Font.Bold
                                                 anchors.verticalCenter: parent.verticalCenter
                                             }
 
@@ -1556,7 +1571,7 @@ PagePanel {
                     spacing: 6
 
                     Text {
-                        text: calRow.showCustomFeedForm ? "󰅃 Custom iCal / WebCal Feeds" : "󰅀 Custom iCal / WebCal Feeds"
+                        text: calRow.showCustomFeedForm ? "▴ Custom iCal / WebCal Feeds" : "▾ Custom iCal / WebCal Feeds"
                         color: Theme.accentColor
                         font.family: Theme.textFontFamily
                         font.pixelSize: 14
