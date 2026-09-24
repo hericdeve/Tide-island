@@ -24,7 +24,8 @@ PagePanel {
         { "label": "Remember Last", "value": 1 }
     ]
     readonly property var commandPresetOptions: [
-        { "label": "Control Center", "value": "library" },
+        { "label": "Library", "value": "library" },
+        { "label": "Control Center", "value": "controlcenter" },
         { "label": "Clipboard History", "value": "clipboard" },
         { "label": "Weather Forecast", "value": "weather" },
         { "label": "Calendar", "value": "calendar" },
@@ -53,6 +54,7 @@ PagePanel {
             const optVal = root.commandPresetOptions[i].value.toLowerCase();
             if (trimmed === optVal) return i;
             if (optVal === "library" && (trimmed === "widget_library" || trimmed === "togglelibrary" || trimmed === "openlibrary")) return i;
+            if (optVal === "controlcenter" && (trimmed === "control_center" || trimmed === "togglecontrolcenter" || trimmed === "togglecontrol_center" || trimmed === "opencontrolcenter")) return i;
             if (optVal === "clipboard" && (trimmed === "toggleclipboard" || trimmed === "openclipboard" || trimmed === "showclipboard")) return i;
             if (optVal === "weather" && (trimmed === "toggleweather" || trimmed === "openweather" || trimmed === "showweather")) return i;
             if (optVal === "calendar" && (trimmed === "togglecalendar" || trimmed === "opencalendar" || trimmed === "showcalendar")) return i;

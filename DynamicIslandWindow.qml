@@ -1658,6 +1658,17 @@ PanelWindow {
                     showWidgetLibrary();
                 return;
             }
+            if (lower === "controlcenter" || lower === "opencontrolcenter" || lower === "control_center" || lower === "opencontrol_center") {
+                showControlCenter();
+                return;
+            }
+            if (lower === "togglecontrolcenter" || lower === "togglecontrol_center") {
+                if (islandState === "control_center")
+                    smartRestoreState();
+                else
+                    showControlCenter();
+                return;
+            }
             if (lower === "expanded" || lower === "expandedplayer" || lower === "openexpanded" || lower === "openexpandedplayer") {
                 showExpandedPlayer(false);
                 return;
