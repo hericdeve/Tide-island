@@ -342,7 +342,6 @@ Scope {
         function closeCalendar() {
             shellRoot.forFocusedWindow((window) => window.closeCalendarWindow ? window.closeCalendarWindow() : window.toggleCalendarWindow());
         }
-        }
     }
 
     IpcHandler {
