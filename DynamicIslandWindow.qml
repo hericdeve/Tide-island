@@ -1723,6 +1723,26 @@ PanelWindow {
                     showCalendar();
                 return;
             }
+            if (lower === "power" || lower === "powermenu" || lower === "togglepower" || lower === "togglepowermenu") {
+                root.togglePowerMenuWindow();
+                return;
+            }
+            if (lower === "wallpaper" || lower === "wallpaperpicker" || lower === "togglewallpaper" || lower === "togglewallpaperpicker") {
+                root.toggleWallpaperPickerWindow();
+                return;
+            }
+            if (lower === "launcher" || lower === "applauncher" || lower === "applicationlauncher" || lower === "togglelauncher" || lower === "toggleapplicationlauncher") {
+                root.toggleApplicationLauncherWindow();
+                return;
+            }
+            if (lower === "fileshelf" || lower === "shelf" || lower === "togglefileshelf" || lower === "toggleshelf") {
+                root.toggleFileShelfWindow();
+                return;
+            }
+            if (lower === "settings" || lower === "opensettings" || lower === "config") {
+                SystemServices.openConfigApp();
+                return;
+            }
             if (["toggleExpandedPlayer", "openExpandedPlayer", "closeExpandedPlayer",
                  "toggleNotificationCenter", "openNotificationCenter", "closeNotificationCenter",
                  "toggleControlCenter", "toggleWidgetLibrary", "openControlCenter", "openWidgetLibrary",
