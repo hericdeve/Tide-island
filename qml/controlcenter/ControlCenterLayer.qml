@@ -4,6 +4,7 @@ import Quickshell.Bluetooth
 import Quickshell.Io
 import IslandBackend
 import "../common/BluetoothFormatting.js" as BluetoothFormatting
+import "../island"
 
 Item {
     id: controlCenter
@@ -12,9 +13,12 @@ Item {
     signal focusModeChanged(bool enabled)
     signal nightLightModeChanged(bool enabled)
     signal requestNotification(string appName, string summary, string body)
+    signal weatherRequested()
+    signal calendarRequested()
 
     readonly property var userConfig: UserConfig
 
+    property var weatherService: null
     property bool showCondition: false
     property string iconFontFamily: userConfig.iconFontFamily
     property string textFontFamily: userConfig.textFontFamily
@@ -174,7 +178,16 @@ Item {
     readonly property string bluetoothStatusText: buildBluetoothStatusText()
     readonly property string bluetoothAvailabilityMessage: bluetoothAvailable ? "" : "No Bluetooth adapter is available."
     readonly property string batteryModeStatusText: buildBatteryModeStatusText()
-    readonly property bool tlpControlsEnabled: trimString(userConfig.tlpPermissionMode) !== "skip"
+    readonly property string powerDriver: {
+        const d = trimString(userConfig.powerProfileDriver);
+        return d.length > 0 ? d : "auto";
+    }
+    readonly property bool tlpControlsEnabled: {
+        if (powerDriver === "disabled" || powerDriver === "none") return false;
+        if (powerDriver === "powerprofilesctl") return true;
+        if (powerDriver === "tlp") return trimString(userConfig.tlpPermissionMode) !== "skip";
+        return true;
+    }
 
     function clamp01(value) {
         return Math.max(0, Math.min(1, value));
@@ -228,7 +241,7 @@ Item {
             return;
 
         batteryModeStateRunning = true;
-        SystemServices.requestTlpState();
+        SystemServices.requestPowerProfileState(controlCenter.powerDriver);
     }
 
     function applyBatteryModeState(available, profile, output, errorString) {
@@ -238,12 +251,12 @@ Item {
 
         if (!batteryTlpAvailable) {
             batteryModeBusy = false;
-            batteryModeError = trimString(errorString).length > 0 ? errorString : "TLP is not installed.";
+            batteryModeError = trimString(errorString).length > 0 ? errorString : "Power service not available.";
             setBatteryModeVisualIndex(batteryModeAppliedIndex, true);
             return;
         }
 
-        if (batteryModeError === "TLP is not installed.")
+        if (batteryModeError === "TLP is not installed." || batteryModeError === "Power service not available.")
             batteryModeError = "";
 
         let resolvedProfile = trimString(profile);
@@ -269,9 +282,9 @@ Item {
 
     function buildBatteryModeStatusText() {
         if (batteryModeBusy) return "Applying " + batteryModeLabel(batteryModePendingIndex);
-        if (trimString(userConfig.tlpPermissionMode) === "skip") return "TLP disabled";
-        if (!batteryTlpChecked) return "Checking TLP";
-        if (!batteryTlpAvailable) return "TLP is not installed";
+        if (!controlCenter.tlpControlsEnabled) return "Power disabled";
+        if (!batteryTlpChecked) return "Checking power...";
+        if (!batteryTlpAvailable) return "Service not found";
         return batteryModeLabel(batteryModeIndex);
     }
 
@@ -286,6 +299,10 @@ Item {
     function classifyBatteryModeFailure(exitCode) {
         const details = trimString(batteryModeLastCommandOutput).toLowerCase();
 
+        if (details.indexOf("powerprofilesctl") >= 0)
+            return "powerprofilesctl failed to set profile.";
+        if (details.indexOf("sorry, try again") >= 0 || details.indexOf("incorrect password attempt") >= 0)
+            return "The configured sudo password did not work.";
         if (details.indexOf("pkexec") >= 0 && details.indexOf("not installed") >= 0)
             return "Install pkexec or polkit to switch TLP profiles.";
         if (details.indexOf("dismissed") >= 0 || details.indexOf("canceled") >= 0 || details.indexOf("cancelled") >= 0)
@@ -293,17 +310,19 @@ Item {
         if (details.indexOf("not authorized") >= 0 || details.indexOf("authorization failed") >= 0)
             return "Authentication failed.";
         if (details.indexOf("missing root privilege") >= 0)
-            return "TLP needs admin permission.";
+            return "Power service needs admin permission.";
         if (details.indexOf("command not found") >= 0 || details.indexOf("not found") >= 0) {
             if (details.indexOf("tlp") >= 0)
                 return "TLP is not installed.";
+            if (details.indexOf("powerprofilesctl") >= 0)
+                return "powerprofilesctl is not installed.";
         }
 
         if (exitCode === 127)
-            return "TLP is not installed.";
+            return "Power service command not found.";
         if (exitCode === 126)
             return "Authentication was canceled or not authorized.";
-        return "TLP could not apply that mode.";
+        return "Could not apply power mode.";
     }
 
     function queueBatteryModeStateRefresh(polls) {
@@ -317,7 +336,7 @@ Item {
     function selectBatteryMode(index) {
         if (batteryModeBusy) {
             if (batteryModeSetterRunning)
-                SystemServices.cancelTlpApply();
+                SystemServices.cancelPowerProfileApply();
             batteryModeBusy = false;
             batteryModeSetterRunning = false;
         }
@@ -326,19 +345,19 @@ Item {
 
         const nextIndex = Math.max(0, Math.min(2, index));
 
-        if (trimString(userConfig.tlpPermissionMode) === "skip") {
-            rollbackBatteryMode("TLP mode switching is disabled in userconfig.json.");
+        if (!controlCenter.tlpControlsEnabled) {
+            rollbackBatteryMode("Power mode switching is disabled in userconfig.json.");
             return;
         }
 
         if (!batteryTlpChecked) {
             refreshBatteryModeState();
-            rollbackBatteryMode("Checking TLP. Try again in a moment.");
+            rollbackBatteryMode("Checking power service. Try again in a moment.");
             return;
         }
 
         if (!batteryTlpAvailable) {
-            rollbackBatteryMode("TLP is not installed.");
+            rollbackBatteryMode(batteryModeError.length > 0 ? batteryModeError : "Power service not available.");
             return;
         }
 
@@ -356,7 +375,11 @@ Item {
         batteryModeInfoMessage = "Applying " + batteryModeLabel(nextIndex) + "...";
         setBatteryModeVisualIndex(nextIndex, true);
         batteryModeLastCommandOutput = "";
-        SystemServices.setTlpMode(batteryModeCommand(nextIndex));
+        const permissionMode = trimString(userConfig.tlpPermissionMode);
+        const sudoPassword = permissionMode === "password"
+            ? trimString(userConfig.tlpSudoPassword)
+            : "";
+        SystemServices.setPowerProfileMode(controlCenter.powerDriver, batteryModeCommand(nextIndex), sudoPassword, permissionMode === "ask");
     }
 
     function finishBatteryModeApply(success, exitCode, output, errorString) {
@@ -1479,14 +1502,69 @@ Item {
                 }
 
                 Text {
+                    id: dateLabel
                     anchors.left: timeLabel.right
                     anchors.leftMargin: 10
                     anchors.baseline: timeLabel.baseline
                     text: currentDateLabel
-                    color: textSecondary
+                    color: dateMouse.containsMouse ? StyleTokens.textPrimaryBright : textSecondary
                     font.pixelSize: 12
                     font.family: textFontFamily
                     font.weight: Font.Medium
+
+                    Behavior on color { ColorAnimation { duration: 100 } }
+
+                    MouseArea {
+                        id: dateMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: controlCenter.calendarRequested()
+                    }
+                }
+
+                Rectangle {
+                    id: weatherChip
+                    anchors.left: dateLabel.right
+                    anchors.leftMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 22
+                    width: weatherChipRow.implicitWidth + 14
+                    radius: 11
+                    color: weatherHover.containsMouse ? StyleTokens.moduleHover : StyleTokens.module
+                    visible: weatherService && weatherService.hasData && userConfig.weatherEnabled
+
+                    Row {
+                        id: weatherChipRow
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        WeatherIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            weatherType: weatherService ? weatherService.weatherType : "sunny"
+                            iconColor: weatherService ? weatherService.iconColor : "#f4c542"
+                            glyph: weatherService ? weatherService.iconGlyph : "\ue30d"
+                            iconFontFamily: controlCenter.iconFontFamily
+                            iconSize: 14
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: weatherService ? weatherService.tempString : ""
+                            color: StyleTokens.textPrimary
+                            font.pixelSize: 11
+                            font.family: controlCenter.textFontFamily
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    MouseArea {
+                        id: weatherHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: controlCenter.weatherRequested()
+                    }
                 }
             }
 

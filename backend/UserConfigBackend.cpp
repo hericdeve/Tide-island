@@ -280,6 +280,11 @@ QString UserConfigBackend::tlpPermissionMode() const
     return m_tlpPermissionMode;
 }
 
+QString UserConfigBackend::powerProfileDriver() const
+{
+    return m_powerProfileDriver;
+}
+
 int UserConfigBackend::workspaceOverviewWindowDragButton() const
 {
     return m_workspaceOverviewWindowDragButton;
@@ -303,6 +308,16 @@ int UserConfigBackend::dynamicIslandSecondaryButton() const
 QString UserConfigBackend::dynamicIslandSecondaryAction() const
 {
     return m_dynamicIslandSecondaryAction;
+}
+
+int UserConfigBackend::dynamicIslandMiddleButton() const
+{
+    return m_dynamicIslandMiddleButton;
+}
+
+QString UserConfigBackend::dynamicIslandMiddleAction() const
+{
+    return m_dynamicIslandMiddleAction;
 }
 
 QString UserConfigBackend::notchRightClickCommand() const
@@ -1567,6 +1582,26 @@ void UserConfigBackend::resetWidgetLayouts()
     saveWidgetLayouts(defaultWidgetLayouts());
 }
 
+bool UserConfigBackend::weatherEnabled() const
+{
+    return m_weatherEnabled;
+}
+
+QString UserConfigBackend::weatherLocation() const
+{
+    return m_weatherLocation;
+}
+
+QString UserConfigBackend::weatherUnits() const
+{
+    return m_weatherUnits;
+}
+
+int UserConfigBackend::weatherRefreshInterval() const
+{
+    return m_weatherRefreshInterval;
+}
+
 void UserConfigBackend::setDefaultWallpaperPath(const QString &path)
 {
     if (m_defaultWallpaperPath == path)
@@ -1688,12 +1723,16 @@ void UserConfigBackend::loadConfig()
         ? QStringLiteral("skip")
         : QStringLiteral("polkit");
     updateField(this, m_tlpPermissionMode, normalizedTlpMode, &UserConfigBackend::tlpPermissionModeChanged);
+    updateField(this, m_powerProfileDriver, jsonString(configObject, QLatin1String("powerProfileDriver"), QStringLiteral("auto")), &UserConfigBackend::powerProfileDriverChanged);
     updateField(this, m_workspaceOverviewWindowDragButton, jsonInt(configObject, QLatin1String("workspaceOverviewWindowDragButton"), 1), &UserConfigBackend::workspaceOverviewWindowDragButtonChanged);
     updateField(this, m_dynamicIslandPrimaryButton, jsonInt(configObject, QLatin1String("dynamicIslandPrimaryButton"), 1), &UserConfigBackend::dynamicIslandPrimaryButtonChanged);
     updateField(this, m_dynamicIslandPrimaryAction, jsonString(configObject, QLatin1String("dynamicIslandPrimaryAction"), QStringLiteral("toggleExpandedPlayer")), &UserConfigBackend::dynamicIslandPrimaryActionChanged);
     updateField(this, m_dynamicIslandSecondaryButton, jsonInt(configObject, QLatin1String("dynamicIslandSecondaryButton"), 3), &UserConfigBackend::dynamicIslandSecondaryButtonChanged);
     updateField(this, m_islandShowWorkspaceOnAutoHide, jsonBool(configObject, QLatin1String("islandShowWorkspaceOnAutoHide"), true), &UserConfigBackend::islandShowWorkspaceOnAutoHideChanged);
     updateField(this, m_dynamicIslandSecondaryAction, jsonString(configObject, QLatin1String("dynamicIslandSecondaryAction"), QStringLiteral("toggleControlCenter")), &UserConfigBackend::dynamicIslandSecondaryActionChanged);
+    updateField(this, m_dynamicIslandMiddleButton, jsonInt(configObject, QLatin1String("dynamicIslandMiddleButton"), 2), &UserConfigBackend::dynamicIslandMiddleButtonChanged);
+    updateField(this, m_dynamicIslandMiddleAction, jsonString(configObject, QLatin1String("dynamicIslandMiddleAction"), QStringLiteral("toggleClipboard")), &UserConfigBackend::dynamicIslandMiddleActionChanged);
+
     QString rightCmd = jsonString(configObject, QLatin1String("notchRightClickCommand"), QString());
     if (rightCmd.isEmpty()) {
         rightCmd = jsonString(configObject, QLatin1String("dynamicIslandRightClickCommand"), QString());
@@ -1908,6 +1947,11 @@ void UserConfigBackend::loadConfig()
     } else if (!configFile.exists() || m_widgetLayouts.isEmpty()) {
         updateField(this, m_widgetLayouts, defaultWidgetLayouts(), &UserConfigBackend::widgetLayoutsChanged);
     }
+
+    updateField(this, m_weatherEnabled, jsonBool(configObject, QLatin1String("weatherEnabled"), true), &UserConfigBackend::weatherEnabledChanged);
+    updateField(this, m_weatherLocation, jsonString(configObject, QLatin1String("weatherLocation"), QString()), &UserConfigBackend::weatherLocationChanged);
+    updateField(this, m_weatherUnits, jsonString(configObject, QLatin1String("weatherUnits"), QStringLiteral("metric")), &UserConfigBackend::weatherUnitsChanged);
+    updateField(this, m_weatherRefreshInterval, jsonBoundedInt(configObject, QLatin1String("weatherRefreshInterval"), 1800000, 60000, 86400000), &UserConfigBackend::weatherRefreshIntervalChanged);
 
     updateWatchedPaths();
 }

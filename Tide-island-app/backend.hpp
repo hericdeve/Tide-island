@@ -60,6 +60,9 @@ public:
     Q_INVOKABLE QString googleClientSecret() const;
     Q_INVOKABLE bool hasCustomGoogleCredentials() const;
     Q_INVOKABLE QString googleCredentialStorageStatus() const;
+    Q_INVOKABLE bool hasPowerProfilesCtl() const;
+    Q_INVOKABLE bool hasTlp() const;
+    Q_INVOKABLE QString detectedPowerProfileDriver() const;
 
 signals:
     void errorStringChanged();
