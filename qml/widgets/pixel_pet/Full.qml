@@ -10,6 +10,7 @@ Item {
     // ── Standard Widget Contract ─────────────────────────────────────────────
     property var widgetContext: null
     property int slotSpan: 1
+    property real staticWidth: 600
     property bool isEditMode: false
 
     // ── Usable Space & Dimensions ─────────────────────────────────────────────
@@ -27,14 +28,24 @@ Item {
     property string drawerMode: "none"
 
     // ── Dynamic Resizing Protocol ─────────────────────────────────────────────
+    WidgetTextView {
+        id: speechTextMeasure
+        measureOnly: true
+        width: root.staticWidth - 32
+        text: root.petService.speechBubbleText
+        role: "caption"
+        overflowMode: "wrap"
+        widgetContext: root.widgetContext
+    }
+
     readonly property real baseSlotHeight: Math.max(136, (userConfig ? userConfig.notchOpenHeight : 190) - 52)
     readonly property real requestedContentHeight: {
         var extra = 0;
         if (drawerMode !== "none") {
             extra += 52;
         }
-        if (speechText.measuredHeight > 22) {
-            extra += Math.min(40, speechText.measuredHeight - 22);
+        if (speechTextMeasure.implicitHeight > 22) {
+            extra += Math.min(40, speechTextMeasure.implicitHeight - 22);
         }
         return extra > 0 ? (baseSlotHeight + extra) : 0;
     }

@@ -1,8 +1,11 @@
 import QtQuick
+import IslandBackend
 import "../widgets"
 
 Item {
     id: root
+
+    readonly property var userConfig: UserConfig
 
     property var pageData: null
     property int pageIndex: 0
@@ -23,6 +26,13 @@ Item {
     readonly property int slotCount: Math.max(1, Math.min(6, (pageData && pageData.slots !== undefined) ? pageData.slots : 1))
     readonly property var items: (pageData && pageData.items) ? pageData.items : []
     readonly property real spacing: 8
+    readonly property real staticBaseWidth: {
+        const totalW = userConfig ? userConfig.notchOpenWidth : 640;
+        const horizPadding = (userConfig && userConfig.notchExpandedPaddingHorizontal !== undefined)
+            ? userConfig.notchExpandedPaddingHorizontal * 2 : 16;
+        return Math.max(100, totalW - horizPadding);
+    }
+    readonly property real staticSlotBaseWidth: Math.max(40, (staticBaseWidth - (slotCount - 1) * spacing) / slotCount)
     readonly property real slotBaseWidth: Math.max(40, (gridContainer.width - (slotCount - 1) * spacing) / slotCount)
 
     property real requestedContentWidth: 0
@@ -35,8 +45,10 @@ Item {
             const wrapper = slotsRepeater.itemAt(i);
             if (wrapper && wrapper.slotItem && !wrapper.coveredBySpan) {
                 const reqW = Number(wrapper.slotItem.requestedContentWidth) || 0;
-                if (reqW > wrapper.width) {
-                    extraWidth += (reqW - wrapper.width);
+                const slotSpan = Math.max(1, Math.min(wrapper.rawSpan, root.slotCount - wrapper.currentSlotIndex));
+                const staticSlotW = slotSpan * root.staticSlotBaseWidth + (slotSpan - 1) * root.spacing;
+                if (reqW > staticSlotW) {
+                    extraWidth += (reqW - staticSlotW);
                 }
                 const reqH = Number(wrapper.slotItem.requestedContentHeight) || 0;
                 if (reqH > maxReqH) {
@@ -44,7 +56,7 @@ Item {
                 }
             }
         }
-        root.requestedContentWidth = extraWidth > 0 ? (gridContainer.width + extraWidth) : 0;
+        root.requestedContentWidth = extraWidth > 0 ? (root.staticBaseWidth + extraWidth) : 0;
         root.requestedContentHeight = maxReqH > 0 ? maxReqH : 0;
     }
 
@@ -104,6 +116,7 @@ Item {
                     slotIndex: slotWrapper.currentSlotIndex
                     slotSpan: slotWrapper.span
                     maxSlots: root.slotCount
+                    staticWidth: slotWrapper.span * root.staticSlotBaseWidth + (slotWrapper.span - 1) * root.spacing
                     widgetId: slotWrapper.placedItem ? slotWrapper.placedItem.widgetId : ""
                     size: "full"
                     isEditMode: root.isEditMode

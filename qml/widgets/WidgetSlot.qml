@@ -11,6 +11,7 @@ Item {
     property int slotIndex: 0
     property int slotSpan: 1
     property int maxSlots: 6
+    property real staticWidth: 0
     property bool isEditMode: false
     property bool isDropTarget: false
     property var widgetContext: null
@@ -165,6 +166,13 @@ Item {
                 property: "isEditMode"
                 value: root.isEditMode
                 when: widgetLoader.item && widgetLoader.item.isEditMode !== undefined
+            }
+
+            Binding {
+                target: widgetLoader.item
+                property: "staticWidth"
+                value: root.staticWidth
+                when: widgetLoader.item && widgetLoader.item.staticWidth !== undefined
             }
         }
 

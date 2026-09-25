@@ -2238,14 +2238,6 @@ PanelWindow {
             const wasExpanded = islandState === "expanded";
             const targetMinPage = (wasExpanded && normalizedRestingState === "normal") ? resolveMinimumTargetPage() : -1;
 
-            abortSideTransientMode();
-            prepareRestingCapsuleGeometry();
-            islandState = normalizedRestingState;
-            clearTransientCapsule();
-            applyRestingVisuals();
-            expandedByPlayerAutoOpen = false;
-            stopAutoHideTimer();
-
             if (targetMinPage >= 0) {
                 if (userConfig && userConfig.notchMode === "circle") {
                     targetCirclePageOnClose = targetMinPage;
@@ -2267,6 +2259,14 @@ PanelWindow {
                     }
                 }
             }
+
+            abortSideTransientMode();
+            prepareRestingCapsuleGeometry();
+            islandState = normalizedRestingState;
+            clearTransientCapsule();
+            applyRestingVisuals();
+            expandedByPlayerAutoOpen = false;
+            stopAutoHideTimer();
         }
 
         function setRestingState(nextState) {
@@ -2456,13 +2456,13 @@ PanelWindow {
             } else {
                 targetExpandedPage = resolveExpandedTargetPage();
             }
+            if (expandedPlayerLoader.item && expandedPlayerLoader.item.showPage) {
+                expandedPlayerLoader.item.showPage(targetExpandedPage, true);
+            }
             islandState = "expanded";
             expandedByPlayerAutoOpen = !!autoOpened;
             if (autoOpened) restartAutoHideTimer();
             else stopAutoHideTimer();
-            if (expandedPlayerLoader.item && expandedPlayerLoader.item.showPage) {
-                expandedPlayerLoader.item.showPage(targetExpandedPage, true);
-            }
         }
 
         function showBluetoothExpanded(device) {
@@ -3138,7 +3138,7 @@ PanelWindow {
                 }
 
                 function updateActiveDimensions() {
-                    if (currentMode !== previousMode) {
+                    if (currentMode !== previousMode || islandContainer.islandState !== islandContainer.previousIslandState) {
                         previousMode = currentMode;
                         shrinkSettleTimer.stop();
                         activeExtraWidth = targetExtraWidth;

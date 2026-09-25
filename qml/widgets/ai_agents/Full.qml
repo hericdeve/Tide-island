@@ -8,6 +8,7 @@ Item {
 
     property var widgetContext: null
     property int slotSpan: 1
+    property real staticWidth: 600
     property bool isEditMode: false
     property bool agentSubmenuOpen: false
 
@@ -42,7 +43,7 @@ Item {
     WidgetTextView {
         id: bannerTextMeasure
         measureOnly: true
-        width: Math.max(120, (root.width > 0 ? root.width : 600) - (root.state === "error" ? 56 : 36))
+        width: Math.max(120, (root.staticWidth > 0 ? root.staticWidth : 600) - (root.state === "error" ? 56 : 36))
         role: (root.state === "running_tool" && !AIAgentsBackend.lastMessage) ? "code" : "body"
         overflowMode: "wrap"
         text: root.activeOutputMessage
@@ -62,7 +63,7 @@ Item {
     WidgetTextView {
         id: consentTextMeasure
         measureOnly: true
-        width: Math.max(120, (root.width > 0 ? root.width : 600) - 40)
+        width: Math.max(120, (root.staticWidth > 0 ? root.staticWidth : 600) - 40)
         role: "code"
         overflowMode: "wrap"
         text: AIAgentsBackend.pendingConsentDetail || AIAgentsBackend.toolDetail || ""
@@ -82,17 +83,13 @@ Item {
     }
 
     readonly property real requestedContentWidth: {
-        if (root.width > 0 && root.width < 320) {
+        if (root.slotSpan <= 1) {
             return 360;
         }
         return 0;
     }
 
     readonly property real requestedContentHeight: {
-        if (root.width <= 100) {
-            return 0;
-        }
-
         if (root.isWaitingConsent) {
             const h = consentTextMeasure.implicitHeight;
             const restingConsentH = Math.max(30, baseSlotHeight - 86);
@@ -471,8 +468,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: text !== "" && width > 0
                                 width: {
-                                    if (root.width > 0 && root.width < 340) return 0;
-                                    if (root.width > 0 && root.width < 440) return Math.min(75, implicitWidth);
+                                    if (root.staticWidth > 0 && root.staticWidth < 340) return 0;
+                                    if (root.staticWidth > 0 && root.staticWidth < 440) return Math.min(75, implicitWidth);
                                     return Math.min(130, implicitWidth);
                                 }
                                 text: AIAgentsBackend.modelName || AIAgentsBackend.providerDisplayName
@@ -496,7 +493,7 @@ Item {
                     Rectangle {
                         id: minModeBtn
                         readonly property bool showsLastMsg: UserConfig.aiAgentsMinimumShowsLastMessage || AIAgentsBackend.minimumShowsLastMessage
-                        readonly property bool compact: root.width < 440
+                        readonly property bool compact: root.staticWidth < 440
 
                         width: compact ? 22 : (minModeRow.implicitWidth + 12)
                         height: 22
