@@ -163,25 +163,26 @@ void UserConfigBackendTests::setActivePagePersistence()
     // Add a second page to expanded
     config.addPage(QStringLiteral("expanded"), QStringLiteral("Page 2"), 3);
 
-    // Set active page to index 1
+    // Set active page to index 1 (should NOT emit widgetLayoutsChanged to avoid in-flight morph jitter)
     QSignalSpy spy(&config, &UserConfigBackend::widgetLayoutsChanged);
     config.setActivePage(QStringLiteral("expanded"), 1);
-    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.count(), 0);
 
     expanded = config.widgetLayouts().value(QStringLiteral("expanded")).toObject();
     QCOMPARE(expanded.value(QStringLiteral("activePageIndex")).toInt(-1), 1);
 
     // Out of bounds index should be rejected without changes
     config.setActivePage(QStringLiteral("expanded"), 99);
-    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.count(), 0);
     config.setActivePage(QStringLiteral("expanded"), -1);
-    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.count(), 0);
 
     // Setting same index should be no-op
     config.setActivePage(QStringLiteral("expanded"), 1);
-    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.count(), 0);
 
     // Verify persistence across reload
+    QCoreApplication::processEvents();
     UserConfigBackend configReloaded;
     expanded = configReloaded.widgetLayouts().value(QStringLiteral("expanded")).toObject();
     QCOMPARE(expanded.value(QStringLiteral("activePageIndex")).toInt(-1), 1);

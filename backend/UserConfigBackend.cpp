@@ -165,6 +165,13 @@ UserConfigBackend::UserConfigBackend(QObject *parent)
     loadConfig();
 }
 
+UserConfigBackend::~UserConfigBackend()
+{
+    if (m_widgetLayoutsPersistPending) {
+        persistWidgetLayouts();
+    }
+}
+
 QString UserConfigBackend::userConfigPath() const
 {
     return m_userConfigPath;
@@ -1322,43 +1329,19 @@ QJsonObject UserConfigBackend::defaultWidgetLayouts() const
 
 void UserConfigBackend::saveWidgetLayouts(const QJsonObject &layouts)
 {
+    if (m_widgetLayouts == layouts)
+        return;
+
     m_widgetLayouts = layouts;
+    m_widgetLayoutsPersistPending = false;
     emit widgetLayoutsChanged();
+    persistWidgetLayouts();
+}
 
-    const QFileInfo configInfo(m_userConfigPath);
-    if (!configInfo.dir().exists())
-        configInfo.dir().mkpath(QStringLiteral("."));
-
-    QJsonObject configObject;
-    QFile configFile(m_userConfigPath);
-    if (configFile.exists()) {
-        if (configFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            const QByteArray bytes = configFile.readAll();
-            configFile.close();
-            if (!bytes.trimmed().isEmpty()) {
-                const QByteArray stripped = stripJsonComments(bytes);
-                QJsonParseError parseError;
-                QJsonDocument doc = QJsonDocument::fromJson(stripped, &parseError);
-                if (doc.isObject() && parseError.error == QJsonParseError::NoError) {
-                    configObject = doc.object();
-                } else {
-                    qWarning() << "[UserConfigBackend] Aborting saveWidgetLayouts: userconfig.json is malformed on disk, refusing to clobber existing config:" << parseError.errorString();
-                    return;
-                }
-            }
-        } else {
-            qWarning() << "[UserConfigBackend] Could not read userconfig.json before saving widget layouts";
-            return;
-        }
-    }
-
-    configObject[QStringLiteral("widgetLayouts")] = m_widgetLayouts;
-
-    QSaveFile saveFile(m_userConfigPath);
-    if (saveFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        saveFile.write(QJsonDocument(configObject).toJson(QJsonDocument::Indented));
-        saveFile.commit();
-    }
+void UserConfigBackend::persistWidgetLayouts()
+{
+    m_widgetLayoutsPersistPending = false;
+    writeConfigJsonField(m_userConfigPath, QStringLiteral("widgetLayouts"), m_widgetLayouts);
 }
 
 void UserConfigBackend::setWidgetLayouts(const QJsonObject &layouts)
@@ -1574,7 +1557,15 @@ void UserConfigBackend::setActivePage(const QString &mode, int pageIndex)
 
     modeObj[QStringLiteral("activePageIndex")] = pageIndex;
     layouts[mode] = modeObj;
-    saveWidgetLayouts(layouts);
+    m_widgetLayouts = layouts;
+
+    // Do not emit widgetLayoutsChanged() here to prevent tearing down and rebuilding
+    // active widget strip QML delegates mid-animation. Active page selection is persisted
+    // asynchronously to keep UI morph transitions free from synchronous disk I/O.
+    if (!m_widgetLayoutsPersistPending) {
+        m_widgetLayoutsPersistPending = true;
+        QMetaObject::invokeMethod(this, &UserConfigBackend::persistWidgetLayouts, Qt::QueuedConnection);
+    }
 }
 
 void UserConfigBackend::resetWidgetLayouts()

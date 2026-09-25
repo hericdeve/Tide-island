@@ -104,9 +104,12 @@ Item {
     function setPageDirect(target) {
         settleAnimation.stop();
         const clamped = Math.max(0, Math.min(pageCount - 1, target));
+        const changed = (currentPage !== clamped);
         currentPage = clamped;
         pageProgress = clamped;
-        root.updateActivePageRequestedSizes();
+        if (!changed) {
+            root.updateActivePageRequestedSizes();
+        }
     }
 
     NumberAnimation {

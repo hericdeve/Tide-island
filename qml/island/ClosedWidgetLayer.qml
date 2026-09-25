@@ -9,6 +9,7 @@ import "../widgets/components"
 // DragHandler, WheelHandler, and MultiPointTouchArea with velocity and rubber-banding.
 Item {
     id: root
+    enabled: root.opacity > 0.001
 
     readonly property var userConfig: UserConfig
 
@@ -125,12 +126,15 @@ Item {
     function setPageDirect(target) {
         settleAnimation.stop();
         const clamped = Math.max(0, Math.min(pageCount - 1, target));
+        const changed = (currentPage !== clamped);
         currentPage = clamped;
         pageProgress = clamped;
         if (userConfig) {
             userConfig.setActivePage("minimum", clamped);
         }
-        root.updateActivePageRequestedSizes();
+        if (!changed) {
+            root.updateActivePageRequestedSizes();
+        }
     }
 
     NumberAnimation {
@@ -154,9 +158,6 @@ Item {
         dotsFadeTimer.restart();
         if (!settleAnimation.running) {
             pageProgress = currentPage;
-        }
-        if (userConfig) {
-            userConfig.setActivePage("minimum", currentPage);
         }
         root.updateActivePageRequestedSizes();
     }
@@ -644,7 +645,7 @@ Item {
                     }
                     const clockW = root.hasPersistentClock ? (persistentClock.width + 12) : 0;
                     pageDelegateItem.requestedContentWidth = extraWidth > 0 ? (basePageWidth + extraWidth + clockW) : 0;
-                    pageDelegateItem.requestedContentHeight = maxH > 0 ? Math.max(root.height, maxH) : 0;
+                    pageDelegateItem.requestedContentHeight = maxH > 0 ? maxH : 0;
                 }
 
                 onRequestedContentWidthChanged: {

@@ -2238,6 +2238,10 @@ PanelWindow {
             const wasExpanded = islandState === "expanded";
             const targetMinPage = (wasExpanded && normalizedRestingState === "normal") ? resolveMinimumTargetPage() : -1;
 
+            abortSideTransientMode();
+            prepareRestingCapsuleGeometry();
+            islandState = normalizedRestingState;
+
             if (targetMinPage >= 0) {
                 if (userConfig && userConfig.notchMode === "circle") {
                     targetCirclePageOnClose = targetMinPage;
@@ -2260,9 +2264,6 @@ PanelWindow {
                 }
             }
 
-            abortSideTransientMode();
-            prepareRestingCapsuleGeometry();
-            islandState = normalizedRestingState;
             clearTransientCapsule();
             applyRestingVisuals();
             expandedByPlayerAutoOpen = false;
@@ -2456,10 +2457,10 @@ PanelWindow {
             } else {
                 targetExpandedPage = resolveExpandedTargetPage();
             }
+            islandState = "expanded";
             if (expandedPlayerLoader.item && expandedPlayerLoader.item.showPage) {
                 expandedPlayerLoader.item.showPage(targetExpandedPage, true);
             }
-            islandState = "expanded";
             expandedByPlayerAutoOpen = !!autoOpened;
             if (autoOpened) restartAutoHideTimer();
             else stopAutoHideTimer();
@@ -3889,9 +3890,10 @@ PanelWindow {
                     && (warm || (islandContainer.islandState === "normal" || islandContainer.islandState === "notification"))
                 asynchronous: false
                 visible: opacity > 0.001 || warm
+                enabled: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") && opacity > 0.001
                 opacity: (islandContainer.islandState === "normal" && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                z: 2
+                z: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") ? 2 : 0
 
                 onActiveChanged: dynamicResizeEngine.updateRequestedSizes()
                 onLoaded: {
@@ -3968,10 +3970,12 @@ PanelWindow {
                     && (islandContainer.islandState !== "widget_library" || islandContainer.isDraggingWidgetFromLibrary)
                 asynchronous: false
                 visible: opacity > 0.001 && islandContainer.islandState !== "notification"
+                enabled: islandContainer.islandState === "normal" && opacity > 0.001
                 opacity: (userConfig.notchMode === "circle"
                     && islandContainer.islandState === "normal"
                     && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                z: islandContainer.islandState === "normal" ? 2 : 0
 
                 onActiveChanged: dynamicResizeEngine.updateRequestedSizes()
                 onLoaded: {
@@ -4108,8 +4112,10 @@ PanelWindow {
                 active: islandContainer.expandedLayerVisible || warm
                 asynchronous: false
                 visible: opacity > 0.001 || warm
+                enabled: islandContainer.expandedLayerVisible && opacity > 0.001
                 opacity: islandContainer.expandedLayerVisible ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutCubic } }
+                z: islandContainer.expandedLayerVisible ? 2 : 0
                 transform: Translate {
                     y: (1.0 - expandedPlayerLoader.opacity) * (root.isBottom ? 8 : -8)
                 }

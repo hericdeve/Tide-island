@@ -132,6 +132,7 @@ class UserConfigBackend final : public QObject {
 
 public:
     explicit UserConfigBackend(QObject *parent = nullptr);
+    ~UserConfigBackend() override;
 
     QString userConfigPath() const;
     QString configError() const;
@@ -414,6 +415,7 @@ private:
     void loadConfig();
     void updateWatchedPaths();
     void saveWidgetLayouts(const QJsonObject &layouts);
+    void persistWidgetLayouts();
     QString configHome() const;
 
     QString m_userConfigPath;
@@ -517,6 +519,7 @@ private:
     bool m_statusBarShowSettings = true;
     bool m_scrollTextOnlyOnHover = false;
     QJsonObject m_widgetLayouts;
+    bool m_widgetLayoutsPersistPending = false;
     bool m_weatherEnabled = true;
     QString m_weatherLocation;
     QString m_weatherUnits = QStringLiteral("metric");
