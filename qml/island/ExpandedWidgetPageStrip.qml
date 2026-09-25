@@ -271,6 +271,131 @@ Item {
         }
     }
 
+    // 1:1 macOS-grade Two-Finger Trackpad Gesture Handler
+    property bool trackpadActive: false
+    property double trackpadLastTime: 0
+    property real trackpadVelocityX: 0
+
+    Timer {
+        id: trackpadInactivityTimer
+        interval: 120
+        repeat: false
+        onTriggered: {
+            if (root.trackpadActive) {
+                root.finishTrackpadGesture();
+            }
+        }
+    }
+
+    function finishTrackpadGesture() {
+        if (!trackpadActive) return;
+        trackpadActive = false;
+        trackpadInactivityTimer.stop();
+
+        const swipeVel = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.pageSwipeVelocity > 0)
+            ? UserConfig.pageSwipeVelocity : 0.35;
+
+        let target = Math.round(root.pageProgress);
+        if (trackpadVelocityX > swipeVel) {
+            target = Math.floor(root.pageProgress);
+        } else if (trackpadVelocityX < -swipeVel) {
+            target = Math.ceil(root.pageProgress);
+        }
+
+        const pageVelocity = -trackpadVelocityX * (1000.0 / Math.max(1, root.pageSlideDistance));
+        root.settlePage(target, pageVelocity);
+    }
+
+    function handleTrackpadWheel(event) {
+        if (root.pageCount <= 1 || root.isDraggingWidget || root.isReorderingShelf) return;
+
+        const px = (event.pixelDelta && event.pixelDelta.x !== undefined) ? event.pixelDelta.x : 0;
+        const py = (event.pixelDelta && event.pixelDelta.y !== undefined) ? event.pixelDelta.y : 0;
+        const ax = (event.angleDelta && event.angleDelta.x !== undefined) ? (event.angleDelta.x / 8) : 0;
+        const ay = (event.angleDelta && event.angleDelta.y !== undefined) ? (event.angleDelta.y / 8) : 0;
+
+        const hasPixelDelta = (Math.abs(px) > 0.001 || Math.abs(py) > 0.001);
+        const isDiscreteWheel = !hasPixelDelta && event.phase === Qt.NoScrollPhase && (Math.abs(ax) >= 10 || Math.abs(ay) >= 10);
+
+        // Discrete notched mouse wheel: step cleanly 1 page per notch
+        if (isDiscreteWheel) {
+            const wheelDelta = Math.abs(ax) > Math.abs(ay) ? ax : -ay;
+            if (wheelDelta < -5) {
+                root.settlePage(root.currentPage + 1);
+                event.accepted = true;
+            } else if (wheelDelta > 5) {
+                root.settlePage(root.currentPage - 1);
+                event.accepted = true;
+            }
+            return;
+        }
+
+        const dx = Math.abs(px) > 0.001 ? px : ax;
+        const dy = Math.abs(py) > 0.001 ? py : ay;
+
+        if (event.phase === Qt.ScrollBegin) {
+            settleAnimation.stop();
+            trackpadActive = true;
+            trackpadVelocityX = 0;
+            trackpadLastTime = Date.now();
+            trackpadInactivityTimer.restart();
+            event.accepted = true;
+            return;
+        }
+
+        if (event.phase === Qt.ScrollEnd) {
+            if (trackpadActive) {
+                finishTrackpadGesture();
+            }
+            event.accepted = true;
+            return;
+        }
+
+        // Avoid capturing dominant vertical scrolling intended for child items (lists, notes)
+        if (!trackpadActive && Math.abs(dy) > Math.abs(dx) * 1.25) {
+            return;
+        }
+
+        if (Math.abs(dx) < 0.2) return;
+
+        if (!trackpadActive) {
+            settleAnimation.stop();
+            trackpadActive = true;
+            trackpadVelocityX = 0;
+            trackpadLastTime = Date.now();
+        }
+        trackpadInactivityTimer.restart();
+
+        const now = Date.now();
+        const dt = Math.max(8, now - trackpadLastTime);
+        const instantV = dx / dt;
+        trackpadVelocityX = (trackpadVelocityX * 0.4) + (instantV * 0.6);
+        trackpadLastTime = now;
+
+        const deltaPages = -dx / root.pageSlideDistance;
+        let newProgress = root.pageProgress + deltaPages;
+
+        // Apple rational hyperbolic elastic resistance at edge boundaries
+        if (newProgress < 0) {
+            const over = -newProgress;
+            newProgress = -(over / (1.0 + over * 0.55));
+        } else if (newProgress > root.pageCount - 1) {
+            const over = newProgress - (root.pageCount - 1);
+            newProgress = (root.pageCount - 1) + (over / (1.0 + over * 0.55));
+        }
+
+        root.pageProgress = newProgress;
+        event.accepted = true;
+    }
+
+    WheelHandler {
+        id: stripWheelHandler
+        target: null
+        orientation: Qt.Horizontal | Qt.Vertical
+        acceptedDevices: PointerDevice.AllDevices
+        onWheel: (event) => root.handleTrackpadWheel(event)
+    }
+
     // Static Edit Controls Header (pinned at top, stays completely static while pages slide)
     Item {
         id: staticEditHeader

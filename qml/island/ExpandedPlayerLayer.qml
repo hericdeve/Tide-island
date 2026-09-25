@@ -175,70 +175,15 @@ Item {
         anchors.fill: parent
         clip: true
 
-        Timer {
-            id: wheelResetTimer
-            interval: 200
-            repeat: false
-            onTriggered: {
-                horizontalWheelHandler.accumulated = 0;
-                horizontalWheelHandler.gestureLocked = false;
-            }
-        }
-
         WheelHandler {
             id: horizontalWheelHandler
             target: null
-            orientation: Qt.Horizontal
+            orientation: Qt.Horizontal | Qt.Vertical
             acceptedDevices: PointerDevice.AllDevices
-            property real accumulated: 0
-            property bool gestureLocked: false
 
             onWheel: function(event) {
-                const totalPages = expandedPageStrip ? expandedPageStrip.pageCount : 0;
-                if (totalPages <= 1) return;
-                if (event.phase === Qt.ScrollMomentum) {
-                    event.accepted = true;
-                    return;
-                }
-                if (event.phase === Qt.ScrollEnd) {
-                    horizontalWheelHandler.accumulated = 0;
-                    horizontalWheelHandler.gestureLocked = false;
-                    event.accepted = true;
-                    return;
-                }
-                if (horizontalWheelHandler.gestureLocked) {
-                    wheelResetTimer.restart();
-                    event.accepted = true;
-                    return;
-                }
-
-                const px = (event.pixelDelta && event.pixelDelta.x !== undefined) ? event.pixelDelta.x : 0;
-                const py = (event.pixelDelta && event.pixelDelta.y !== undefined) ? event.pixelDelta.y : 0;
-                const ax = (event.angleDelta && event.angleDelta.x !== undefined) ? (event.angleDelta.x / 5) : 0;
-                const ay = (event.angleDelta && event.angleDelta.y !== undefined) ? (event.angleDelta.y / 5) : 0;
-
-                const dx = Math.abs(px) > 0.001 ? px : ax;
-                const dy = Math.abs(py) > 0.001 ? py : ay;
-
-                if (Math.abs(dx) < 0.5) return;
-                if (Math.abs(dy) > Math.abs(dx) * 1.5) return;
-
-                wheelResetTimer.restart();
-                horizontalWheelHandler.accumulated += dx;
-
-                const wheelThreshold = (userConfig && userConfig.touchpadSwipeThreshold > 0)
-                    ? userConfig.touchpadSwipeThreshold : 12;
-
-                if (horizontalWheelHandler.accumulated < -wheelThreshold) {
-                    root.showPage(root.internalCurrentPage + 1, false);
-                    horizontalWheelHandler.accumulated = 0;
-                    horizontalWheelHandler.gestureLocked = true;
-                    event.accepted = true;
-                } else if (horizontalWheelHandler.accumulated > wheelThreshold) {
-                    root.showPage(root.internalCurrentPage - 1, false);
-                    horizontalWheelHandler.accumulated = 0;
-                    horizontalWheelHandler.gestureLocked = true;
-                    event.accepted = true;
+                if (expandedPageStrip && expandedPageStrip.handleTrackpadWheel) {
+                    expandedPageStrip.handleTrackpadWheel(event);
                 }
             }
         }
