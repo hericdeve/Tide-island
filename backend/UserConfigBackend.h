@@ -140,6 +140,7 @@ class UserConfigBackend final : public QObject {
     Q_PROPERTY(double islandSpringDamping READ islandSpringDamping WRITE setIslandSpringDamping NOTIFY islandSpringDampingChanged FINAL)
     Q_PROPERTY(double pageSettleSpring READ pageSettleSpring WRITE setPageSettleSpring NOTIFY pageSettleSpringChanged FINAL)
     Q_PROPERTY(double pageSettleDamping READ pageSettleDamping WRITE setPageSettleDamping NOTIFY pageSettleDampingChanged FINAL)
+    Q_PROPERTY(double pageSettleResponse READ pageSettleResponse NOTIFY pageSettleSpringChanged FINAL)
     Q_PROPERTY(int swipeAnimationDuration READ swipeAnimationDuration WRITE setSwipeAnimationDuration NOTIFY swipeAnimationDurationChanged FINAL)
 
 public:
@@ -320,6 +321,7 @@ public:
     void setPageSettleSpring(double spring);
     double pageSettleDamping() const;
     void setPageSettleDamping(double damping);
+    double pageSettleResponse() const;
     int swipeAnimationDuration() const;
     void setSwipeAnimationDuration(int duration);
 

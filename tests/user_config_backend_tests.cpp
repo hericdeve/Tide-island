@@ -1174,6 +1174,7 @@ void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
     QVERIFY(qFuzzyCompare(config.islandSpringDamping(), 0.33));
     QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 4.5));
     QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.78));
+    QVERIFY(config.pageSettleResponse() > 0.35 && config.pageSettleResponse() < 0.38);
     QCOMPARE(config.swipeAnimationDuration(), 220);
 
     QSignalSpy islandSpringSpy(&config, &UserConfigBackend::islandSpringStiffnessChanged);
@@ -1210,6 +1211,7 @@ void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
 
     config.setPageSettleSpring(0.5);
     QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 1.0));
+    QVERIFY(qFuzzyCompare(config.pageSettleResponse(), 0.50));
 
     config.setPageSettleDamping(0.05);
     QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.20));
@@ -1226,6 +1228,7 @@ void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
 
     config.setPageSettleSpring(30.0);
     QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 10.0));
+    QVERIFY(qFuzzyCompare(config.pageSettleResponse(), 0.16));
 
     config.setPageSettleDamping(1.90);
     QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 1.00));

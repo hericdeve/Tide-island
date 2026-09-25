@@ -47,6 +47,9 @@ public:
     Q_INVOKABLE void reset(qreal value, qreal velocity = 0.0);
     Q_INVOKABLE void snapToTarget();
     Q_INVOKABLE void step(qreal dt);
+    Q_INVOKABLE void animate(qreal from, qreal to, qreal initialVelocity = 0.0);
+    Q_INVOKABLE void animateTo(qreal target, qreal initialVelocity = 0.0);
+    Q_INVOKABLE void stop(bool markSettled = false);
 
     // Static analytical solver utilities
     static qreal evaluateDisplacement(qreal t, qreal x0, qreal xtarget, qreal v0, qreal response, qreal dampingRatio);

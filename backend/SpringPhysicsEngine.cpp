@@ -94,6 +94,42 @@ void SpringSolver::reset(qreal value, qreal velocity)
     emit velocityChanged();
 }
 
+void SpringSolver::stop(bool markSettled)
+{
+    stopAnimation(markSettled);
+}
+
+void SpringSolver::animate(qreal from, qreal to, qreal initialVelocity)
+{
+    stopAnimation(false);
+    m_currentValue = from;
+    m_targetValue = to;
+    m_startX = from;
+    m_startVelocity = initialVelocity;
+    m_velocity = initialVelocity;
+    emit currentValueChanged();
+    emit targetValueChanged();
+    emit velocityChanged();
+
+    if (std::abs(m_targetValue - m_currentValue) <= m_epsilon && std::abs(m_velocity) <= std::max(m_epsilon * 5.0, qreal(0.02))) {
+        snapToTarget();
+        return;
+    }
+
+    startAnimation();
+}
+
+void SpringSolver::animateTo(qreal target, qreal initialVelocity)
+{
+    qreal v0 = initialVelocity;
+    if (m_running && m_elapsedTimer.isValid() && qFuzzyIsNull(initialVelocity)) {
+        const qreal t = m_elapsedTimer.nsecsElapsed() / 1e9;
+        m_currentValue = evaluateDisplacement(t, m_startX, m_targetValue, m_startVelocity, m_response, m_dampingRatio);
+        v0 = evaluateVelocity(t, m_startX, m_targetValue, m_startVelocity, m_response, m_dampingRatio);
+    }
+    animate(m_currentValue, target, v0);
+}
+
 void SpringSolver::snapToTarget()
 {
     stopAnimation(true);
@@ -155,11 +191,17 @@ void SpringSolver::onAnimationTick()
     emit currentValueChanged();
     emit velocityChanged();
 
-    // Settle criteria: within epsilon of target, low velocity, and at least some time elapsed
-    if (std::abs(m_targetValue - m_currentValue) <= m_epsilon &&
-        std::abs(m_velocity) <= m_epsilon &&
-        t > (m_response * 0.4))
-    {
+    const qreal dist = std::abs(m_targetValue - m_currentValue);
+    const qreal speed = std::abs(m_velocity);
+
+    // Primary settle condition: within epsilon, low velocity, after at least 40% of response time
+    const bool withinEpsilon = (dist <= m_epsilon);
+    const bool velocitySettled = (speed <= std::max(m_epsilon * 5.0, qreal(0.02)));
+
+    if (withinEpsilon && (velocitySettled || t > (m_response * 1.5)) && t > (m_response * 0.4)) {
+        snapToTarget();
+    } else if (t > (m_response * 2.5) && dist <= (m_epsilon * 10.0)) {
+        // Fallback settling timeout for high-damping / asymptotic approaches
         snapToTarget();
     }
 }
@@ -185,7 +227,9 @@ void SpringSolver::step(qreal dt)
     emit currentValueChanged();
     emit velocityChanged();
 
-    if (std::abs(m_targetValue - m_currentValue) <= m_epsilon && std::abs(m_velocity) <= m_epsilon) {
+    const qreal dist = std::abs(m_targetValue - m_currentValue);
+    const qreal speed = std::abs(m_velocity);
+    if (dist <= m_epsilon && (speed <= std::max(m_epsilon * 5.0, qreal(0.02)) || dist <= (m_epsilon * 0.1))) {
         snapToTarget();
     }
 }

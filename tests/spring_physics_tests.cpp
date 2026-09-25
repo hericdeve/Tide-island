@@ -14,6 +14,8 @@ private slots:
     void negativeInitialVelocityHandling();
     void criticallyDampedAndOverdamped();
     void timerDrivenExecutionAndSettling();
+    void animateMethodWithVelocityAndPromptSettling();
+    void stopInterruptsWithoutSettledSignal();
 };
 
 void SpringPhysicsTests::defaultProperties()
@@ -159,6 +161,52 @@ void SpringPhysicsTests::timerDrivenExecutionAndSettling()
     QCOMPARE(solver.currentValue(), 80.0);
     QVERIFY(!solver.isRunning());
     QVERIFY(solver.isSettled());
+}
+
+void SpringPhysicsTests::animateMethodWithVelocityAndPromptSettling()
+{
+    SpringSolver solver;
+    solver.setResponse(0.32);
+    solver.setDampingRatio(0.78);
+    solver.setEpsilon(0.005);
+
+    QSignalSpy settledSpy(&solver, &SpringSolver::settled);
+    QElapsedTimer timer;
+    timer.start();
+
+    // Settle from page 0.0 to page 1.0 with initial flick velocity of 3.0 pages/sec
+    solver.animate(0.0, 1.0, 3.0);
+
+    QVERIFY(solver.isRunning());
+    QVERIFY(!solver.isSettled());
+
+    // Must settle promptly without dragging on (well under 800ms)
+    QVERIFY(settledSpy.wait(800));
+    const qint64 elapsedMs = timer.elapsed();
+
+    // Verify settled promptly and accurately
+    QVERIFY2(elapsedMs <= 600, qPrintable(QString("Settling took too long: %1 ms").arg(elapsedMs)));
+    QCOMPARE(solver.currentValue(), 1.0);
+    QVERIFY(!solver.isRunning());
+    QVERIFY(solver.isSettled());
+}
+
+void SpringPhysicsTests::stopInterruptsWithoutSettledSignal()
+{
+    SpringSolver solver;
+    solver.setResponse(0.35);
+    solver.setDampingRatio(0.78);
+
+    QSignalSpy settledSpy(&solver, &SpringSolver::settled);
+    solver.animate(0.0, 1.0, 0.0);
+
+    QVERIFY(solver.isRunning());
+
+    // User interrupts by touching down
+    solver.stop(false);
+
+    QVERIFY(!solver.isRunning());
+    QCOMPARE(settledSpy.count(), 0);
 }
 
 QTEST_MAIN(SpringPhysicsTests)

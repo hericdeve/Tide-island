@@ -1732,6 +1732,16 @@ double UserConfigBackend::pageSettleDamping() const
     return m_pageSettleDamping;
 }
 
+double UserConfigBackend::pageSettleResponse() const
+{
+    // Map stiffness [1.0 ... 10.0] to response period T0 in seconds:
+    // 1.0 (soft/relaxed)    -> 0.50s (~650ms settle)
+    // 4.5 (default balance) -> 0.367s (~450ms settle)
+    // 10.0 (ultra-snappy)   -> 0.16s (~230ms settle)
+    const double norm = std::clamp((m_pageSettleSpring - 1.0) / 9.0, 0.0, 1.0);
+    return std::clamp(0.50 - norm * 0.34, 0.14, 0.60);
+}
+
 void UserConfigBackend::setPageSettleDamping(double damping)
 {
     const double bounded = std::clamp(damping, 0.20, 1.00);

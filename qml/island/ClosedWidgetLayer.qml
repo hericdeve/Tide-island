@@ -117,15 +117,8 @@ Item {
 
     function settlePage(target, releaseVelocity) {
         const clampedTarget = Math.max(0, Math.min(pageCount - 1, target));
-        settleAnimation.stop();
-        if (releaseVelocity !== undefined && isFinite(releaseVelocity)) {
-            settleAnimation.velocity = releaseVelocity;
-        } else {
-            settleAnimation.velocity = 0.0;
-        }
-        settleAnimation.from = pageProgress;
-        settleAnimation.to = clampedTarget;
-        settleAnimation.restart();
+        const initV = (releaseVelocity !== undefined && isFinite(releaseVelocity)) ? releaseVelocity : 0.0;
+        settleAnimation.animate(root.pageProgress, clampedTarget, initV);
     }
 
     function setPageDirect(target) {
@@ -134,6 +127,8 @@ Item {
         const changed = (currentPage !== clamped);
         currentPage = clamped;
         pageProgress = clamped;
+        settleAnimation.currentValue = clamped;
+        settleAnimation.targetValue = clamped;
         if (userConfig) {
             userConfig.setActivePage("minimum", clamped);
         }
@@ -142,18 +137,28 @@ Item {
         }
     }
 
-    SpringAnimation {
+    SpringSolver {
         id: settleAnimation
-        target: root
-        property: "pageProgress"
-        spring: (userConfig && userConfig.pageSettleSpring > 0)
-            ? userConfig.pageSettleSpring : 4.5
-        damping: (userConfig && userConfig.pageSettleDamping > 0)
+        response: (userConfig && userConfig.pageSettleResponse > 0)
+            ? userConfig.pageSettleResponse
+            : (userConfig && userConfig.pageSettleSpring > 0
+                ? Math.max(0.14, 0.50 - ((userConfig.pageSettleSpring - 1.0) / 9.0) * 0.34)
+                : 0.36)
+        dampingRatio: (userConfig && userConfig.pageSettleDamping > 0)
             ? userConfig.pageSettleDamping : 0.78
         epsilon: 0.005
-        mass: 1.0
-        onFinished: {
-            root.currentPage = Math.round(root.pageProgress);
+        currentValue: root.currentPage
+        targetValue: root.currentPage
+
+        onCurrentValueChanged: {
+            if (running) {
+                root.pageProgress = currentValue;
+            }
+        }
+
+        onSettled: {
+            root.pageProgress = targetValue;
+            root.currentPage = Math.round(targetValue);
             root.pageChanged(root.currentPage);
             if (userConfig) {
                 userConfig.setActivePage("minimum", root.currentPage);
@@ -167,12 +172,16 @@ Item {
         dotsFadeTimer.restart();
         if (!settleAnimation.running) {
             pageProgress = currentPage;
+            settleAnimation.currentValue = currentPage;
+            settleAnimation.targetValue = currentPage;
         }
         root.updateActivePageRequestedSizes();
     }
 
     Component.onCompleted: {
         pageProgress = currentPage;
+        settleAnimation.currentValue = currentPage;
+        settleAnimation.targetValue = currentPage;
         root.updateActivePageRequestedSizes();
     }
 
