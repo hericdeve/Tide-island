@@ -1346,6 +1346,7 @@ void UserConfigBackend::saveWidgetLayouts(const QJsonObject &layouts)
 void UserConfigBackend::persistWidgetLayouts()
 {
     m_widgetLayoutsPersistPending = false;
+    m_suppressReloadUntil = QDateTime::currentMSecsSinceEpoch() + 1000;
     writeConfigJsonField(m_userConfigPath, QStringLiteral("widgetLayouts"), m_widgetLayouts);
 }
 
@@ -1730,6 +1731,9 @@ void UserConfigBackend::reload()
 
 void UserConfigBackend::scheduleReload()
 {
+    if (QDateTime::currentMSecsSinceEpoch() < m_suppressReloadUntil) {
+        return;
+    }
     if (!m_reloadTimer.isActive())
         m_reloadTimer.start();
 }

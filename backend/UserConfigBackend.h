@@ -554,4 +554,5 @@ private:
 
     QFileSystemWatcher m_watcher;
     QTimer m_reloadTimer;
+    qint64 m_suppressReloadUntil = 0;
 };

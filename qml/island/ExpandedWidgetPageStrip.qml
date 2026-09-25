@@ -121,9 +121,9 @@ Item {
         id: settleAnimation
         target: root
         property: "pageProgress"
-        spring: 3.5
-        damping: 0.35
-        epsilon: 0.002
+        spring: 4.5
+        damping: 0.78
+        epsilon: 0.005
         mass: 1.0
         onFinished: {
             root.currentPage = Math.max(0, Math.min(root.pageCount - 1, Math.round(root.pageProgress)));
@@ -411,61 +411,69 @@ Item {
             NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
         }
 
-        // Page 0: File Shelf Panel
         Item {
-            id: shelfWrapper
-            readonly property int pIdx: 0
-            readonly property real pageOffset: (0 - root.clampedPageProgress) * root.pageSlideDistance
-
-            width: pagesContainer.width
-            height: pagesContainer.height
-            x: pageOffset
-            opacity: Math.max(0, 1 - Math.abs(0 - root.clampedPageProgress))
-            visible: opacity > 0.001
-            enabled: root.currentPage === 0
-
-            FileShelfLayer {
-                id: fileShelfItem
-                anchors.fill: parent
-                showStatusBar: false
-                iconFontFamily: root.iconFontFamily
-                textFontFamily: root.textFontFamily
-                showCondition: root.showCondition
-                dropPreviewOnly: false
-                batteryCapacity: root.batteryCapacity
-                isCharging: root.isCharging
-                cameraMirrorActive: root.cameraMirrorActive
-                isEditMode: root.isEditMode
-                currentPage: root.currentPage
-
-                onCloseRequested: root.closeRequested()
-                onPageSelected: (idx) => root.settlePage(idx)
-                onCameraToggleRequested: root.cameraToggleRequested()
-                onEditModeToggleRequested: root.editModeToggleRequested()
+            id: pagesTrack
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            width: root.pageCount * root.pageSlideDistance
+            transform: Translate {
+                x: -root.clampedPageProgress * root.pageSlideDistance
             }
-        }
 
-        // Pages 1+: Multi-Page Slot Grid Viewport
-        Repeater {
-            id: pagesRepeater
-            model: root.widgetPageCount
-
+            // Page 0: File Shelf Panel
             Item {
-                id: pageWrapper
-                readonly property int widgetIndex: index
-                readonly property int pIdx: index + 1
-                readonly property real pageOffset: (pIdx - root.clampedPageProgress) * root.pageSlideDistance
-                readonly property var gridItem: slotGrid
+                id: shelfWrapper
+                readonly property int pIdx: 0
 
                 width: pagesContainer.width
                 height: pagesContainer.height
-                x: pageOffset
-                opacity: Math.max(0, 1 - Math.abs(pIdx - root.clampedPageProgress))
-                visible: opacity > 0.001
-                enabled: pIdx === root.currentPage
+                x: 0
+                opacity: Math.max(0, 1 - Math.abs(0 - root.clampedPageProgress))
+                visible: true
+                enabled: root.currentPage === 0
 
-                WidgetSlotGrid {
-                    id: slotGrid
+                FileShelfLayer {
+                    id: fileShelfItem
+                    anchors.fill: parent
+                    showStatusBar: false
+                    iconFontFamily: root.iconFontFamily
+                    textFontFamily: root.textFontFamily
+                    showCondition: root.showCondition
+                    dropPreviewOnly: false
+                    batteryCapacity: root.batteryCapacity
+                    isCharging: root.isCharging
+                    cameraMirrorActive: root.cameraMirrorActive
+                    isEditMode: root.isEditMode
+                    currentPage: root.currentPage
+
+                    onCloseRequested: root.closeRequested()
+                    onPageSelected: (idx) => root.settlePage(idx)
+                    onCameraToggleRequested: root.cameraToggleRequested()
+                    onEditModeToggleRequested: root.editModeToggleRequested()
+                }
+            }
+
+            // Pages 1+: Multi-Page Slot Grid Viewport
+            Repeater {
+                id: pagesRepeater
+                model: root.widgetPageCount
+
+                Item {
+                    id: pageWrapper
+                    readonly property int widgetIndex: index
+                    readonly property int pIdx: index + 1
+                    readonly property var gridItem: slotGrid
+
+                    width: pagesContainer.width
+                    height: pagesContainer.height
+                    x: pIdx * root.pageSlideDistance
+                    opacity: Math.max(0, 1 - Math.abs(pIdx - root.clampedPageProgress))
+                    visible: true
+                    enabled: pIdx === root.currentPage
+
+                    WidgetSlotGrid {
+                        id: slotGrid
                     anchors.fill: parent
                     pageIndex: pageWrapper.widgetIndex
                     totalPages: root.widgetPageCount
@@ -506,4 +514,5 @@ Item {
             }
         }
     }
+}
 }

@@ -146,9 +146,9 @@ Item {
         id: settleAnimation
         target: root
         property: "pageProgress"
-        spring: 3.5
-        damping: 0.35
-        epsilon: 0.002
+        spring: 4.5
+        damping: 0.78
+        epsilon: 0.005
         mass: 1.0
         onFinished: {
             root.currentPage = Math.round(root.pageProgress);
@@ -629,12 +629,22 @@ Item {
         width: root.hasPersistentClock ? Math.max(1, parent.width - x) : parent.width
         clip: true
 
-        Repeater {
-            id: pageStripRepeater
-            model: root.pageCount
+        Item {
+            id: closedPagesTrack
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            width: root.pageCount * root.pageSlideDistance
+            transform: Translate {
+                x: -root.clampedPageProgress * root.pageSlideDistance
+            }
 
-            Item {
-                id: pageDelegateItem
+            Repeater {
+                id: pageStripRepeater
+                model: root.pageCount
+
+                Item {
+                    id: pageDelegateItem
                 readonly property int pIdx: index
                 readonly property bool isHomePage: pIdx === 0
                 readonly property bool isOfferPage: root.isEditMode && pIdx === root.realPageCount
@@ -702,12 +712,11 @@ Item {
                     }
                 }
 
-                readonly property real pageOffset: (pIdx - root.clampedPageProgress) * root.pageSlideDistance
                 width: pageStrip.width
                 height: pageStrip.height
-                x: pageOffset
+                x: pIdx * root.pageSlideDistance
                 opacity: Math.max(0, 1 - Math.abs(pIdx - root.clampedPageProgress))
-                visible: opacity > 0.001
+                visible: true
                 enabled: pIdx === root.currentPage
 
                 // Delete custom page button on empty custom pages
@@ -1055,6 +1064,7 @@ Item {
             }
         }
     }
+}
 }
 
     // 5. Page indicator dots (visible when > 1 page, fades out after 2.5s)

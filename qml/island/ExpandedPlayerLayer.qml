@@ -32,7 +32,7 @@ Item {
 
     // Page 0 is always the file shelf; widget pages start at index 1
     readonly property bool onShelfPage: currentPage === 0
-    readonly property int currentPage: internalCurrentPage
+    readonly property int currentPage: expandedPageStrip ? expandedPageStrip.currentPage : internalCurrentPage
     property int internalCurrentPage: initialPage
     readonly property int shelfExtraHeight: expandedPageStrip ? expandedPageStrip.shelfExtraHeight : 0
 
@@ -87,8 +87,8 @@ Item {
         if (!expandedPageStrip) return;
         const totalPages = expandedPageStrip.pageCount;
         const clamped = Math.max(0, Math.min(totalPages - 1, pageIdx));
-        internalCurrentPage = clamped;
         if (immediate) {
+            internalCurrentPage = clamped;
             expandedPageStrip.setPageDirect(clamped);
         } else {
             expandedPageStrip.settlePage(clamped);

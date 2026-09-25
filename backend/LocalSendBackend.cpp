@@ -442,24 +442,14 @@ void LocalSendBackend::stopProcess()
 {
     cleanupMasterFd();
     if (m_process.state() == QProcess::NotRunning) {
-        ::system("pkill -9 -x localsend-cli 2>/dev/null");
         return;
     }
     const qint64 pid = m_process.processId();
     if (pid > 0) {
-        ::kill(-static_cast<pid_t>(pid), SIGTERM);
-        ::kill(static_cast<pid_t>(pid), SIGTERM);
+        ::kill(-static_cast<pid_t>(pid), SIGKILL);
+        ::kill(static_cast<pid_t>(pid), SIGKILL);
     }
-    m_process.terminate();
-    if (!m_process.waitForFinished(150)) {
-        if (pid > 0) {
-            ::kill(-static_cast<pid_t>(pid), SIGKILL);
-            ::kill(static_cast<pid_t>(pid), SIGKILL);
-        }
-        m_process.kill();
-        m_process.waitForFinished(50);
-    }
-    ::system("pkill -9 -x localsend-cli 2>/dev/null");
+    m_process.kill();
 }
 
 void LocalSendBackend::parseOutput(const QByteArray &output)
