@@ -1974,14 +1974,19 @@ PanelWindow {
             let settleAction = "";
             let settleProgress = sideSwipeRestProgressForProgress(startProgress);
             let settleWidth = sideSwipeRestWidthForProgress(startProgress);
-            const activationThreshold = 0.28;
+            const activationThreshold = (userConfig && userConfig.notchSideSwipeThreshold > 0)
+                ? (userConfig.notchSideSwipeThreshold / 100.0)
+                : 0.28;
             const velocity = swipeVelocity !== undefined ? swipeVelocity : 0;
-            const flickRight = velocity > 0.35;
-            const flickLeft = velocity < -0.35;
+            const flickVel = (userConfig && userConfig.pageSwipeVelocity > 0)
+                ? userConfig.pageSwipeVelocity
+                : 0.35;
+            const flickRight = velocity > flickVel;
+            const flickLeft = velocity < -flickVel;
 
             if (startProgress <= -0.5) {
                 // Starting from Custom: can ONLY settle to Normal (time) or stay in Custom!
-                if (finalProgress >= -0.72 || flickRight) {
+                if (finalProgress >= -(1.0 - activationThreshold) || flickRight) {
                     settleAction = "time";
                     settleProgress = 0;
                     settleWidth = sideSwipeNormalRestWidth();
@@ -1992,7 +1997,7 @@ PanelWindow {
                 }
             } else if (startProgress >= 0.5) {
                 // Starting from Lyrics: can ONLY settle to Normal (time) or stay in Lyrics!
-                if (finalProgress <= 0.72 || flickLeft) {
+                if (finalProgress <= (1.0 - activationThreshold) || flickLeft) {
                     settleAction = "time";
                     settleProgress = 0;
                     settleWidth = sideSwipeNormalRestWidth();

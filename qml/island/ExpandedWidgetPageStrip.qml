@@ -176,11 +176,16 @@ Item {
             } else {
                 const elapsedMs = Math.max(16, Date.now() - swipeStartTime);
                 const velocityX = activeTranslation.x / elapsedMs;
+                const deltaX = activeTranslation.x;
+                const swipeDist = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.pageSwipeDistance > 0)
+                    ? UserConfig.pageSwipeDistance : 50;
+                const swipeVel = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.pageSwipeVelocity > 0)
+                    ? UserConfig.pageSwipeVelocity : 0.35;
 
                 let target = Math.round(root.pageProgress);
-                if (velocityX > 0.35) {
+                if (velocityX > swipeVel || deltaX > swipeDist) {
                     target = Math.floor(root.pageProgress);
-                } else if (velocityX < -0.35) {
+                } else if (velocityX < -swipeVel || deltaX < -swipeDist) {
                     target = Math.ceil(root.pageProgress);
                 }
                 root.settlePage(target);
@@ -238,11 +243,15 @@ Item {
             const deltaX = currentTouchX - startTouchX;
             const elapsedMs = Math.max(16, Date.now() - touchStartTime);
             const velocityX = deltaX / elapsedMs;
+            const swipeDist = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.pageSwipeDistance > 0)
+                ? UserConfig.pageSwipeDistance : 50;
+            const swipeVel = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.pageSwipeVelocity > 0)
+                ? UserConfig.pageSwipeVelocity : 0.35;
 
             let target = Math.round(root.pageProgress);
-            if (velocityX > 0.35 || deltaX > 50) {
+            if (velocityX > swipeVel || deltaX > swipeDist) {
                 target = Math.floor(root.pageProgress);
-            } else if (velocityX < -0.35 || deltaX < -50) {
+            } else if (velocityX < -swipeVel || deltaX < -swipeDist) {
                 target = Math.ceil(root.pageProgress);
             }
             root.settlePage(target);

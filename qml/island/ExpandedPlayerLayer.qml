@@ -226,12 +226,15 @@ Item {
                 wheelResetTimer.restart();
                 horizontalWheelHandler.accumulated += dx;
 
-                if (horizontalWheelHandler.accumulated < -12) {
+                const wheelThreshold = (userConfig && userConfig.touchpadSwipeThreshold > 0)
+                    ? userConfig.touchpadSwipeThreshold : 12;
+
+                if (horizontalWheelHandler.accumulated < -wheelThreshold) {
                     root.showPage(root.internalCurrentPage + 1, false);
                     horizontalWheelHandler.accumulated = 0;
                     horizontalWheelHandler.gestureLocked = true;
                     event.accepted = true;
-                } else if (horizontalWheelHandler.accumulated > 12) {
+                } else if (horizontalWheelHandler.accumulated > wheelThreshold) {
                     root.showPage(root.internalCurrentPage - 1, false);
                     horizontalWheelHandler.accumulated = 0;
                     horizontalWheelHandler.gestureLocked = true;

@@ -89,6 +89,7 @@ qt_add_qml_module(tide-island-config-app
         WeatherSettings.qml
         FontSettings.qml
         Interaction.qml
+        GesturesSettings.qml
         Shortcut.qml
         ApplicationLauncherSettings.qml
         NotchSettings.qml

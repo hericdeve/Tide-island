@@ -92,6 +92,11 @@ double jsonDouble(const QJsonObject &object, QLatin1String key, double fallback)
     return std::isfinite(number) ? number : fallback;
 }
 
+double jsonBoundedDouble(const QJsonObject &object, QLatin1String key, double fallback, double minimum, double maximum)
+{
+    return std::clamp(jsonDouble(object, key, fallback), minimum, maximum);
+}
+
 QVariantList jsonArray(const QJsonObject &object, QLatin1String key, const QVariantList &fallback)
 {
     const QJsonValue value = object.value(key);
@@ -1593,6 +1598,86 @@ int UserConfigBackend::weatherRefreshInterval() const
     return m_weatherRefreshInterval;
 }
 
+int UserConfigBackend::pageSwipeDistance() const
+{
+    return m_pageSwipeDistance;
+}
+
+void UserConfigBackend::setPageSwipeDistance(int distance)
+{
+    const int bounded = std::clamp(distance, 15, 250);
+    if (m_pageSwipeDistance == bounded)
+        return;
+
+    m_pageSwipeDistance = bounded;
+    emit pageSwipeDistanceChanged();
+    writeConfigJsonField(m_userConfigPath, QStringLiteral("pageSwipeDistance"), m_pageSwipeDistance);
+}
+
+double UserConfigBackend::pageSwipeVelocity() const
+{
+    return m_pageSwipeVelocity;
+}
+
+void UserConfigBackend::setPageSwipeVelocity(double velocity)
+{
+    const double bounded = std::clamp(velocity, 0.10, 1.00);
+    if (qFuzzyCompare(m_pageSwipeVelocity, bounded))
+        return;
+
+    m_pageSwipeVelocity = bounded;
+    emit pageSwipeVelocityChanged();
+    writeConfigJsonField(m_userConfigPath, QStringLiteral("pageSwipeVelocity"), m_pageSwipeVelocity);
+}
+
+int UserConfigBackend::notchSideSwipeThreshold() const
+{
+    return m_notchSideSwipeThreshold;
+}
+
+void UserConfigBackend::setNotchSideSwipeThreshold(int threshold)
+{
+    const int bounded = std::clamp(threshold, 10, 60);
+    if (m_notchSideSwipeThreshold == bounded)
+        return;
+
+    m_notchSideSwipeThreshold = bounded;
+    emit notchSideSwipeThresholdChanged();
+    writeConfigJsonField(m_userConfigPath, QStringLiteral("notchSideSwipeThreshold"), m_notchSideSwipeThreshold);
+}
+
+int UserConfigBackend::touchpadSwipeThreshold() const
+{
+    return m_touchpadSwipeThreshold;
+}
+
+void UserConfigBackend::setTouchpadSwipeThreshold(int threshold)
+{
+    const int bounded = std::clamp(threshold, 4, 40);
+    if (m_touchpadSwipeThreshold == bounded)
+        return;
+
+    m_touchpadSwipeThreshold = bounded;
+    emit touchpadSwipeThresholdChanged();
+    writeConfigJsonField(m_userConfigPath, QStringLiteral("touchpadSwipeThreshold"), m_touchpadSwipeThreshold);
+}
+
+int UserConfigBackend::circleSwipeDistanceThreshold() const
+{
+    return m_circleSwipeDistanceThreshold;
+}
+
+void UserConfigBackend::setCircleSwipeDistanceThreshold(int distance)
+{
+    const int bounded = std::clamp(distance, 30, 250);
+    if (m_circleSwipeDistanceThreshold == bounded)
+        return;
+
+    m_circleSwipeDistanceThreshold = bounded;
+    emit circleSwipeDistanceThresholdChanged();
+    writeConfigJsonField(m_userConfigPath, QStringLiteral("circleSwipeDistanceThreshold"), m_circleSwipeDistanceThreshold);
+}
+
 void UserConfigBackend::setDefaultWallpaperPath(const QString &path)
 {
     if (m_defaultWallpaperPath == path)
@@ -1943,6 +2028,12 @@ void UserConfigBackend::loadConfig()
     updateField(this, m_weatherLocation, jsonString(configObject, QLatin1String("weatherLocation"), QString()), &UserConfigBackend::weatherLocationChanged);
     updateField(this, m_weatherUnits, jsonString(configObject, QLatin1String("weatherUnits"), QStringLiteral("metric")), &UserConfigBackend::weatherUnitsChanged);
     updateField(this, m_weatherRefreshInterval, jsonBoundedInt(configObject, QLatin1String("weatherRefreshInterval"), 1800000, 60000, 86400000), &UserConfigBackend::weatherRefreshIntervalChanged);
+
+    updateField(this, m_pageSwipeDistance, jsonBoundedInt(configObject, QLatin1String("pageSwipeDistance"), 50, 15, 250), &UserConfigBackend::pageSwipeDistanceChanged);
+    updateField(this, m_pageSwipeVelocity, jsonBoundedDouble(configObject, QLatin1String("pageSwipeVelocity"), 0.35, 0.10, 1.00), &UserConfigBackend::pageSwipeVelocityChanged);
+    updateField(this, m_notchSideSwipeThreshold, jsonBoundedInt(configObject, QLatin1String("notchSideSwipeThreshold"), 28, 10, 60), &UserConfigBackend::notchSideSwipeThresholdChanged);
+    updateField(this, m_touchpadSwipeThreshold, jsonBoundedInt(configObject, QLatin1String("touchpadSwipeThreshold"), 12, 4, 40), &UserConfigBackend::touchpadSwipeThresholdChanged);
+    updateField(this, m_circleSwipeDistanceThreshold, jsonBoundedInt(configObject, QLatin1String("circleSwipeDistanceThreshold"), 95, 30, 250), &UserConfigBackend::circleSwipeDistanceThresholdChanged);
 
     updateWatchedPaths();
 }

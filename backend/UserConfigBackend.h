@@ -130,6 +130,12 @@ class UserConfigBackend final : public QObject {
     Q_PROPERTY(QString weatherUnits READ weatherUnits NOTIFY weatherUnitsChanged FINAL)
     Q_PROPERTY(int weatherRefreshInterval READ weatherRefreshInterval NOTIFY weatherRefreshIntervalChanged FINAL)
 
+    Q_PROPERTY(int pageSwipeDistance READ pageSwipeDistance WRITE setPageSwipeDistance NOTIFY pageSwipeDistanceChanged FINAL)
+    Q_PROPERTY(double pageSwipeVelocity READ pageSwipeVelocity WRITE setPageSwipeVelocity NOTIFY pageSwipeVelocityChanged FINAL)
+    Q_PROPERTY(int notchSideSwipeThreshold READ notchSideSwipeThreshold WRITE setNotchSideSwipeThreshold NOTIFY notchSideSwipeThresholdChanged FINAL)
+    Q_PROPERTY(int touchpadSwipeThreshold READ touchpadSwipeThreshold WRITE setTouchpadSwipeThreshold NOTIFY touchpadSwipeThresholdChanged FINAL)
+    Q_PROPERTY(int circleSwipeDistanceThreshold READ circleSwipeDistanceThreshold WRITE setCircleSwipeDistanceThreshold NOTIFY circleSwipeDistanceThresholdChanged FINAL)
+
 public:
     explicit UserConfigBackend(QObject *parent = nullptr);
     ~UserConfigBackend() override;
@@ -289,6 +295,17 @@ public:
     int weatherRefreshInterval() const;
     void setDefaultWallpaperPath(const QString &path);
 
+    int pageSwipeDistance() const;
+    void setPageSwipeDistance(int distance);
+    double pageSwipeVelocity() const;
+    void setPageSwipeVelocity(double velocity);
+    int notchSideSwipeThreshold() const;
+    void setNotchSideSwipeThreshold(int threshold);
+    int touchpadSwipeThreshold() const;
+    void setTouchpadSwipeThreshold(int threshold);
+    int circleSwipeDistanceThreshold() const;
+    void setCircleSwipeDistanceThreshold(int distance);
+
     Q_INVOKABLE int mouseButton(const QVariant &button) const;
     Q_INVOKABLE int mouseButtonsMask(const QVariant &buttons) const;
     Q_INVOKABLE void reload();
@@ -409,6 +426,11 @@ signals:
     void weatherLocationChanged();
     void weatherUnitsChanged();
     void weatherRefreshIntervalChanged();
+    void pageSwipeDistanceChanged();
+    void pageSwipeVelocityChanged();
+    void notchSideSwipeThresholdChanged();
+    void touchpadSwipeThresholdChanged();
+    void circleSwipeDistanceThresholdChanged();
 
 private:
     void scheduleReload();
@@ -524,6 +546,11 @@ private:
     QString m_weatherLocation;
     QString m_weatherUnits = QStringLiteral("metric");
     int m_weatherRefreshInterval = 1800000;
+    int m_pageSwipeDistance = 50;
+    double m_pageSwipeVelocity = 0.35;
+    int m_notchSideSwipeThreshold = 28;
+    int m_touchpadSwipeThreshold = 12;
+    int m_circleSwipeDistanceThreshold = 95;
 
     QFileSystemWatcher m_watcher;
     QTimer m_reloadTimer;

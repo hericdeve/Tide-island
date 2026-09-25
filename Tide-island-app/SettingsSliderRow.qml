@@ -13,6 +13,7 @@ Item {
     property real stepSize: 1
     property real fallbackValue: 0
     property string suffix: ""
+    property int decimals: 0
     property real value: {
         ConfigStore.revision;
         const val = Number(ConfigStore.value(keyName, fallbackValue));
@@ -23,7 +24,7 @@ Item {
     width: parent ? parent.width : 300
 
     function commitValue(val) {
-        const rounded = Math.round(val / stepSize) * stepSize;
+        const rounded = Number((Math.round(val / stepSize) * stepSize).toFixed(decimals > 0 ? decimals : 0));
         const clamped = Math.max(minimumValue, Math.min(maximumValue, rounded));
         ConfigStore.setValue(keyName, clamped);
         ConfigStore.save();
@@ -115,7 +116,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: Math.round(slider.value) + root.suffix
+                text: (root.decimals > 0 ? slider.value.toFixed(root.decimals) : Math.round(slider.value)) + root.suffix
                 color: Theme.textColor
                 font.family: Theme.textFontFamily
                 font.pixelSize: 13

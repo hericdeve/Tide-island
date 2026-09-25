@@ -409,11 +409,16 @@ Item {
             } else {
                 const elapsedMs = Math.max(16, Date.now() - swipeStartTime);
                 const velocityX = activeTranslation.x / elapsedMs;
+                const deltaX = activeTranslation.x;
+                const swipeDist = (userConfig && userConfig.pageSwipeDistance > 0)
+                    ? userConfig.pageSwipeDistance : 50;
+                const swipeVel = (userConfig && userConfig.pageSwipeVelocity > 0)
+                    ? userConfig.pageSwipeVelocity : 0.35;
 
                 let target = Math.round(root.pageProgress);
-                if (velocityX > 0.35) {
+                if (velocityX > swipeVel || deltaX > swipeDist) {
                     target = Math.floor(root.pageProgress);
-                } else if (velocityX < -0.35) {
+                } else if (velocityX < -swipeVel || deltaX < -swipeDist) {
                     target = Math.ceil(root.pageProgress);
                 }
                 root.settlePage(target);
@@ -445,11 +450,13 @@ Item {
 
         property real startTouchX: 0
         property real startPageProgress: 0
+        property double touchStartTime: 0
 
         onPressed: (touchPoints) => {
             settleAnimation.stop();
             startTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
             startPageProgress = root.pageProgress;
+            touchStartTime = Date.now();
         }
 
         onUpdated: (touchPoints) => {
@@ -465,7 +472,22 @@ Item {
         }
 
         onReleased: (touchPoints) => {
-            root.settlePage(Math.round(root.pageProgress));
+            const currentTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
+            const deltaX = currentTouchX - startTouchX;
+            const elapsedMs = Math.max(16, Date.now() - touchStartTime);
+            const velocityX = deltaX / elapsedMs;
+            const swipeDist = (userConfig && userConfig.pageSwipeDistance > 0)
+                ? userConfig.pageSwipeDistance : 50;
+            const swipeVel = (userConfig && userConfig.pageSwipeVelocity > 0)
+                ? userConfig.pageSwipeVelocity : 0.35;
+
+            let target = Math.round(root.pageProgress);
+            if (velocityX > swipeVel || deltaX > swipeDist) {
+                target = Math.floor(root.pageProgress);
+            } else if (velocityX < -swipeVel || deltaX < -swipeDist) {
+                target = Math.ceil(root.pageProgress);
+            }
+            root.settlePage(target);
         }
     }
 
@@ -520,12 +542,15 @@ Item {
             closedWheelResetTimer.restart();
             closedWheelHandler.accumulated += dx;
 
-            if (closedWheelHandler.accumulated < -12) {
+            const wheelThreshold = (userConfig && userConfig.touchpadSwipeThreshold > 0)
+                ? userConfig.touchpadSwipeThreshold : 12;
+
+            if (closedWheelHandler.accumulated < -wheelThreshold) {
                 root.settlePage(root.currentPage + 1);
                 closedWheelHandler.accumulated = 0;
                 closedWheelHandler.gestureLocked = true;
                 event.accepted = true;
-            } else if (closedWheelHandler.accumulated > 12) {
+            } else if (closedWheelHandler.accumulated > wheelThreshold) {
                 root.settlePage(root.currentPage - 1);
                 closedWheelHandler.accumulated = 0;
                 closedWheelHandler.gestureLocked = true;

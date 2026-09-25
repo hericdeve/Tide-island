@@ -37,16 +37,18 @@ ApplicationWindow {
         case 3:
             return interactionPage
         case 4:
-            return widgetsPage
+            return gesturesPage
         case 5:
-            return launcherPage
+            return widgetsPage
         case 6:
-            return wallpaperPage
+            return launcherPage
         case 7:
-            return fontPage
+            return wallpaperPage
         case 8:
-            return shortcutPage
+            return fontPage
         case 9:
+            return shortcutPage
+        case 10:
             return documentPage
         default:
             return null
@@ -138,13 +140,14 @@ ApplicationWindow {
                 model: [
                     { id: 1, label: "General", shortLabel: "⚙", tip: "General Settings" },
                     { id: 2, label: "Island & Notch", shortLabel: "⬭", tip: "Island & Notch Layout" },
-                    { id: 3, label: "Interaction", shortLabel: "⇄", tip: "Interaction & Gestures" },
-                    { id: 4, label: "Widgets", shortLabel: "▦", tip: "Widgets" },
-                    { id: 5, label: "Launcher", shortLabel: "⊞", tip: "Application Launcher" },
-                    { id: 6, label: "Wallpaper", shortLabel: "🖼", tip: "Wallpaper & Animations" },
-                    { id: 7, label: "Typography", shortLabel: "Aa", tip: "Font & Typography" },
-                    { id: 8, label: "Shortcuts", shortLabel: "⌨", tip: "Compositor Shortcuts" },
-                    { id: 9, label: "Documentation", shortLabel: "ℹ", tip: "Documentation & System" }
+                    { id: 3, label: "Interaction", shortLabel: "⇄", tip: "Interaction & Mouse Actions" },
+                    { id: 4, label: "Gestures", shortLabel: "✋", tip: "Swipe & Gesture Navigation" },
+                    { id: 5, label: "Widgets", shortLabel: "▦", tip: "Widgets" },
+                    { id: 6, label: "Launcher", shortLabel: "⊞", tip: "Application Launcher" },
+                    { id: 7, label: "Wallpaper", shortLabel: "🖼", tip: "Wallpaper & Animations" },
+                    { id: 8, label: "Typography", shortLabel: "Aa", tip: "Font & Typography" },
+                    { id: 9, label: "Shortcuts", shortLabel: "⌨", tip: "Compositor Shortcuts" },
+                    { id: 10, label: "Documentation", shortLabel: "ℹ", tip: "Documentation & System" }
                 ]
 
                 delegate: Item {
@@ -249,6 +252,14 @@ ApplicationWindow {
 
         Interaction {
             id: interactionPage
+            anchors.fill: parent
+            visible: false
+            enabled: false
+            opacity: 0
+        }
+
+        GesturesSettings {
+            id: gesturesPage
             anchors.fill: parent
             visible: false
             enabled: false

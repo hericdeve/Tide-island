@@ -46,6 +46,7 @@ private slots:
     void scrollTextOnlyOnHoverDefaultsAndPersists();
     void textScrollSpeedDefaultsAndPersists();
     void notchClickCommandsDefaultsAndPersists();
+    void swipeSettingsDefaultsAndClamping();
 };
 
 void UserConfigBackendTests::initTestCase()
@@ -1071,6 +1072,96 @@ void UserConfigBackendTests::notchClickCommandsDefaultsAndPersists()
     config.setNotchMiddleClickCommand(QStringLiteral(""));
     QCOMPARE(config.notchRightClickCommand(), QStringLiteral("library"));
     QCOMPARE(config.notchMiddleClickCommand(), QStringLiteral(""));
+}
+
+void UserConfigBackendTests::swipeSettingsDefaultsAndClamping()
+{
+    UserConfigBackend config;
+
+    // 1. Defaults
+    QCOMPARE(config.pageSwipeDistance(), 50);
+    QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 0.35));
+    QCOMPARE(config.notchSideSwipeThreshold(), 28);
+    QCOMPARE(config.touchpadSwipeThreshold(), 12);
+    QCOMPARE(config.circleSwipeDistanceThreshold(), 95);
+
+    QSignalSpy distSpy(&config, &UserConfigBackend::pageSwipeDistanceChanged);
+    QSignalSpy velSpy(&config, &UserConfigBackend::pageSwipeVelocityChanged);
+    QSignalSpy notchSpy(&config, &UserConfigBackend::notchSideSwipeThresholdChanged);
+    QSignalSpy touchSpy(&config, &UserConfigBackend::touchpadSwipeThresholdChanged);
+    QSignalSpy circleSpy(&config, &UserConfigBackend::circleSwipeDistanceThresholdChanged);
+
+    // 2. Set custom valid values
+    config.setPageSwipeDistance(75);
+    config.setPageSwipeVelocity(0.55);
+    config.setNotchSideSwipeThreshold(35);
+    config.setTouchpadSwipeThreshold(18);
+    config.setCircleSwipeDistanceThreshold(120);
+
+    QCOMPARE(config.pageSwipeDistance(), 75);
+    QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 0.55));
+    QCOMPARE(config.notchSideSwipeThreshold(), 35);
+    QCOMPARE(config.touchpadSwipeThreshold(), 18);
+    QCOMPARE(config.circleSwipeDistanceThreshold(), 120);
+
+    QCOMPARE(distSpy.count(), 1);
+    QCOMPARE(velSpy.count(), 1);
+    QCOMPARE(notchSpy.count(), 1);
+    QCOMPARE(touchSpy.count(), 1);
+    QCOMPARE(circleSpy.count(), 1);
+
+    // 3. Clamping - below minimum
+    config.setPageSwipeDistance(5);
+    QCOMPARE(config.pageSwipeDistance(), 15);
+
+    config.setPageSwipeVelocity(0.02);
+    QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 0.10));
+
+    config.setNotchSideSwipeThreshold(2);
+    QCOMPARE(config.notchSideSwipeThreshold(), 10);
+
+    config.setTouchpadSwipeThreshold(1);
+    QCOMPARE(config.touchpadSwipeThreshold(), 4);
+
+    config.setCircleSwipeDistanceThreshold(10);
+    QCOMPARE(config.circleSwipeDistanceThreshold(), 30);
+
+    // 3. Clamping - above maximum
+    config.setPageSwipeDistance(500);
+    QCOMPARE(config.pageSwipeDistance(), 250);
+
+    config.setPageSwipeVelocity(2.50);
+    QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 1.00));
+
+    config.setNotchSideSwipeThreshold(99);
+    QCOMPARE(config.notchSideSwipeThreshold(), 60);
+
+    config.setTouchpadSwipeThreshold(100);
+    QCOMPARE(config.touchpadSwipeThreshold(), 40);
+
+    config.setCircleSwipeDistanceThreshold(500);
+    QCOMPARE(config.circleSwipeDistanceThreshold(), 250);
+
+    // 4. Persistence across reload
+    config.setPageSwipeDistance(80);
+    config.setPageSwipeVelocity(0.45);
+    config.setNotchSideSwipeThreshold(32);
+    config.setTouchpadSwipeThreshold(16);
+    config.setCircleSwipeDistanceThreshold(110);
+
+    UserConfigBackend reloaded;
+    QCOMPARE(reloaded.pageSwipeDistance(), 80);
+    QVERIFY(qFuzzyCompare(reloaded.pageSwipeVelocity(), 0.45));
+    QCOMPARE(reloaded.notchSideSwipeThreshold(), 32);
+    QCOMPARE(reloaded.touchpadSwipeThreshold(), 16);
+    QCOMPARE(reloaded.circleSwipeDistanceThreshold(), 110);
+
+    // 5. Restore defaults
+    config.setPageSwipeDistance(50);
+    config.setPageSwipeVelocity(0.35);
+    config.setNotchSideSwipeThreshold(28);
+    config.setTouchpadSwipeThreshold(12);
+    config.setCircleSwipeDistanceThreshold(95);
 }
 
 QTEST_MAIN(UserConfigBackendTests)

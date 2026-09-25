@@ -167,7 +167,9 @@ Item {
     }
 
     // Gesture navigation
-    readonly property real swipeDistanceThreshold: 95
+    readonly property real swipeDistanceThreshold: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.circleSwipeDistanceThreshold > 0)
+        ? UserConfig.circleSwipeDistanceThreshold
+        : 95
 
     Timer {
         id: wheelResetTimer
