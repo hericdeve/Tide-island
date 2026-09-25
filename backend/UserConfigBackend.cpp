@@ -1744,7 +1744,7 @@ double UserConfigBackend::pageSettleResponse() const
 
 void UserConfigBackend::setPageSettleDamping(double damping)
 {
-    const double bounded = std::clamp(damping, 0.20, 1.00);
+    const double bounded = std::clamp(damping, 0.10, 1.00);
     if (qFuzzyCompare(m_pageSettleDamping, bounded))
         return;
 
@@ -2132,7 +2132,7 @@ void UserConfigBackend::loadConfig()
     updateField(this, m_islandSpringStiffness, jsonBoundedDouble(configObject, QLatin1String("islandSpringStiffness"), 4.0, 1.0, 10.0), &UserConfigBackend::islandSpringStiffnessChanged);
     updateField(this, m_islandSpringDamping, jsonBoundedDouble(configObject, QLatin1String("islandSpringDamping"), 0.33, 0.10, 1.00), &UserConfigBackend::islandSpringDampingChanged);
     updateField(this, m_pageSettleSpring, jsonBoundedDouble(configObject, QLatin1String("pageSettleSpring"), 4.5, 1.0, 10.0), &UserConfigBackend::pageSettleSpringChanged);
-    updateField(this, m_pageSettleDamping, jsonBoundedDouble(configObject, QLatin1String("pageSettleDamping"), 0.78, 0.20, 1.00), &UserConfigBackend::pageSettleDampingChanged);
+    updateField(this, m_pageSettleDamping, jsonBoundedDouble(configObject, QLatin1String("pageSettleDamping"), 0.34, 0.10, 1.00), &UserConfigBackend::pageSettleDampingChanged);
     updateField(this, m_swipeAnimationDuration, jsonBoundedInt(configObject, QLatin1String("swipeAnimationDuration"), 220, 100, 600), &UserConfigBackend::swipeAnimationDurationChanged);
 
     updateWatchedPaths();

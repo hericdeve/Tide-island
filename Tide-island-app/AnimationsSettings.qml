@@ -176,10 +176,10 @@ PagePanel {
 
                     SettingsSliderRow {
                         title: "Page Settle Damping"
-                        description: "Damping ratio for page settling (0.78 provides Apple-grade settling without oscillation)"
+                        description: "Damping ratio for page settling (0.34 matches the bouncy feel of the island capsule, higher settles with less bounce)"
                         keyName: "pageSettleDamping"
-                        fallbackValue: 0.78
-                        minimumValue: 0.20
+                        fallbackValue: 0.34
+                        minimumValue: 0.10
                         maximumValue: 1.00
                         stepSize: 0.02
                         decimals: 2

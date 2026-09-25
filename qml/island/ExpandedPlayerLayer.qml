@@ -175,19 +175,6 @@ Item {
         anchors.fill: parent
         clip: true
 
-        WheelHandler {
-            id: horizontalWheelHandler
-            target: null
-            orientation: Qt.Horizontal | Qt.Vertical
-            acceptedDevices: PointerDevice.AllDevices
-
-            onWheel: function(event) {
-                if (expandedPageStrip && expandedPageStrip.handleTrackpadWheel) {
-                    expandedPageStrip.handleTrackpadWheel(event);
-                }
-            }
-        }
-
         Column {
             anchors.fill: parent
             anchors.topMargin: (userConfig && userConfig.notchExpandedPaddingVertical !== undefined) ? userConfig.notchExpandedPaddingVertical : 6

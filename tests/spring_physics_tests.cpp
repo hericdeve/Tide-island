@@ -16,6 +16,7 @@ private slots:
     void timerDrivenExecutionAndSettling();
     void animateMethodWithVelocityAndPromptSettling();
     void stopInterruptsWithoutSettledSignal();
+    void organicBouncySettling();
 };
 
 void SpringPhysicsTests::defaultProperties()
@@ -207,6 +208,35 @@ void SpringPhysicsTests::stopInterruptsWithoutSettledSignal()
 
     QVERIFY(!solver.isRunning());
     QCOMPARE(settledSpy.count(), 0);
+}
+
+void SpringPhysicsTests::organicBouncySettling()
+{
+    SpringSolver solver;
+    solver.setResponse(0.35);
+    solver.setDampingRatio(0.34); // Island capsule quality bounce
+    solver.setEpsilon(0.005);
+
+    QSignalSpy settledSpy(&solver, &SpringSolver::settled);
+    qreal peakDisplacement = 0.0;
+    connect(&solver, &SpringSolver::currentValueChanged, this, [&solver, &peakDisplacement]() {
+        if (solver.currentValue() > peakDisplacement) {
+            peakDisplacement = solver.currentValue();
+        }
+    });
+
+    solver.animate(0.0, 1.0, 0.0);
+
+    QVERIFY(solver.isRunning());
+    QVERIFY(settledSpy.wait(1200));
+
+    // Must exhibit signature ~30% organic bouncy overshoot (between 25% and 38%)
+    QVERIFY2(peakDisplacement >= 1.25 && peakDisplacement <= 1.38,
+             qPrintable(QString("Expected peak overshoot ~1.30, got %1").arg(peakDisplacement)));
+
+    // Must settle accurately to 1.0
+    QCOMPARE(solver.currentValue(), 1.0);
+    QVERIFY(solver.isSettled());
 }
 
 QTEST_MAIN(SpringPhysicsTests)

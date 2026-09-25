@@ -120,7 +120,7 @@ Item {
                 ? Math.max(0.14, 0.50 - ((UserConfig.pageSettleSpring - 1.0) / 9.0) * 0.34)
                 : 0.36)
         dampingRatio: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.pageSettleDamping > 0)
-            ? UserConfig.pageSettleDamping : 0.78
+            ? UserConfig.pageSettleDamping : 0.34
         epsilon: 0.005
         currentValue: root.initialPage
         targetValue: root.initialPage
@@ -295,10 +295,11 @@ Item {
     property bool trackpadActive: false
     property double trackpadLastTime: 0
     property real trackpadVelocityX: 0
+    property real trackpadCumulativeDeltaX: 0
 
     Timer {
         id: trackpadInactivityTimer
-        interval: 120
+        interval: 40
         repeat: false
         onTriggered: {
             if (root.trackpadActive) {
@@ -312,17 +313,20 @@ Item {
         trackpadActive = false;
         trackpadInactivityTimer.stop();
 
+        const swipeDist = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.pageSwipeDistance > 0)
+            ? UserConfig.pageSwipeDistance : 50;
         const swipeVel = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.pageSwipeVelocity > 0)
             ? UserConfig.pageSwipeVelocity : 0.35;
 
         let target = Math.round(root.pageProgress);
-        if (trackpadVelocityX > swipeVel) {
+        if (trackpadVelocityX > swipeVel || trackpadCumulativeDeltaX > swipeDist) {
             target = Math.floor(root.pageProgress);
-        } else if (trackpadVelocityX < -swipeVel) {
+        } else if (trackpadVelocityX < -swipeVel || trackpadCumulativeDeltaX < -swipeDist) {
             target = Math.ceil(root.pageProgress);
         }
 
-        const pageVelocity = -trackpadVelocityX * (1000.0 / Math.max(1, root.pageSlideDistance));
+        const rawPageVel = -trackpadVelocityX * (1000.0 / Math.max(1, root.pageSlideDistance));
+        const pageVelocity = Math.max(-10.0, Math.min(10.0, rawPageVel));
         root.settlePage(target, pageVelocity);
     }
 
@@ -357,13 +361,14 @@ Item {
             settleAnimation.stop();
             trackpadActive = true;
             trackpadVelocityX = 0;
+            trackpadCumulativeDeltaX = 0;
             trackpadLastTime = Date.now();
             trackpadInactivityTimer.restart();
             event.accepted = true;
             return;
         }
 
-        if (event.phase === Qt.ScrollEnd) {
+        if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
             if (trackpadActive) {
                 finishTrackpadGesture();
             }
@@ -382,9 +387,11 @@ Item {
             settleAnimation.stop();
             trackpadActive = true;
             trackpadVelocityX = 0;
+            trackpadCumulativeDeltaX = 0;
             trackpadLastTime = Date.now();
         }
         trackpadInactivityTimer.restart();
+        trackpadCumulativeDeltaX += dx;
 
         const now = Date.now();
         const dt = Math.max(8, now - trackpadLastTime);
@@ -563,7 +570,7 @@ Item {
             anchors.left: parent.left
             width: root.pageCount * root.pageSlideDistance
             transform: Translate {
-                x: -root.clampedPageProgress * root.pageSlideDistance
+                x: -root.pageProgress * root.pageSlideDistance
             }
 
             // Page 0: File Shelf Panel

@@ -1173,7 +1173,7 @@ void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
     QVERIFY(qFuzzyCompare(config.islandSpringStiffness(), 4.0));
     QVERIFY(qFuzzyCompare(config.islandSpringDamping(), 0.33));
     QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 4.5));
-    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.78));
+    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.34));
     QVERIFY(config.pageSettleResponse() > 0.35 && config.pageSettleResponse() < 0.38);
     QCOMPARE(config.swipeAnimationDuration(), 220);
 
@@ -1214,7 +1214,7 @@ void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
     QVERIFY(qFuzzyCompare(config.pageSettleResponse(), 0.50));
 
     config.setPageSettleDamping(0.05);
-    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.20));
+    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.10));
 
     config.setSwipeAnimationDuration(20);
     QCOMPARE(config.swipeAnimationDuration(), 100);
@@ -1254,7 +1254,7 @@ void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
     config.setIslandSpringStiffness(4.0);
     config.setIslandSpringDamping(0.33);
     config.setPageSettleSpring(4.5);
-    config.setPageSettleDamping(0.78);
+    config.setPageSettleDamping(0.34);
     config.setSwipeAnimationDuration(220);
 }
 

@@ -578,7 +578,7 @@ private:
     double m_islandSpringStiffness = 4.0;
     double m_islandSpringDamping = 0.33;
     double m_pageSettleSpring = 4.5;
-    double m_pageSettleDamping = 0.78;
+    double m_pageSettleDamping = 0.34;
     int m_swipeAnimationDuration = 220;
 
     QFileSystemWatcher m_watcher;

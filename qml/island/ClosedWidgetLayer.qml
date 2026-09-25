@@ -145,7 +145,7 @@ Item {
                 ? Math.max(0.14, 0.50 - ((userConfig.pageSettleSpring - 1.0) / 9.0) * 0.34)
                 : 0.36)
         dampingRatio: (userConfig && userConfig.pageSettleDamping > 0)
-            ? userConfig.pageSettleDamping : 0.78
+            ? userConfig.pageSettleDamping : 0.34
         epsilon: 0.005
         currentValue: root.currentPage
         targetValue: root.currentPage
@@ -519,10 +519,11 @@ Item {
     property bool trackpadActive: false
     property double trackpadLastTime: 0
     property real trackpadVelocityX: 0
+    property real trackpadCumulativeDeltaX: 0
 
     Timer {
         id: closedWheelInactivityTimer
-        interval: 120
+        interval: 40
         repeat: false
         onTriggered: {
             if (root.trackpadActive) {
@@ -536,17 +537,20 @@ Item {
         trackpadActive = false;
         closedWheelInactivityTimer.stop();
 
+        const swipeDist = (userConfig && userConfig.pageSwipeDistance > 0)
+            ? userConfig.pageSwipeDistance : 50;
         const swipeVel = (userConfig && userConfig.pageSwipeVelocity > 0)
             ? userConfig.pageSwipeVelocity : 0.35;
 
         let target = Math.round(root.pageProgress);
-        if (trackpadVelocityX > swipeVel) {
+        if (trackpadVelocityX > swipeVel || trackpadCumulativeDeltaX > swipeDist) {
             target = Math.floor(root.pageProgress);
-        } else if (trackpadVelocityX < -swipeVel) {
+        } else if (trackpadVelocityX < -swipeVel || trackpadCumulativeDeltaX < -swipeDist) {
             target = Math.ceil(root.pageProgress);
         }
 
-        const pageVelocity = -trackpadVelocityX * (1000.0 / Math.max(1, root.pageSlideDistance));
+        const rawPageVel = -trackpadVelocityX * (1000.0 / Math.max(1, root.pageSlideDistance));
+        const pageVelocity = Math.max(-10.0, Math.min(10.0, rawPageVel));
         root.settlePage(target, pageVelocity);
     }
 
@@ -587,13 +591,14 @@ Item {
                 settleAnimation.stop();
                 root.trackpadActive = true;
                 root.trackpadVelocityX = 0;
+                root.trackpadCumulativeDeltaX = 0;
                 root.trackpadLastTime = Date.now();
                 closedWheelInactivityTimer.restart();
                 event.accepted = true;
                 return;
             }
 
-            if (event.phase === Qt.ScrollEnd) {
+            if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
                 if (root.trackpadActive) {
                     root.finishTrackpadGesture();
                 }
@@ -612,9 +617,11 @@ Item {
                 settleAnimation.stop();
                 root.trackpadActive = true;
                 root.trackpadVelocityX = 0;
+                root.trackpadCumulativeDeltaX = 0;
                 root.trackpadLastTime = Date.now();
             }
             closedWheelInactivityTimer.restart();
+            root.trackpadCumulativeDeltaX += dx;
 
             const now = Date.now();
             const dt = Math.max(8, now - root.trackpadLastTime);
@@ -703,7 +710,7 @@ Item {
             anchors.left: parent.left
             width: root.pageCount * root.pageSlideDistance
             transform: Translate {
-                x: -root.clampedPageProgress * root.pageSlideDistance
+                x: -root.pageProgress * root.pageSlideDistance
             }
 
             Repeater {
