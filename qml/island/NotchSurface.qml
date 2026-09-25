@@ -12,16 +12,20 @@ Item {
     property real bottomCornerRadius: radius
 
     Behavior on topCornerRadius {
-        NumberAnimation {
-            duration: 300
-            easing.type: Easing.OutCubic
+        SpringAnimation {
+            spring: 4.0
+            damping: 0.34
+            epsilon: 0.25
+            mass: 1.0
         }
     }
 
     Behavior on bottomCornerRadius {
-        NumberAnimation {
-            duration: 300
-            easing.type: Easing.OutCubic
+        SpringAnimation {
+            spring: 4.0
+            damping: 0.34
+            epsilon: 0.25
+            mass: 1.0
         }
     }
 
@@ -44,6 +48,7 @@ Item {
         readonly property real topPos: halfStroke
         readonly property real rightPos: Math.max(leftPos, width - halfStroke)
         readonly property real bottomPos: Math.max(topPos, height - halfStroke)
+        readonly property real kKappa: 0.5522847498
 
         ShapePath {
             strokeWidth: surface.strokeW
@@ -55,42 +60,65 @@ Item {
             startX: surface.leftPos
             startY: surface.topPos
 
-            PathQuad {
-                controlX: surface.leftPos + surface.topRadius
-                controlY: surface.topPos
+            // 1. Top-left concave flare into screen edge
+            PathCubic {
+                control1X: surface.leftPos + surface.topRadius * (1.0 - surface.kKappa)
+                control1Y: surface.topPos
+                control2X: surface.leftPos + surface.topRadius
+                control2Y: surface.topPos + surface.topRadius * (1.0 - surface.kKappa)
                 x: surface.leftPos + surface.topRadius
                 y: surface.topPos + surface.topRadius
             }
+
+            // Left vertical edge
             PathLine {
                 x: surface.leftPos + surface.topRadius
                 y: surface.bottomPos - surface.bottomRadius
             }
-            PathQuad {
-                controlX: surface.leftPos + surface.topRadius
-                controlY: surface.bottomPos
+
+            // 2. Bottom-left convex rounded corner
+            PathCubic {
+                control1X: surface.leftPos + surface.topRadius
+                control1Y: surface.bottomPos - surface.bottomRadius * (1.0 - surface.kKappa)
+                control2X: surface.leftPos + surface.topRadius + surface.bottomRadius * (1.0 - surface.kKappa)
+                control2Y: surface.bottomPos
                 x: surface.leftPos + surface.topRadius + surface.bottomRadius
                 y: surface.bottomPos
             }
+
+            // Bottom horizontal edge
             PathLine {
                 x: surface.rightPos - surface.topRadius - surface.bottomRadius
                 y: surface.bottomPos
             }
-            PathQuad {
-                controlX: surface.rightPos - surface.topRadius
-                controlY: surface.bottomPos
+
+            // 3. Bottom-right convex rounded corner
+            PathCubic {
+                control1X: surface.rightPos - surface.topRadius - surface.bottomRadius * (1.0 - surface.kKappa)
+                control1Y: surface.bottomPos
+                control2X: surface.rightPos - surface.topRadius
+                control2Y: surface.bottomPos - surface.bottomRadius * (1.0 - surface.kKappa)
                 x: surface.rightPos - surface.topRadius
                 y: surface.bottomPos - surface.bottomRadius
             }
+
+            // Right vertical edge
             PathLine {
                 x: surface.rightPos - surface.topRadius
                 y: surface.topPos + surface.topRadius
             }
-            PathQuad {
-                controlX: surface.rightPos - surface.topRadius
-                controlY: surface.topPos
+
+            // 4. Top-right concave flare into screen edge
+            PathCubic {
+                control1X: surface.rightPos - surface.topRadius
+                control1Y: surface.topPos + surface.topRadius * (1.0 - surface.kKappa)
+                control2X: surface.rightPos - surface.topRadius * (1.0 - surface.kKappa)
+                control2Y: surface.topPos
                 x: surface.rightPos
                 y: surface.topPos
             }
+
+            // Top horizontal edge closing path
             PathLine {
                 x: surface.leftPos
                 y: surface.topPos

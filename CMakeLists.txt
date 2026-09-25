@@ -299,6 +299,26 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/localsend_backend_tests.cpp")
     add_test(NAME localsend_backend COMMAND localsend_backend_tests)
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/spring_physics_tests.cpp")
+    add_executable(spring_physics_tests
+        tests/spring_physics_tests.cpp
+        backend/SpringPhysicsEngine.h
+        backend/SpringPhysicsEngine.cpp
+    )
+
+    target_include_directories(spring_physics_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/backend
+    )
+
+    target_link_libraries(spring_physics_tests PRIVATE
+        Qt6::Core
+        Qt6::Qml
+        Qt6::Test
+    )
+
+    add_test(NAME spring_physics COMMAND spring_physics_tests)
+endif()
+
 add_subdirectory(Tide-island-app)
 
 # Main Backend Module (Combining all C++ components)
@@ -338,6 +358,8 @@ qt_add_qml_module(IslandBackend
         backend/AIAgentsBackend.cpp
         backend/PomotroidBackend.h
         backend/PomotroidBackend.cpp
+        backend/SpringPhysicsEngine.h
+        backend/SpringPhysicsEngine.cpp
 )
 
 # The QML plugin is installed below lib/qt6/qml/IslandBackend while its backing

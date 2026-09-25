@@ -3423,20 +3423,31 @@ PanelWindow {
             Behavior on displayedWidth {
                 enabled: !islandContainer.sideSwipeDragging && !capsuleMouseArea.sideSwipeInteractive
 
-                NumberAnimation {
-                    duration: islandContainer.sideSwipeSettling ? islandContainer.swipeAnimationDuration : mainCapsule.morphDuration
-                    easing.type: Easing.OutCubic
+                SpringAnimation {
+                    spring: 3.8
+                    damping: 0.32
+                    epsilon: 0.25
+                    mass: 1.0
                 }
             }
             Behavior on height {
                 enabled: !(controlCenterLoader.item && controlCenterLoader.item.batteryDrawerMoving)
 
-                NumberAnimation {
-                    duration: mainCapsule.morphDuration
-                    easing.type: Easing.OutCubic
+                SpringAnimation {
+                    spring: 4.2
+                    damping: 0.34
+                    epsilon: 0.25
+                    mass: 1.0
                 }
             }
-            Behavior on radius { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutCubic } }
+            Behavior on radius {
+                SpringAnimation {
+                    spring: 4.0
+                    damping: 0.34
+                    epsilon: 0.25
+                    mass: 1.0
+                }
+            }
             Behavior on color { ColorAnimation { duration: 280; easing.type: Easing.InOutQuad } }
             Behavior on outlineWidth { NumberAnimation { duration: 260; easing.type: Easing.InOutQuad } }
             Behavior on outlineColor { ColorAnimation { duration: 260; easing.type: Easing.InOutQuad } }
@@ -3961,20 +3972,21 @@ PanelWindow {
                 anchors.centerIn: parent
                 width: userConfig ? userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraWidth : 44
                 height: userConfig ? userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraHeight : 44
+                property bool warm: false
                 active: !root.overviewVisible
                     && userConfig.notchMode === "circle"
-                    && islandContainer.islandState !== "expanded"
-                    && islandContainer.islandState !== "bluetooth_expanded"
-                    && islandContainer.islandState !== "control_center"
-                    && islandContainer.islandState !== "notification_center"
-                    && islandContainer.islandState !== "wallpaper_picker"
-                    && islandContainer.islandState !== "application_launcher"
-                    && islandContainer.islandState !== "file_shelf"
-                    && islandContainer.islandState !== "long_capsule"
-                    && islandContainer.islandState !== "split"
-                    && (islandContainer.islandState !== "widget_library" || islandContainer.isDraggingWidgetFromLibrary)
+                    && (warm || (islandContainer.islandState !== "expanded"
+                        && islandContainer.islandState !== "bluetooth_expanded"
+                        && islandContainer.islandState !== "control_center"
+                        && islandContainer.islandState !== "notification_center"
+                        && islandContainer.islandState !== "wallpaper_picker"
+                        && islandContainer.islandState !== "application_launcher"
+                        && islandContainer.islandState !== "file_shelf"
+                        && islandContainer.islandState !== "long_capsule"
+                        && islandContainer.islandState !== "split"
+                        && (islandContainer.islandState !== "widget_library" || islandContainer.isDraggingWidgetFromLibrary)))
                 asynchronous: false
-                visible: opacity > 0.001 && islandContainer.islandState !== "notification"
+                visible: (opacity > 0.001 || warm) && islandContainer.islandState !== "notification"
                 enabled: islandContainer.islandState === "normal" && opacity > 0.001
                 opacity: (userConfig.notchMode === "circle"
                     && islandContainer.islandState === "normal"
@@ -3984,6 +3996,7 @@ PanelWindow {
 
                 onActiveChanged: dynamicResizeEngine.updateRequestedSizes()
                 onLoaded: {
+                    warm = true;
                     if (item) {
                         if (islandContainer.widgetStagingActive && islandContainer.stagedSizeType === "circle") {
                             item.isEditMode = islandContainer.widgetLibraryPreEditMode;
@@ -4119,7 +4132,7 @@ PanelWindow {
                 visible: opacity > 0.001 || warm
                 enabled: islandContainer.expandedLayerVisible && opacity > 0.001
                 opacity: islandContainer.expandedLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
                 z: islandContainer.expandedLayerVisible ? 2 : 0
                 transform: Translate {
                     y: (1.0 - expandedPlayerLoader.opacity) * (root.isBottom ? 8 : -8)

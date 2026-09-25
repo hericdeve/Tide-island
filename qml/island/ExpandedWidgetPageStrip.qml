@@ -93,9 +93,14 @@ Item {
             : 0;
     }
 
-    function settlePage(target) {
+    function settlePage(target, releaseVelocity) {
         const clampedTarget = Math.max(0, Math.min(pageCount - 1, target));
         settleAnimation.stop();
+        if (releaseVelocity !== undefined && isFinite(releaseVelocity)) {
+            settleAnimation.velocity = releaseVelocity;
+        } else {
+            settleAnimation.velocity = 0.0;
+        }
         settleAnimation.from = pageProgress;
         settleAnimation.to = clampedTarget;
         settleAnimation.restart();
@@ -112,12 +117,14 @@ Item {
         }
     }
 
-    NumberAnimation {
+    SpringAnimation {
         id: settleAnimation
         target: root
         property: "pageProgress"
-        duration: 220
-        easing.type: Easing.OutCubic
+        spring: 3.5
+        damping: 0.35
+        epsilon: 0.002
+        mass: 1.0
         onFinished: {
             root.currentPage = Math.max(0, Math.min(root.pageCount - 1, Math.round(root.pageProgress)));
             root.updateActivePageRequestedSizes();
@@ -188,7 +195,8 @@ Item {
                 } else if (velocityX < -swipeVel || deltaX < -swipeDist) {
                     target = Math.ceil(root.pageProgress);
                 }
-                root.settlePage(target);
+                const pageVelocity = -velocityX * (1000.0 / Math.max(1, root.pageSlideDistance));
+                root.settlePage(target, pageVelocity);
             }
         }
 
@@ -197,9 +205,11 @@ Item {
                 const deltaPages = -activeTranslation.x / root.pageSlideDistance;
                 let newProgress = startPageProgress + deltaPages;
                 if (newProgress < 0) {
-                    newProgress = newProgress * 0.25;
+                    const over = -newProgress;
+                    newProgress = -(over / (1.0 + over * 0.55));
                 } else if (newProgress > root.pageCount - 1) {
-                    newProgress = (root.pageCount - 1) + (newProgress - (root.pageCount - 1)) * 0.25;
+                    const over = newProgress - (root.pageCount - 1);
+                    newProgress = (root.pageCount - 1) + (over / (1.0 + over * 0.55));
                 }
                 root.pageProgress = newProgress;
             }
@@ -231,9 +241,11 @@ Item {
             const deltaPages = -(currentTouchX - startTouchX) / root.pageSlideDistance;
             let newProgress = startPageProgress + deltaPages;
             if (newProgress < 0) {
-                newProgress = newProgress * 0.25;
+                const over = -newProgress;
+                newProgress = -(over / (1.0 + over * 0.55));
             } else if (newProgress > root.pageCount - 1) {
-                newProgress = (root.pageCount - 1) + (newProgress - (root.pageCount - 1)) * 0.25;
+                const over = newProgress - (root.pageCount - 1);
+                newProgress = (root.pageCount - 1) + (over / (1.0 + over * 0.55));
             }
             root.pageProgress = newProgress;
         }
@@ -254,7 +266,8 @@ Item {
             } else if (velocityX < -swipeVel || deltaX < -swipeDist) {
                 target = Math.ceil(root.pageProgress);
             }
-            root.settlePage(target);
+            const pageVelocity = -velocityX * (1000.0 / Math.max(1, root.pageSlideDistance));
+            root.settlePage(target, pageVelocity);
         }
     }
 
