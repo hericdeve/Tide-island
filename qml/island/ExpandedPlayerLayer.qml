@@ -148,8 +148,8 @@ Item {
 
     Behavior on opacity {
         NumberAnimation {
-            duration: root.showCondition ? 300 : 100
-            easing.type: Easing.InOutQuad
+            duration: 240
+            easing.type: Easing.OutCubic
         }
     }
 

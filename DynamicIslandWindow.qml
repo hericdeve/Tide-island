@@ -192,7 +192,7 @@ PanelWindow {
         const maxPct = (userConfig && userConfig.dynamicResizeMaxPctFull !== undefined) ? Number(userConfig.dynamicResizeMaxPctFull) : 40;
         const validBaseH = (isFinite(baseH) && baseH > 0) ? baseH : 190;
         const validMaxPct = (isFinite(maxPct) && maxPct >= 0) ? maxPct : 40;
-        return Math.ceil(root.capsuleVerticalMargin + validBaseH * (1.0 + validMaxPct / 100.0) + 120);
+        return Math.ceil(root.capsuleVerticalMargin + Math.max(460, validBaseH * (1.0 + validMaxPct / 100.0) + 120));
     }
     readonly property real capsuleWindowHeight: Math.ceil(
         root.capsuleVerticalMargin + Math.max(
@@ -1083,6 +1083,12 @@ PanelWindow {
     }
 
     Timer {
+        id: overlayUnloadGraceTimer
+        interval: 260
+        repeat: false
+    }
+
+    Timer {
         id: wifiConnectivityDetailCleanupTimer
         interval: root.connectivityDetailAnimationDuration
         repeat: false
@@ -1289,6 +1295,14 @@ PanelWindow {
         readonly property var overviewView: overviewLoader.item && overviewLoader.item.overviewView
             ? overviewLoader.item.overviewView
             : null
+
+        property string previousIslandState: "normal"
+        onIslandStateChanged: {
+            if (previousIslandState !== "normal" && islandState === "normal") {
+                overlayUnloadGraceTimer.restart();
+            }
+            previousIslandState = islandState;
+        }
 
         onExpandedLayerVisibleChanged: {
             if (!expandedLayerVisible)
@@ -3375,8 +3389,8 @@ PanelWindow {
                         ? (StyleTokens.isDark ? "#080808" : "#f0f0f0")
                         : Qt.rgba(StyleTokens.panel.r, StyleTokens.panel.g, StyleTokens.panel.b, userConfig.islandBackgroundOpacity / 100.0)))
             y: root.isBottom
-                ? (parent ? parent.height - height - root.capsuleBottomMargin + (1 - root.autoHideProgress) * (targetHeight + root.capsuleBottomMargin + 8) : 0)
-                : (root.capsuleTopMargin - (1 - root.autoHideProgress) * (targetHeight + root.capsuleTopMargin + 8))
+                ? (parent ? parent.height - height - root.capsuleBottomMargin + (1 - root.autoHideProgress) * (height + root.capsuleBottomMargin + 8) : 0)
+                : (root.capsuleTopMargin - (1 - root.autoHideProgress) * (height + root.capsuleTopMargin + 8))
             x: {
                 if (!parent) return 0;
                 if (root.isLeftAligned)
@@ -3864,15 +3878,10 @@ PanelWindow {
                 anchors.top: !root.isBottom ? parent.top : undefined
                 anchors.bottom: root.isBottom ? parent.bottom : undefined
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification")
-                    ? Math.max(
-                        (islandContainer.currentTrack !== ""
-                            ? Math.round((userConfig ? userConfig.notchClosedWidth : 185) + 2 * Math.max(0, (userConfig ? userConfig.notchClosedHeight : 32) - 12) + 20)
-                            : (userConfig ? userConfig.notchClosedWidth : 185)),
-                        mainCapsule.displayedWidth)
-                    : (islandContainer.currentTrack !== ""
-                        ? Math.round((userConfig ? userConfig.notchClosedWidth : 185) + 2 * Math.max(0, (userConfig ? userConfig.notchClosedHeight : 32) - 12) + 20)
-                        : (userConfig ? userConfig.notchClosedWidth : 185))
+                readonly property real restingWidth: (islandContainer.currentTrack !== ""
+                    ? Math.round((userConfig ? userConfig.notchClosedWidth : 185) + 2 * Math.max(0, (userConfig ? userConfig.notchClosedHeight : 32) - 12) + 20)
+                    : (userConfig ? userConfig.notchClosedWidth : 185)) + ((userConfig && userConfig.minimumAlwaysShowClock && userConfig.notchMode !== "circle") ? 60 : 0)
+                width: restingWidth + dynamicResizeEngine.activeExtraWidth
                 height: userConfig ? userConfig.notchClosedHeight : 32
                 property bool warm: false
                 active: !root.overviewVisible
@@ -3881,7 +3890,7 @@ PanelWindow {
                 asynchronous: false
                 visible: opacity > 0.001
                 opacity: (islandContainer.islandState === "normal" && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 z: 2
 
                 onActiveChanged: dynamicResizeEngine.updateRequestedSizes()
@@ -3942,7 +3951,9 @@ PanelWindow {
 
             Loader {
                 id: circleClosedLoader
-                anchors.fill: parent
+                anchors.centerIn: parent
+                width: userConfig ? userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraWidth : 44
+                height: userConfig ? userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraHeight : 44
                 active: !root.overviewVisible
                     && userConfig.notchMode === "circle"
                     && islandContainer.islandState !== "expanded"
@@ -3956,7 +3967,11 @@ PanelWindow {
                     && islandContainer.islandState !== "split"
                     && (islandContainer.islandState !== "widget_library" || islandContainer.isDraggingWidgetFromLibrary)
                 asynchronous: false
-                visible: active && islandContainer.islandState !== "notification"
+                visible: opacity > 0.001 && islandContainer.islandState !== "notification"
+                opacity: (userConfig.notchMode === "circle"
+                    && islandContainer.islandState === "normal"
+                    && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
                 onActiveChanged: dynamicResizeEngine.updateRequestedSizes()
                 onLoaded: {
@@ -4198,9 +4213,11 @@ PanelWindow {
             Loader {
                 id: bluetoothExpandedLoader
                 anchors.fill: parent
-                active: islandContainer.bluetoothExpandedLayerVisible
+                active: islandContainer.bluetoothExpandedLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "bluetooth_expanded")
                 asynchronous: false
-                visible: active
+                visible: opacity > 0.001
+                opacity: islandContainer.bluetoothExpandedLayerVisible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
                 sourceComponent: Component {
                     BluetoothExpandedLayer {
@@ -4217,9 +4234,11 @@ PanelWindow {
             Loader {
                 id: notificationLoader
                 anchors.fill: parent
-                active: islandContainer.notificationLayerVisible
+                active: islandContainer.notificationLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "notification")
                 asynchronous: false
-                visible: active
+                visible: opacity > 0.001
+                opacity: islandContainer.notificationLayerVisible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
                 sourceComponent: Component {
                     NotificationLayer {
@@ -4232,7 +4251,7 @@ PanelWindow {
                         iconFontFamily: root.iconFontFamily
                         textFontFamily: root.textFontFamily
                         heroFontFamily: root.heroFontFamily
-                        showCondition: true
+                        showCondition: islandContainer.notificationLayerVisible
                         onExpansionToggleRequested: {
                             islandContainer.suppressCapsuleClick(true);
                             islandContainer.toggleNotificationExpansionIfNeeded();
@@ -4244,9 +4263,11 @@ PanelWindow {
             Loader {
                 id: controlCenterLoader
                 anchors.fill: parent
-                active: islandContainer.controlCenterLayerVisible || root.anyConnectivityDetailMounted
+                active: islandContainer.controlCenterLayerVisible || root.anyConnectivityDetailMounted || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "control_center")
                 asynchronous: false
-                visible: active
+                visible: opacity > 0.001
+                opacity: islandContainer.controlCenterLayerVisible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
                 sourceComponent: Component {
                     ControlCenterLayer {
@@ -4292,9 +4313,11 @@ PanelWindow {
             Loader {
                 id: notificationCenterLoader
                 anchors.fill: parent
-                active: islandContainer.notificationCenterLayerVisible
+                active: islandContainer.notificationCenterLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "notification_center")
                 asynchronous: false
-                visible: active
+                visible: opacity > 0.001
+                opacity: islandContainer.notificationCenterLayerVisible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
                 sourceComponent: Component {
                     NotificationCenterLayer {
@@ -4313,10 +4336,11 @@ PanelWindow {
             Loader {
                 id: widgetLibraryLoader
                 anchors.fill: parent
-                active: islandContainer.islandState === "widget_library" || islandContainer.isDraggingWidgetFromLibrary
+                active: islandContainer.islandState === "widget_library" || islandContainer.isDraggingWidgetFromLibrary || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "widget_library")
                 asynchronous: false
-                visible: active
-                opacity: islandContainer.isDraggingWidgetFromLibrary ? 0.0 : 1.0
+                visible: opacity > 0.001
+                opacity: islandContainer.isDraggingWidgetFromLibrary ? 0.0 : (islandContainer.islandState === "widget_library" ? 1.0 : 0.0)
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 z: 100
 
                 sourceComponent: Component {
@@ -4356,9 +4380,11 @@ PanelWindow {
             Loader {
                 id: wallpaperPickerLoader
                 anchors.fill: parent
-                active: islandContainer.wallpaperPickerLayerVisible
+                active: islandContainer.wallpaperPickerLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "wallpaper_picker")
                 asynchronous: false
-                visible: islandContainer.wallpaperPickerLayerVisible
+                visible: opacity > 0.001
+                opacity: islandContainer.wallpaperPickerLayerVisible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 onLoaded: root.focusWallpaperPicker()
 
                 sourceComponent: Component {
@@ -4377,9 +4403,11 @@ PanelWindow {
             Loader {
                 id: applicationLauncherLoader
                 anchors.fill: parent
-                active: islandContainer.applicationLauncherLayerVisible
+                active: islandContainer.applicationLauncherLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "application_launcher")
                 asynchronous: false
-                visible: islandContainer.applicationLauncherLayerVisible
+                visible: opacity > 0.001
+                opacity: islandContainer.applicationLauncherLayerVisible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 onLoaded: root.focusApplicationLauncher()
 
                 sourceComponent: Component {
@@ -4399,9 +4427,11 @@ PanelWindow {
                 anchors.bottomMargin: (userConfig && userConfig.notchExpandedPaddingVertical !== undefined) ? userConfig.notchExpandedPaddingVertical : 6
                 anchors.leftMargin: (userConfig && userConfig.notchExpandedPaddingHorizontal !== undefined) ? userConfig.notchExpandedPaddingHorizontal : 8
                 anchors.rightMargin: (userConfig && userConfig.notchExpandedPaddingHorizontal !== undefined) ? userConfig.notchExpandedPaddingHorizontal : 8
-                active: islandContainer.fileShelfLayerVisible
+                active: islandContainer.fileShelfLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "file_shelf")
                 asynchronous: false
-                visible: islandContainer.fileShelfLayerVisible
+                visible: opacity > 0.001
+                opacity: islandContainer.fileShelfLayerVisible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 onLoaded: {
                     if (islandContainer.fileShelfOpenedManually)
                         root.focusFileShelf();
@@ -4442,9 +4472,11 @@ PanelWindow {
             Loader {
                 id: clipboardLoader
                 anchors.fill: parent
-                active: islandContainer.clipboardLayerVisible
+                active: islandContainer.clipboardLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "clipboard")
                 asynchronous: false
-                visible: islandContainer.clipboardLayerVisible
+                visible: opacity > 0.001
+                opacity: islandContainer.clipboardLayerVisible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 onLoaded: root.focusClipboard()
 
                 sourceComponent: Component {
@@ -4460,9 +4492,11 @@ PanelWindow {
             Loader {
                 id: weatherLoader
                 anchors.fill: parent
-                active: islandContainer.weatherLayerVisible
+                active: islandContainer.weatherLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "weather")
                 asynchronous: false
-                visible: islandContainer.weatherLayerVisible
+                visible: opacity > 0.001
+                opacity: islandContainer.weatherLayerVisible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 onLoaded: islandContainer.forceActiveFocus()
 
                 sourceComponent: Component {
@@ -4480,9 +4514,11 @@ PanelWindow {
             Loader {
                 id: calendarLoader
                 anchors.fill: parent
-                active: islandContainer.calendarLayerVisible
+                active: islandContainer.calendarLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "calendar")
                 asynchronous: false
-                visible: islandContainer.calendarLayerVisible
+                visible: opacity > 0.001
+                opacity: islandContainer.calendarLayerVisible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 onLoaded: islandContainer.forceActiveFocus()
 
                 sourceComponent: Component {
