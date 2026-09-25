@@ -3888,7 +3888,7 @@ PanelWindow {
                     && userConfig.notchMode !== "circle"
                     && (warm || (islandContainer.islandState === "normal" || islandContainer.islandState === "notification"))
                 asynchronous: false
-                visible: opacity > 0.001
+                visible: opacity > 0.001 || warm
                 opacity: (islandContainer.islandState === "normal" && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 z: 2
@@ -4107,7 +4107,7 @@ PanelWindow {
                 property bool warm: false
                 active: islandContainer.expandedLayerVisible || warm
                 asynchronous: false
-                visible: opacity > 0.001
+                visible: opacity > 0.001 || warm
                 opacity: islandContainer.expandedLayerVisible ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutCubic } }
                 transform: Translate {
