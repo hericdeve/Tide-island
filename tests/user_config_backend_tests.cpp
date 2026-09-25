@@ -47,6 +47,7 @@ private slots:
     void textScrollSpeedDefaultsAndPersists();
     void notchClickCommandsDefaultsAndPersists();
     void swipeSettingsDefaultsAndClamping();
+    void animationSettingsDefaultsAndClamping();
 };
 
 void UserConfigBackendTests::initTestCase()
@@ -1162,6 +1163,96 @@ void UserConfigBackendTests::swipeSettingsDefaultsAndClamping()
     config.setNotchSideSwipeThreshold(28);
     config.setTouchpadSwipeThreshold(12);
     config.setCircleSwipeDistanceThreshold(95);
+}
+
+void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
+{
+    UserConfigBackend config;
+
+    // 1. Defaults
+    QVERIFY(qFuzzyCompare(config.islandSpringStiffness(), 4.0));
+    QVERIFY(qFuzzyCompare(config.islandSpringDamping(), 0.33));
+    QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 4.5));
+    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.78));
+    QCOMPARE(config.swipeAnimationDuration(), 220);
+
+    QSignalSpy islandSpringSpy(&config, &UserConfigBackend::islandSpringStiffnessChanged);
+    QSignalSpy islandDampingSpy(&config, &UserConfigBackend::islandSpringDampingChanged);
+    QSignalSpy pageSpringSpy(&config, &UserConfigBackend::pageSettleSpringChanged);
+    QSignalSpy pageDampingSpy(&config, &UserConfigBackend::pageSettleDampingChanged);
+    QSignalSpy durationSpy(&config, &UserConfigBackend::swipeAnimationDurationChanged);
+
+    // 2. Set valid custom values
+    config.setIslandSpringStiffness(6.5);
+    config.setIslandSpringDamping(0.45);
+    config.setPageSettleSpring(5.2);
+    config.setPageSettleDamping(0.85);
+    config.setSwipeAnimationDuration(300);
+
+    QVERIFY(qFuzzyCompare(config.islandSpringStiffness(), 6.5));
+    QVERIFY(qFuzzyCompare(config.islandSpringDamping(), 0.45));
+    QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 5.2));
+    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.85));
+    QCOMPARE(config.swipeAnimationDuration(), 300);
+
+    QCOMPARE(islandSpringSpy.count(), 1);
+    QCOMPARE(islandDampingSpy.count(), 1);
+    QCOMPARE(pageSpringSpy.count(), 1);
+    QCOMPARE(pageDampingSpy.count(), 1);
+    QCOMPARE(durationSpy.count(), 1);
+
+    // 3. Clamping - below minimum
+    config.setIslandSpringStiffness(0.2);
+    QVERIFY(qFuzzyCompare(config.islandSpringStiffness(), 1.0));
+
+    config.setIslandSpringDamping(0.01);
+    QVERIFY(qFuzzyCompare(config.islandSpringDamping(), 0.10));
+
+    config.setPageSettleSpring(0.5);
+    QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 1.0));
+
+    config.setPageSettleDamping(0.05);
+    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.20));
+
+    config.setSwipeAnimationDuration(20);
+    QCOMPARE(config.swipeAnimationDuration(), 100);
+
+    // 4. Clamping - above maximum
+    config.setIslandSpringStiffness(25.0);
+    QVERIFY(qFuzzyCompare(config.islandSpringStiffness(), 10.0));
+
+    config.setIslandSpringDamping(2.50);
+    QVERIFY(qFuzzyCompare(config.islandSpringDamping(), 1.00));
+
+    config.setPageSettleSpring(30.0);
+    QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 10.0));
+
+    config.setPageSettleDamping(1.90);
+    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 1.00));
+
+    config.setSwipeAnimationDuration(1500);
+    QCOMPARE(config.swipeAnimationDuration(), 600);
+
+    // 5. Persistence across reload
+    config.setIslandSpringStiffness(5.5);
+    config.setIslandSpringDamping(0.40);
+    config.setPageSettleSpring(4.8);
+    config.setPageSettleDamping(0.80);
+    config.setSwipeAnimationDuration(260);
+
+    UserConfigBackend reloaded;
+    QVERIFY(qFuzzyCompare(reloaded.islandSpringStiffness(), 5.5));
+    QVERIFY(qFuzzyCompare(reloaded.islandSpringDamping(), 0.40));
+    QVERIFY(qFuzzyCompare(reloaded.pageSettleSpring(), 4.8));
+    QVERIFY(qFuzzyCompare(reloaded.pageSettleDamping(), 0.80));
+    QCOMPARE(reloaded.swipeAnimationDuration(), 260);
+
+    // 6. Restore defaults
+    config.setIslandSpringStiffness(4.0);
+    config.setIslandSpringDamping(0.33);
+    config.setPageSettleSpring(4.5);
+    config.setPageSettleDamping(0.78);
+    config.setSwipeAnimationDuration(220);
 }
 
 QTEST_MAIN(UserConfigBackendTests)

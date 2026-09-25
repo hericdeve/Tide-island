@@ -136,6 +136,12 @@ class UserConfigBackend final : public QObject {
     Q_PROPERTY(int touchpadSwipeThreshold READ touchpadSwipeThreshold WRITE setTouchpadSwipeThreshold NOTIFY touchpadSwipeThresholdChanged FINAL)
     Q_PROPERTY(int circleSwipeDistanceThreshold READ circleSwipeDistanceThreshold WRITE setCircleSwipeDistanceThreshold NOTIFY circleSwipeDistanceThresholdChanged FINAL)
 
+    Q_PROPERTY(double islandSpringStiffness READ islandSpringStiffness WRITE setIslandSpringStiffness NOTIFY islandSpringStiffnessChanged FINAL)
+    Q_PROPERTY(double islandSpringDamping READ islandSpringDamping WRITE setIslandSpringDamping NOTIFY islandSpringDampingChanged FINAL)
+    Q_PROPERTY(double pageSettleSpring READ pageSettleSpring WRITE setPageSettleSpring NOTIFY pageSettleSpringChanged FINAL)
+    Q_PROPERTY(double pageSettleDamping READ pageSettleDamping WRITE setPageSettleDamping NOTIFY pageSettleDampingChanged FINAL)
+    Q_PROPERTY(int swipeAnimationDuration READ swipeAnimationDuration WRITE setSwipeAnimationDuration NOTIFY swipeAnimationDurationChanged FINAL)
+
 public:
     explicit UserConfigBackend(QObject *parent = nullptr);
     ~UserConfigBackend() override;
@@ -306,6 +312,17 @@ public:
     int circleSwipeDistanceThreshold() const;
     void setCircleSwipeDistanceThreshold(int distance);
 
+    double islandSpringStiffness() const;
+    void setIslandSpringStiffness(double stiffness);
+    double islandSpringDamping() const;
+    void setIslandSpringDamping(double damping);
+    double pageSettleSpring() const;
+    void setPageSettleSpring(double spring);
+    double pageSettleDamping() const;
+    void setPageSettleDamping(double damping);
+    int swipeAnimationDuration() const;
+    void setSwipeAnimationDuration(int duration);
+
     Q_INVOKABLE int mouseButton(const QVariant &button) const;
     Q_INVOKABLE int mouseButtonsMask(const QVariant &buttons) const;
     Q_INVOKABLE void reload();
@@ -431,6 +448,11 @@ signals:
     void notchSideSwipeThresholdChanged();
     void touchpadSwipeThresholdChanged();
     void circleSwipeDistanceThresholdChanged();
+    void islandSpringStiffnessChanged();
+    void islandSpringDampingChanged();
+    void pageSettleSpringChanged();
+    void pageSettleDampingChanged();
+    void swipeAnimationDurationChanged();
 
 private:
     void scheduleReload();
@@ -551,6 +573,11 @@ private:
     int m_notchSideSwipeThreshold = 28;
     int m_touchpadSwipeThreshold = 12;
     int m_circleSwipeDistanceThreshold = 95;
+    double m_islandSpringStiffness = 4.0;
+    double m_islandSpringDamping = 0.33;
+    double m_pageSettleSpring = 4.5;
+    double m_pageSettleDamping = 0.78;
+    int m_swipeAnimationDuration = 220;
 
     QFileSystemWatcher m_watcher;
     QTimer m_reloadTimer;

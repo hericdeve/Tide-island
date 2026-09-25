@@ -121,8 +121,10 @@ Item {
         id: settleAnimation
         target: root
         property: "pageProgress"
-        spring: 4.5
-        damping: 0.78
+        spring: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.pageSettleSpring > 0)
+            ? UserConfig.pageSettleSpring : 4.5
+        damping: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.pageSettleDamping > 0)
+            ? UserConfig.pageSettleDamping : 0.78
         epsilon: 0.005
         mass: 1.0
         onFinished: {

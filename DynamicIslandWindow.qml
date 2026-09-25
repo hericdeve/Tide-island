@@ -1195,7 +1195,8 @@ PanelWindow {
         readonly property int defaultAutoHideInterval: 1250
         readonly property int notificationAutoHideInterval: 4200
         readonly property int bluetoothExpandedAutoHideInterval: 2500
-        readonly property int swipeAnimationDuration: 220
+        readonly property int swipeAnimationDuration: (userConfig && userConfig.swipeAnimationDuration > 0)
+            ? userConfig.swipeAnimationDuration : 220
         readonly property bool showsMediaInNormal: restingState === "lyrics"
             || (restingState === "normal" && !!currentTrack)
             || (restingState === "custom" && !hasCustomLeftItems && !!currentTrack)
@@ -3424,8 +3425,8 @@ PanelWindow {
                 enabled: !islandContainer.sideSwipeDragging && !capsuleMouseArea.sideSwipeInteractive
 
                 SpringAnimation {
-                    spring: 3.8
-                    damping: 0.32
+                    spring: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 0.95) : 3.8
+                    damping: (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.32
                     epsilon: 0.25
                     mass: 1.0
                 }
@@ -3434,16 +3435,16 @@ PanelWindow {
                 enabled: !(controlCenterLoader.item && controlCenterLoader.item.batteryDrawerMoving)
 
                 SpringAnimation {
-                    spring: 4.2
-                    damping: 0.34
+                    spring: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 1.05) : 4.2
+                    damping: (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.34
                     epsilon: 0.25
                     mass: 1.0
                 }
             }
             Behavior on radius {
                 SpringAnimation {
-                    spring: 4.0
-                    damping: 0.34
+                    spring: (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0
+                    damping: (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.34
                     epsilon: 0.25
                     mass: 1.0
                 }
