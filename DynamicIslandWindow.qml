@@ -3428,6 +3428,10 @@ PanelWindow {
             function computeOvershoot(travel, baseDamping) {
                 var absTravel = Math.abs(travel);
                 if (absTravel <= 12.0) return 0.0;
+                // Avoid outer capsule bouncing/rubber effect during inter-page switching or small adjustments
+                if (islandContainer.islandState === "expanded" || islandContainer.islandState === "control_center") {
+                    return 0.0;
+                }
                 var baseD = (baseDamping > 0) ? baseDamping : 0.33;
                 if (baseD >= 0.55) return 0.0;
                 var bounceDemand = (0.55 - baseD) / 0.45;

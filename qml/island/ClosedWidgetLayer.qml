@@ -102,7 +102,7 @@ Item {
     readonly property int pageCount: totalPageCount
     readonly property bool hasPersistentClock: !!(userConfig && userConfig.minimumAlwaysShowClock && userConfig.notchMode !== "circle")
     readonly property real clampedPageProgress: Math.max(0, Math.min(pageCount - 1, pageProgress))
-    readonly property real pageSlideDistance: Math.max(1, pageStrip.width + 16)
+    readonly property real pageSlideDistance: Math.max(1, pageStrip.width)
 
     property real requestedContentWidth: 0
     property real requestedContentHeight: 0
@@ -115,20 +115,35 @@ Item {
             ? Number(curPageItem.requestedContentHeight) : 0;
     }
 
+    readonly property int settleDuration: 240
+    property bool isSettling: false
+
     function settlePage(target, releaseVelocity) {
         const clampedTarget = Math.max(0, Math.min(pageCount - 1, target));
-        const initV = (releaseVelocity !== undefined && isFinite(releaseVelocity)) ? releaseVelocity : 0.0;
-        settleAnimation.animate(root.pageProgress, clampedTarget, initV);
+        if (settleAnimation.running) {
+            settleAnimation.stop();
+        }
+
+        isSettling = true;
+        root.currentPage = clampedTarget;
+        if (userConfig) {
+            userConfig.setActivePage("minimum", clampedTarget);
+        }
+
+        settleAnimation.from = root.pageProgress;
+        settleAnimation.to = clampedTarget;
+        settleAnimation.start();
     }
 
     function setPageDirect(target) {
-        settleAnimation.stop();
+        if (settleAnimation.running) {
+            settleAnimation.stop();
+        }
+        isSettling = false;
         const clamped = Math.max(0, Math.min(pageCount - 1, target));
         const changed = (currentPage !== clamped);
         currentPage = clamped;
         pageProgress = clamped;
-        settleAnimation.currentValue = clamped;
-        settleAnimation.targetValue = clamped;
         if (userConfig) {
             userConfig.setActivePage("minimum", clamped);
         }
@@ -137,32 +152,18 @@ Item {
         }
     }
 
-    SpringSolver {
+    NumberAnimation {
         id: settleAnimation
-        response: (userConfig && userConfig.pageSettleResponse > 0)
-            ? userConfig.pageSettleResponse
-            : (userConfig && userConfig.pageSettleSpring > 0
-                ? Math.max(0.14, 0.50 - ((userConfig.pageSettleSpring - 1.0) / 9.0) * 0.34)
-                : 0.36)
-        dampingRatio: (userConfig && userConfig.pageSettleDamping > 0)
-            ? userConfig.pageSettleDamping : 0.34
-        epsilon: 0.005
-        currentValue: root.currentPage
-        targetValue: root.currentPage
+        target: root
+        property: "pageProgress"
+        duration: root.settleDuration
+        easing.type: Easing.OutCubic
 
-        onCurrentValueChanged: {
-            if (running) {
-                root.pageProgress = currentValue;
-            }
-        }
-
-        onSettled: {
-            root.pageProgress = targetValue;
-            root.currentPage = Math.round(targetValue);
+        onFinished: {
+            root.isSettling = false;
+            root.pageProgress = to;
+            root.currentPage = Math.round(to);
             root.pageChanged(root.currentPage);
-            if (userConfig) {
-                userConfig.setActivePage("minimum", root.currentPage);
-            }
             root.updateActivePageRequestedSizes();
         }
     }
@@ -170,18 +171,14 @@ Item {
     onCurrentPageChanged: {
         root.dotsVisible = true;
         dotsFadeTimer.restart();
-        if (!settleAnimation.running) {
+        if (!isSettling && !settleAnimation.running) {
             pageProgress = currentPage;
-            settleAnimation.currentValue = currentPage;
-            settleAnimation.targetValue = currentPage;
         }
         root.updateActivePageRequestedSizes();
     }
 
     Component.onCompleted: {
         pageProgress = currentPage;
-        settleAnimation.currentValue = currentPage;
-        settleAnimation.targetValue = currentPage;
         root.updateActivePageRequestedSizes();
     }
 
@@ -320,6 +317,8 @@ Item {
 
         property real startX: 0
         property real startY: 0
+        property real startPageProgress: 0
+        property double pressTime: 0
         property bool moved: false
         property bool isHoldTriggered: false
 
@@ -327,8 +326,11 @@ Item {
             if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton) {
                 return;
             }
+            settleAnimation.stop();
             startX = mouse.x;
             startY = mouse.y;
+            startPageProgress = root.pageProgress;
+            pressTime = Date.now();
             moved = false;
             isHoldTriggered = false;
             root.holdProgress = 0.0;
@@ -337,10 +339,16 @@ Item {
 
         onPositionChanged: (mouse) => {
             if (mouse.buttons & Qt.LeftButton) {
-                if (Math.hypot(mouse.x - startX, mouse.y - startY) > 20) {
+                const dx = mouse.x - startX;
+                const dy = mouse.y - startY;
+                if (!moved && Math.hypot(dx, dy) > 8) {
                     moved = true;
                     holdProgressAnim.stop();
                     root.holdProgress = 0.0;
+                }
+                if (moved && root.pageCount > 1) {
+                    const deltaPages = -dx / root.pageSlideDistance;
+                    root.pageProgress = Math.max(0, Math.min(root.pageCount - 1, startPageProgress + deltaPages));
                 }
             }
         }
@@ -373,23 +381,30 @@ Item {
                 return;
             }
 
-            const dx = mouse.x - startX;
-            const dy = mouse.y - startY;
-            if (moved) {
-                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 20) {
-                    if (dx < 0)
-                        root.settlePage(root.currentPage + 1);
-                    else
-                        root.settlePage(root.currentPage - 1);
+            if (moved && root.pageCount > 1) {
+                const dx = mouse.x - startX;
+                const elapsedMs = Math.max(16, Date.now() - pressTime);
+                const velocityX = dx / elapsedMs;
+                const swipeDist = 18;
+                const swipeVel = 0.12;
+
+                let target = Math.round(root.pageProgress);
+                if (velocityX > swipeVel || dx > swipeDist) {
+                    target = Math.floor(startPageProgress) - 1;
+                } else if (velocityX < -swipeVel || dx < -swipeDist) {
+                    target = Math.floor(startPageProgress) + 1;
                 }
+                root.settlePage(Math.max(0, Math.min(root.pageCount - 1, target)));
+                moved = false;
+                return;
+            }
+
+            if (root.isEditMode) {
+                root.isEditMode = false;
+                if (root.currentPage >= root.realPageCount)
+                    root.settlePage(Math.max(0, root.realPageCount - 1));
             } else {
-                if (root.isEditMode) {
-                    root.isEditMode = false;
-                    if (root.currentPage >= root.realPageCount)
-                        root.settlePage(Math.max(0, root.realPageCount - 1));
-                } else {
-                    root.expandRequested();
-                }
+                root.expandRequested();
             }
             moved = false;
         }
@@ -403,60 +418,6 @@ Item {
         NumberAnimation {
             duration: root.showCondition ? 200 : 140
             easing.type: Easing.InOutQuad
-        }
-    }
-
-    // 1. Interactive horizontal swipe/drag gesture handling for page switching (matching expanded notch)
-    DragHandler {
-        id: swipeDragHandler
-        target: null
-        enabled: root.pageCount > 1 && !root.isDropTargetActive
-        acceptedButtons: Qt.LeftButton
-        xAxis.enabled: true
-        yAxis.enabled: false
-        grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.ApprovesTakeOverByAnything
-
-        property real startPageProgress: 0
-        property double swipeStartTime: 0
-
-        onActiveChanged: {
-            if (active) {
-                settleAnimation.stop();
-                startPageProgress = root.pageProgress;
-                swipeStartTime = Date.now();
-            } else {
-                const elapsedMs = Math.max(16, Date.now() - swipeStartTime);
-                const velocityX = activeTranslation.x / elapsedMs;
-                const deltaX = activeTranslation.x;
-                const swipeDist = (userConfig && userConfig.pageSwipeDistance > 0)
-                    ? userConfig.pageSwipeDistance : 50;
-                const swipeVel = (userConfig && userConfig.pageSwipeVelocity > 0)
-                    ? userConfig.pageSwipeVelocity : 0.35;
-
-                let target = Math.round(root.pageProgress);
-                if (velocityX > swipeVel || deltaX > swipeDist) {
-                    target = Math.floor(root.pageProgress);
-                } else if (velocityX < -swipeVel || deltaX < -swipeDist) {
-                    target = Math.ceil(root.pageProgress);
-                }
-                const pageVelocity = -velocityX * (1000.0 / Math.max(1, root.pageSlideDistance));
-                root.settlePage(target, pageVelocity);
-            }
-        }
-
-        onActiveTranslationChanged: {
-            if (active) {
-                const deltaPages = -activeTranslation.x / root.pageSlideDistance;
-                let newProgress = startPageProgress + deltaPages;
-                if (newProgress < 0) {
-                    const over = -newProgress;
-                    newProgress = -(over / (1.0 + over * 0.55));
-                } else if (newProgress > root.pageCount - 1) {
-                    const over = newProgress - (root.pageCount - 1);
-                    newProgress = (root.pageCount - 1) + (over / (1.0 + over * 0.55));
-                }
-                root.pageProgress = newProgress;
-            }
         }
     }
 
@@ -483,15 +444,7 @@ Item {
         onUpdated: (touchPoints) => {
             const currentTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
             const deltaPages = -(currentTouchX - startTouchX) / root.pageSlideDistance;
-            let newProgress = startPageProgress + deltaPages;
-            if (newProgress < 0) {
-                const over = -newProgress;
-                newProgress = -(over / (1.0 + over * 0.55));
-            } else if (newProgress > root.pageCount - 1) {
-                const over = newProgress - (root.pageCount - 1);
-                newProgress = (root.pageCount - 1) + (over / (1.0 + over * 0.55));
-            }
-            root.pageProgress = newProgress;
+            root.pageProgress = Math.max(0, Math.min(root.pageCount - 1, startPageProgress + deltaPages));
         }
 
         onReleased: (touchPoints) => {
@@ -499,24 +452,22 @@ Item {
             const deltaX = currentTouchX - startTouchX;
             const elapsedMs = Math.max(16, Date.now() - touchStartTime);
             const velocityX = deltaX / elapsedMs;
-            const swipeDist = (userConfig && userConfig.pageSwipeDistance > 0)
-                ? userConfig.pageSwipeDistance : 50;
-            const swipeVel = (userConfig && userConfig.pageSwipeVelocity > 0)
-                ? userConfig.pageSwipeVelocity : 0.35;
+            const swipeDist = 18;
+            const swipeVel = 0.12;
 
             let target = Math.round(root.pageProgress);
             if (velocityX > swipeVel || deltaX > swipeDist) {
-                target = Math.floor(root.pageProgress);
+                target = Math.floor(startPageProgress) - 1;
             } else if (velocityX < -swipeVel || deltaX < -swipeDist) {
-                target = Math.ceil(root.pageProgress);
+                target = Math.floor(startPageProgress) + 1;
             }
-            const pageVelocity = -velocityX * (1000.0 / Math.max(1, root.pageSlideDistance));
-            root.settlePage(target, pageVelocity);
+            root.settlePage(Math.max(0, Math.min(root.pageCount - 1, target)));
         }
     }
 
     // 3. Wheel handler for touchpad / mouse wheel horizontal swipe cycling
     property bool trackpadActive: false
+    property real trackpadStartPageProgress: 0
     property double trackpadLastTime: 0
     property real trackpadVelocityX: 0
     property real trackpadCumulativeDeltaX: 0
@@ -537,21 +488,17 @@ Item {
         trackpadActive = false;
         closedWheelInactivityTimer.stop();
 
-        const swipeDist = (userConfig && userConfig.pageSwipeDistance > 0)
-            ? userConfig.pageSwipeDistance : 50;
-        const swipeVel = (userConfig && userConfig.pageSwipeVelocity > 0)
-            ? userConfig.pageSwipeVelocity : 0.35;
+        const swipeDist = 18;
+        const swipeVel = 0.12;
 
         let target = Math.round(root.pageProgress);
         if (trackpadVelocityX > swipeVel || trackpadCumulativeDeltaX > swipeDist) {
-            target = Math.floor(root.pageProgress);
+            target = Math.floor(trackpadStartPageProgress) - 1;
         } else if (trackpadVelocityX < -swipeVel || trackpadCumulativeDeltaX < -swipeDist) {
-            target = Math.ceil(root.pageProgress);
+            target = Math.floor(trackpadStartPageProgress) + 1;
         }
 
-        const rawPageVel = -trackpadVelocityX * (1000.0 / Math.max(1, root.pageSlideDistance));
-        const pageVelocity = Math.max(-10.0, Math.min(10.0, rawPageVel));
-        root.settlePage(target, pageVelocity);
+        root.settlePage(Math.max(0, Math.min(root.pageCount - 1, target)));
     }
 
     WheelHandler {
@@ -590,6 +537,7 @@ Item {
             if (event.phase === Qt.ScrollBegin) {
                 settleAnimation.stop();
                 root.trackpadActive = true;
+                root.trackpadStartPageProgress = root.pageProgress;
                 root.trackpadVelocityX = 0;
                 root.trackpadCumulativeDeltaX = 0;
                 root.trackpadLastTime = Date.now();
@@ -616,6 +564,7 @@ Item {
             if (!root.trackpadActive) {
                 settleAnimation.stop();
                 root.trackpadActive = true;
+                root.trackpadStartPageProgress = root.pageProgress;
                 root.trackpadVelocityX = 0;
                 root.trackpadCumulativeDeltaX = 0;
                 root.trackpadLastTime = Date.now();
@@ -631,17 +580,7 @@ Item {
 
             const deltaPages = -dx / root.pageSlideDistance;
             let newProgress = root.pageProgress + deltaPages;
-
-            // Apple rational hyperbolic elastic resistance at edge boundaries
-            if (newProgress < 0) {
-                const over = -newProgress;
-                newProgress = -(over / (1.0 + over * 0.55));
-            } else if (newProgress > root.pageCount - 1) {
-                const over = newProgress - (root.pageCount - 1);
-                newProgress = (root.pageCount - 1) + (over / (1.0 + over * 0.55));
-            }
-
-            root.pageProgress = newProgress;
+            root.pageProgress = Math.max(0, Math.min(root.pageCount - 1, newProgress));
             event.accepted = true;
         }
     }
@@ -789,9 +728,9 @@ Item {
                 width: pageStrip.width
                 height: pageStrip.height
                 x: pIdx * root.pageSlideDistance
-                opacity: Math.max(0, 1 - Math.abs(pIdx - root.clampedPageProgress))
-                visible: true
-                enabled: pIdx === root.currentPage
+                opacity: 1.0
+                visible: Math.abs(pIdx - root.pageProgress) < 1.05
+                enabled: (pIdx === root.currentPage) || (Math.abs(pIdx - root.pageProgress) < 0.45)
 
                 // Delete custom page button on empty custom pages
                 Rectangle {
