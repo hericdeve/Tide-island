@@ -133,11 +133,15 @@ Item {
     }
 
     function setPageDirect(target) {
+        const clamped = Math.max(0, Math.min(pageCount - 1, target));
+        if (isSettling && currentPage === clamped) {
+            // Ignore direct sync echoes when already sliding to this page
+            return;
+        }
         if (settleAnimation.running) {
             settleAnimation.stop();
         }
         isSettling = false;
-        const clamped = Math.max(0, Math.min(pageCount - 1, target));
         const changed = (currentPage !== clamped);
         currentPage = clamped;
         pageProgress = clamped;
