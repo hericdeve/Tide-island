@@ -42,7 +42,11 @@ Item {
         return (minL && minL.activePageIndex !== undefined) ? minL.activePageIndex : 0;
     }
     property alias currentPageIndex: root.currentPage
-    property real pageProgress: currentPage
+    // Keep this imperative rather than binding it to currentPage. A page
+    // switch commits currentPage before animating so outer sizing can begin in
+    // parallel; a binding would jump pageProgress to the destination first and
+    // leave the slide with identical from/to values.
+    property real pageProgress: 0
     property bool isDropTargetActive: false
     property bool dotsVisible: true
     property bool isEditMode: false

@@ -96,7 +96,14 @@ Item {
     }
 
     property int initialPage: 0
-    onInitialPageChanged: showPage(initialPage, true)
+    // Page selection is reported as soon as a slide begins so the capsule can
+    // resize in parallel. That report updates initialPage through the parent;
+    // do not treat the resulting same-page echo as an external direct jump,
+    // otherwise it stops the slide before its first rendered frame.
+    onInitialPageChanged: {
+        if (initialPage !== currentPage)
+            showPage(initialPage, true);
+    }
     property bool showCondition: false
     property string currentArtUrl: ""
     property string currentTrack: ""

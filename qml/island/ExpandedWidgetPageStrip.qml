@@ -7,7 +7,11 @@ Item {
     property var pages: []
     property int initialPage: 0
     property int currentPage: initialPage
-    property real pageProgress: initialPage
+    // Keep this imperative rather than binding it to initialPage. A page switch
+    // commits currentPage before animating so outer sizing can begin in
+    // parallel; a binding would jump pageProgress to the destination first and
+    // leave the slide with identical from/to values.
+    property real pageProgress: 0
     property bool isEditMode: false
     property bool cameraMirrorActive: false
     property var widgetContext: null
