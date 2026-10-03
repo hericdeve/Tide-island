@@ -93,45 +93,15 @@ PagePanel {
                     anchors.rightMargin: 18
                     spacing: 16
 
-                    SettingsSpinBoxRow {
-                        title: "Page Drag Distance"
-                        description: "Minimum drag distance required to switch widget pages on release"
-                        keyName: "pageSwipeDistance"
-                        fallbackValue: 50
-                        minimumValue: 15
-                        maximumValue: 250
-                        stepSize: 5
-                        suffix: " px"
+                    Text {
+                        text: "A horizontal drag or two-finger gesture switches exactly one widget page."
                         width: parent.width
+                        color: Theme.secondaryTextColor
+                        font.family: Theme.bodyFontFamily
+                        font.pixelSize: 14
+                        wrapMode: Text.WordWrap
                     }
 
-                    SplitLine { width: parent.width }
-
-                    SettingsSliderRow {
-                        title: "Page Flick Velocity"
-                        description: "Minimum flick velocity required to switch pages during a fast swipe"
-                        keyName: "pageSwipeVelocity"
-                        fallbackValue: 0.35
-                        minimumValue: 0.10
-                        maximumValue: 1.00
-                        stepSize: 0.05
-                        decimals: 2
-                        width: parent.width
-                    }
-
-                    SplitLine { width: parent.width }
-
-                    SettingsSpinBoxRow {
-                        title: "Touchpad & Wheel Delta"
-                        description: "Accumulated horizontal scroll delta required to switch pages (lower is more sensitive)"
-                        keyName: "touchpadSwipeThreshold"
-                        fallbackValue: 12
-                        minimumValue: 4
-                        maximumValue: 40
-                        stepSize: 1
-                        suffix: ""
-                        width: parent.width
-                    }
                 }
             }
 
@@ -183,6 +153,20 @@ PagePanel {
                         maximumValue: 60
                         stepSize: 1
                         suffix: "%"
+                        width: parent.width
+                    }
+
+                    SplitLine { width: parent.width }
+
+                    SettingsSliderRow {
+                        title: "Side-Swipe Flick Velocity"
+                        description: "Minimum flick velocity required to activate a Dynamic Island side-swipe action"
+                        keyName: "pageSwipeVelocity"
+                        fallbackValue: 0.35
+                        minimumValue: 0.10
+                        maximumValue: 1.00
+                        stepSize: 0.05
+                        decimals: 2
                         width: parent.width
                     }
 

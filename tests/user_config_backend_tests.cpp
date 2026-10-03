@@ -1080,88 +1080,60 @@ void UserConfigBackendTests::swipeSettingsDefaultsAndClamping()
     UserConfigBackend config;
 
     // 1. Defaults
-    QCOMPARE(config.pageSwipeDistance(), 50);
     QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 0.35));
     QCOMPARE(config.notchSideSwipeThreshold(), 28);
-    QCOMPARE(config.touchpadSwipeThreshold(), 12);
     QCOMPARE(config.circleSwipeDistanceThreshold(), 95);
 
-    QSignalSpy distSpy(&config, &UserConfigBackend::pageSwipeDistanceChanged);
     QSignalSpy velSpy(&config, &UserConfigBackend::pageSwipeVelocityChanged);
     QSignalSpy notchSpy(&config, &UserConfigBackend::notchSideSwipeThresholdChanged);
-    QSignalSpy touchSpy(&config, &UserConfigBackend::touchpadSwipeThresholdChanged);
     QSignalSpy circleSpy(&config, &UserConfigBackend::circleSwipeDistanceThresholdChanged);
 
     // 2. Set custom valid values
-    config.setPageSwipeDistance(75);
     config.setPageSwipeVelocity(0.55);
     config.setNotchSideSwipeThreshold(35);
-    config.setTouchpadSwipeThreshold(18);
     config.setCircleSwipeDistanceThreshold(120);
 
-    QCOMPARE(config.pageSwipeDistance(), 75);
     QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 0.55));
     QCOMPARE(config.notchSideSwipeThreshold(), 35);
-    QCOMPARE(config.touchpadSwipeThreshold(), 18);
     QCOMPARE(config.circleSwipeDistanceThreshold(), 120);
 
-    QCOMPARE(distSpy.count(), 1);
     QCOMPARE(velSpy.count(), 1);
     QCOMPARE(notchSpy.count(), 1);
-    QCOMPARE(touchSpy.count(), 1);
     QCOMPARE(circleSpy.count(), 1);
 
     // 3. Clamping - below minimum
-    config.setPageSwipeDistance(5);
-    QCOMPARE(config.pageSwipeDistance(), 15);
-
     config.setPageSwipeVelocity(0.02);
     QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 0.10));
 
     config.setNotchSideSwipeThreshold(2);
     QCOMPARE(config.notchSideSwipeThreshold(), 10);
 
-    config.setTouchpadSwipeThreshold(1);
-    QCOMPARE(config.touchpadSwipeThreshold(), 4);
-
     config.setCircleSwipeDistanceThreshold(10);
     QCOMPARE(config.circleSwipeDistanceThreshold(), 30);
 
     // 3. Clamping - above maximum
-    config.setPageSwipeDistance(500);
-    QCOMPARE(config.pageSwipeDistance(), 250);
-
     config.setPageSwipeVelocity(2.50);
     QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 1.00));
 
     config.setNotchSideSwipeThreshold(99);
     QCOMPARE(config.notchSideSwipeThreshold(), 60);
 
-    config.setTouchpadSwipeThreshold(100);
-    QCOMPARE(config.touchpadSwipeThreshold(), 40);
-
     config.setCircleSwipeDistanceThreshold(500);
     QCOMPARE(config.circleSwipeDistanceThreshold(), 250);
 
     // 4. Persistence across reload
-    config.setPageSwipeDistance(80);
     config.setPageSwipeVelocity(0.45);
     config.setNotchSideSwipeThreshold(32);
-    config.setTouchpadSwipeThreshold(16);
     config.setCircleSwipeDistanceThreshold(110);
 
     UserConfigBackend reloaded;
-    QCOMPARE(reloaded.pageSwipeDistance(), 80);
     QVERIFY(qFuzzyCompare(reloaded.pageSwipeVelocity(), 0.45));
     QCOMPARE(reloaded.notchSideSwipeThreshold(), 32);
-    QCOMPARE(reloaded.touchpadSwipeThreshold(), 16);
     QCOMPARE(reloaded.circleSwipeDistanceThreshold(), 110);
 
     // 5. Restore defaults
-    config.setPageSwipeDistance(50);
     config.setPageSwipeVelocity(0.35);
     config.setNotchSideSwipeThreshold(28);
-    config.setTouchpadSwipeThreshold(12);
     config.setCircleSwipeDistanceThreshold(95);
 }
 
@@ -1172,34 +1144,23 @@ void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
     // 1. Defaults
     QVERIFY(qFuzzyCompare(config.islandSpringStiffness(), 4.0));
     QVERIFY(qFuzzyCompare(config.islandSpringDamping(), 0.33));
-    QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 4.5));
-    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.34));
-    QVERIFY(config.pageSettleResponse() > 0.35 && config.pageSettleResponse() < 0.38);
     QCOMPARE(config.swipeAnimationDuration(), 220);
 
     QSignalSpy islandSpringSpy(&config, &UserConfigBackend::islandSpringStiffnessChanged);
     QSignalSpy islandDampingSpy(&config, &UserConfigBackend::islandSpringDampingChanged);
-    QSignalSpy pageSpringSpy(&config, &UserConfigBackend::pageSettleSpringChanged);
-    QSignalSpy pageDampingSpy(&config, &UserConfigBackend::pageSettleDampingChanged);
     QSignalSpy durationSpy(&config, &UserConfigBackend::swipeAnimationDurationChanged);
 
     // 2. Set valid custom values
     config.setIslandSpringStiffness(6.5);
     config.setIslandSpringDamping(0.45);
-    config.setPageSettleSpring(5.2);
-    config.setPageSettleDamping(0.85);
     config.setSwipeAnimationDuration(300);
 
     QVERIFY(qFuzzyCompare(config.islandSpringStiffness(), 6.5));
     QVERIFY(qFuzzyCompare(config.islandSpringDamping(), 0.45));
-    QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 5.2));
-    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.85));
     QCOMPARE(config.swipeAnimationDuration(), 300);
 
     QCOMPARE(islandSpringSpy.count(), 1);
     QCOMPARE(islandDampingSpy.count(), 1);
-    QCOMPARE(pageSpringSpy.count(), 1);
-    QCOMPARE(pageDampingSpy.count(), 1);
     QCOMPARE(durationSpy.count(), 1);
 
     // 3. Clamping - below minimum
@@ -1208,13 +1169,6 @@ void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
 
     config.setIslandSpringDamping(0.01);
     QVERIFY(qFuzzyCompare(config.islandSpringDamping(), 0.10));
-
-    config.setPageSettleSpring(0.5);
-    QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 1.0));
-    QVERIFY(qFuzzyCompare(config.pageSettleResponse(), 0.50));
-
-    config.setPageSettleDamping(0.05);
-    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 0.10));
 
     config.setSwipeAnimationDuration(20);
     QCOMPARE(config.swipeAnimationDuration(), 100);
@@ -1226,35 +1180,22 @@ void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
     config.setIslandSpringDamping(2.50);
     QVERIFY(qFuzzyCompare(config.islandSpringDamping(), 1.00));
 
-    config.setPageSettleSpring(30.0);
-    QVERIFY(qFuzzyCompare(config.pageSettleSpring(), 10.0));
-    QVERIFY(qFuzzyCompare(config.pageSettleResponse(), 0.16));
-
-    config.setPageSettleDamping(1.90);
-    QVERIFY(qFuzzyCompare(config.pageSettleDamping(), 1.00));
-
     config.setSwipeAnimationDuration(1500);
     QCOMPARE(config.swipeAnimationDuration(), 600);
 
     // 5. Persistence across reload
     config.setIslandSpringStiffness(5.5);
     config.setIslandSpringDamping(0.40);
-    config.setPageSettleSpring(4.8);
-    config.setPageSettleDamping(0.80);
     config.setSwipeAnimationDuration(260);
 
     UserConfigBackend reloaded;
     QVERIFY(qFuzzyCompare(reloaded.islandSpringStiffness(), 5.5));
     QVERIFY(qFuzzyCompare(reloaded.islandSpringDamping(), 0.40));
-    QVERIFY(qFuzzyCompare(reloaded.pageSettleSpring(), 4.8));
-    QVERIFY(qFuzzyCompare(reloaded.pageSettleDamping(), 0.80));
     QCOMPARE(reloaded.swipeAnimationDuration(), 260);
 
     // 6. Restore defaults
     config.setIslandSpringStiffness(4.0);
     config.setIslandSpringDamping(0.33);
-    config.setPageSettleSpring(4.5);
-    config.setPageSettleDamping(0.34);
     config.setSwipeAnimationDuration(220);
 }
 

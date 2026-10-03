@@ -5,8 +5,7 @@ import "../widgets/components"
 
 // Closed notch (pill/notch mode) widget layer.
 // Reads widgetLayouts.minimum and renders Minimum-size widgets.
-// Features unified horizontal swipe navigation matching expanded notch:
-// DragHandler, WheelHandler, and MultiPointTouchArea with velocity and rubber-banding.
+// Features unified discrete horizontal navigation matching expanded notch.
 Item {
     id: root
     enabled: root.opacity > 0.001
@@ -115,13 +114,25 @@ Item {
             ? Number(curPageItem.requestedContentHeight) : 0;
     }
 
-    readonly property int settleDuration: 240
+    // Navigation is deliberately discrete: input never moves the page track.
+    // Only an accepted one-page switch animates pageProgress.
+    readonly property int settleDuration: 180
+    // This only disambiguates a swipe from a click; it is not a completion
+    // threshold, so a short intentional gesture can never snap back.
+    readonly property real pageSwipeActivationDistance: 8
     property bool isSettling: false
 
-    function settlePage(target, releaseVelocity) {
+    function settlePage(target) {
         const clampedTarget = Math.max(0, Math.min(pageCount - 1, target));
         if (settleAnimation.running) {
             settleAnimation.stop();
+        }
+
+        if (clampedTarget === currentPage) {
+            isSettling = false;
+            pageProgress = clampedTarget;
+            updateActivePageRequestedSizes();
+            return;
         }
 
         isSettling = true;
@@ -133,6 +144,12 @@ Item {
         settleAnimation.from = root.pageProgress;
         settleAnimation.to = clampedTarget;
         settleAnimation.start();
+    }
+
+    function switchForHorizontalDelta(deltaX) {
+        if (Math.abs(deltaX) < pageSwipeActivationDistance) return false;
+        settlePage(currentPage + (deltaX < 0 ? 1 : -1));
+        return true;
     }
 
     function setPageDirect(target) {
@@ -306,10 +323,11 @@ Item {
     // - Click expands the notch (or primary action)
     // - Right-click opens widget library for minimum widgets
     // - Click & hold (with delay) adds a new page
-    // - Dragging cancels hold and lets DragHandler take over for page swiping
+    // - Dragging cancels hold and may switch one page on release
     MouseArea {
         id: tapArea
         anchors.fill: parent
+        enabled: !root.isSettling
         cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -317,8 +335,6 @@ Item {
 
         property real startX: 0
         property real startY: 0
-        property real startPageProgress: 0
-        property double pressTime: 0
         property bool moved: false
         property bool isHoldTriggered: false
 
@@ -326,11 +342,8 @@ Item {
             if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton) {
                 return;
             }
-            settleAnimation.stop();
             startX = mouse.x;
             startY = mouse.y;
-            startPageProgress = root.pageProgress;
-            pressTime = Date.now();
             moved = false;
             isHoldTriggered = false;
             root.holdProgress = 0.0;
@@ -345,10 +358,6 @@ Item {
                     moved = true;
                     holdProgressAnim.stop();
                     root.holdProgress = 0.0;
-                }
-                if (moved && root.pageCount > 1) {
-                    const deltaPages = -dx / root.pageSlideDistance;
-                    root.pageProgress = Math.max(0, Math.min(root.pageCount - 1, startPageProgress + deltaPages));
                 }
             }
         }
@@ -383,18 +392,7 @@ Item {
 
             if (moved && root.pageCount > 1) {
                 const dx = mouse.x - startX;
-                const elapsedMs = Math.max(16, Date.now() - pressTime);
-                const velocityX = dx / elapsedMs;
-                const swipeDist = 18;
-                const swipeVel = 0.12;
-
-                let target = Math.round(root.pageProgress);
-                if (velocityX > swipeVel || dx > swipeDist) {
-                    target = Math.floor(startPageProgress) - 1;
-                } else if (velocityX < -swipeVel || dx < -swipeDist) {
-                    target = Math.floor(startPageProgress) + 1;
-                }
-                root.settlePage(Math.max(0, Math.min(root.pageCount - 1, target)));
+                root.switchForHorizontalDelta(dx);
                 moved = false;
                 return;
             }
@@ -425,81 +423,26 @@ Item {
     MultiPointTouchArea {
         id: twoFingerTouchStrip
         anchors.fill: parent
-        enabled: root.pageCount > 1 && !root.isDropTargetActive
+        enabled: root.pageCount > 1 && !root.isSettling && !root.isDropTargetActive
         mouseEnabled: false
         minimumTouchPoints: 2
         maximumTouchPoints: 2
 
         property real startTouchX: 0
-        property real startPageProgress: 0
-        property double touchStartTime: 0
 
         onPressed: (touchPoints) => {
-            settleAnimation.stop();
             startTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
-            startPageProgress = root.pageProgress;
-            touchStartTime = Date.now();
-        }
-
-        onUpdated: (touchPoints) => {
-            const currentTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
-            const deltaPages = -(currentTouchX - startTouchX) / root.pageSlideDistance;
-            root.pageProgress = Math.max(0, Math.min(root.pageCount - 1, startPageProgress + deltaPages));
         }
 
         onReleased: (touchPoints) => {
             const currentTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
-            const deltaX = currentTouchX - startTouchX;
-            const elapsedMs = Math.max(16, Date.now() - touchStartTime);
-            const velocityX = deltaX / elapsedMs;
-            const swipeDist = 18;
-            const swipeVel = 0.12;
-
-            let target = Math.round(root.pageProgress);
-            if (velocityX > swipeVel || deltaX > swipeDist) {
-                target = Math.floor(startPageProgress) - 1;
-            } else if (velocityX < -swipeVel || deltaX < -swipeDist) {
-                target = Math.floor(startPageProgress) + 1;
-            }
-            root.settlePage(Math.max(0, Math.min(root.pageCount - 1, target)));
+            root.switchForHorizontalDelta(currentTouchX - startTouchX);
         }
     }
 
-    // 3. Wheel handler for touchpad / mouse wheel horizontal swipe cycling
+    // 3. Wheel handler for discrete touchpad / mouse-wheel page navigation
     property bool trackpadActive: false
-    property real trackpadStartPageProgress: 0
-    property double trackpadLastTime: 0
-    property real trackpadVelocityX: 0
     property real trackpadCumulativeDeltaX: 0
-
-    Timer {
-        id: closedWheelInactivityTimer
-        interval: 40
-        repeat: false
-        onTriggered: {
-            if (root.trackpadActive) {
-                root.finishTrackpadGesture();
-            }
-        }
-    }
-
-    function finishTrackpadGesture() {
-        if (!trackpadActive) return;
-        trackpadActive = false;
-        closedWheelInactivityTimer.stop();
-
-        const swipeDist = 18;
-        const swipeVel = 0.12;
-
-        let target = Math.round(root.pageProgress);
-        if (trackpadVelocityX > swipeVel || trackpadCumulativeDeltaX > swipeDist) {
-            target = Math.floor(trackpadStartPageProgress) - 1;
-        } else if (trackpadVelocityX < -swipeVel || trackpadCumulativeDeltaX < -swipeDist) {
-            target = Math.floor(trackpadStartPageProgress) + 1;
-        }
-
-        root.settlePage(Math.max(0, Math.min(root.pageCount - 1, target)));
-    }
 
     WheelHandler {
         id: closedWheelHandler
@@ -509,6 +452,10 @@ Item {
 
         onWheel: function(event) {
             if (root.pageCount <= 1 || root.isDropTargetActive) return;
+            if (root.isSettling) {
+                event.accepted = true;
+                return;
+            }
 
             const px = (event.pixelDelta && event.pixelDelta.x !== undefined) ? event.pixelDelta.x : 0;
             const py = (event.pixelDelta && event.pixelDelta.y !== undefined) ? event.pixelDelta.y : 0;
@@ -535,21 +482,15 @@ Item {
             const dy = Math.abs(py) > 0.001 ? py : ay;
 
             if (event.phase === Qt.ScrollBegin) {
-                settleAnimation.stop();
-                root.trackpadActive = true;
-                root.trackpadStartPageProgress = root.pageProgress;
-                root.trackpadVelocityX = 0;
+                root.trackpadActive = false;
                 root.trackpadCumulativeDeltaX = 0;
-                root.trackpadLastTime = Date.now();
-                closedWheelInactivityTimer.restart();
                 event.accepted = true;
                 return;
             }
 
             if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
-                if (root.trackpadActive) {
-                    root.finishTrackpadGesture();
-                }
+                root.trackpadActive = false;
+                root.trackpadCumulativeDeltaX = 0;
                 event.accepted = true;
                 return;
             }
@@ -562,25 +503,14 @@ Item {
             if (Math.abs(dx) < 0.2) return;
 
             if (!root.trackpadActive) {
-                settleAnimation.stop();
                 root.trackpadActive = true;
-                root.trackpadStartPageProgress = root.pageProgress;
-                root.trackpadVelocityX = 0;
                 root.trackpadCumulativeDeltaX = 0;
-                root.trackpadLastTime = Date.now();
             }
-            closedWheelInactivityTimer.restart();
             root.trackpadCumulativeDeltaX += dx;
-
-            const now = Date.now();
-            const dt = Math.max(8, now - root.trackpadLastTime);
-            const instantV = dx / dt;
-            root.trackpadVelocityX = (root.trackpadVelocityX * 0.4) + (instantV * 0.6);
-            root.trackpadLastTime = now;
-
-            const deltaPages = -dx / root.pageSlideDistance;
-            let newProgress = root.pageProgress + deltaPages;
-            root.pageProgress = Math.max(0, Math.min(root.pageCount - 1, newProgress));
+            if (root.switchForHorizontalDelta(root.trackpadCumulativeDeltaX)) {
+                root.trackpadActive = false;
+                root.trackpadCumulativeDeltaX = 0;
+            }
             event.accepted = true;
         }
     }

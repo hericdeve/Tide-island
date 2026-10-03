@@ -1599,22 +1599,6 @@ int UserConfigBackend::weatherRefreshInterval() const
     return m_weatherRefreshInterval;
 }
 
-int UserConfigBackend::pageSwipeDistance() const
-{
-    return m_pageSwipeDistance;
-}
-
-void UserConfigBackend::setPageSwipeDistance(int distance)
-{
-    const int bounded = std::clamp(distance, 15, 250);
-    if (m_pageSwipeDistance == bounded)
-        return;
-
-    m_pageSwipeDistance = bounded;
-    emit pageSwipeDistanceChanged();
-    writeConfigJsonField(m_userConfigPath, QStringLiteral("pageSwipeDistance"), m_pageSwipeDistance);
-}
-
 double UserConfigBackend::pageSwipeVelocity() const
 {
     return m_pageSwipeVelocity;
@@ -1645,22 +1629,6 @@ void UserConfigBackend::setNotchSideSwipeThreshold(int threshold)
     m_notchSideSwipeThreshold = bounded;
     emit notchSideSwipeThresholdChanged();
     writeConfigJsonField(m_userConfigPath, QStringLiteral("notchSideSwipeThreshold"), m_notchSideSwipeThreshold);
-}
-
-int UserConfigBackend::touchpadSwipeThreshold() const
-{
-    return m_touchpadSwipeThreshold;
-}
-
-void UserConfigBackend::setTouchpadSwipeThreshold(int threshold)
-{
-    const int bounded = std::clamp(threshold, 4, 40);
-    if (m_touchpadSwipeThreshold == bounded)
-        return;
-
-    m_touchpadSwipeThreshold = bounded;
-    emit touchpadSwipeThresholdChanged();
-    writeConfigJsonField(m_userConfigPath, QStringLiteral("touchpadSwipeThreshold"), m_touchpadSwipeThreshold);
 }
 
 int UserConfigBackend::circleSwipeDistanceThreshold() const
@@ -1709,48 +1677,6 @@ void UserConfigBackend::setIslandSpringDamping(double damping)
     m_islandSpringDamping = bounded;
     emit islandSpringDampingChanged();
     writeConfigJsonField(m_userConfigPath, QStringLiteral("islandSpringDamping"), m_islandSpringDamping);
-}
-
-double UserConfigBackend::pageSettleSpring() const
-{
-    return m_pageSettleSpring;
-}
-
-void UserConfigBackend::setPageSettleSpring(double spring)
-{
-    const double bounded = std::clamp(spring, 1.0, 10.0);
-    if (qFuzzyCompare(m_pageSettleSpring, bounded))
-        return;
-
-    m_pageSettleSpring = bounded;
-    emit pageSettleSpringChanged();
-    writeConfigJsonField(m_userConfigPath, QStringLiteral("pageSettleSpring"), m_pageSettleSpring);
-}
-
-double UserConfigBackend::pageSettleDamping() const
-{
-    return m_pageSettleDamping;
-}
-
-double UserConfigBackend::pageSettleResponse() const
-{
-    // Map stiffness [1.0 ... 10.0] to response period T0 in seconds:
-    // 1.0 (soft/relaxed)    -> 0.50s (~650ms settle)
-    // 4.5 (default balance) -> 0.367s (~450ms settle)
-    // 10.0 (ultra-snappy)   -> 0.16s (~230ms settle)
-    const double norm = std::clamp((m_pageSettleSpring - 1.0) / 9.0, 0.0, 1.0);
-    return std::clamp(0.50 - norm * 0.34, 0.14, 0.60);
-}
-
-void UserConfigBackend::setPageSettleDamping(double damping)
-{
-    const double bounded = std::clamp(damping, 0.10, 1.00);
-    if (qFuzzyCompare(m_pageSettleDamping, bounded))
-        return;
-
-    m_pageSettleDamping = bounded;
-    emit pageSettleDampingChanged();
-    writeConfigJsonField(m_userConfigPath, QStringLiteral("pageSettleDamping"), m_pageSettleDamping);
 }
 
 int UserConfigBackend::swipeAnimationDuration() const
@@ -2123,16 +2049,12 @@ void UserConfigBackend::loadConfig()
     updateField(this, m_weatherUnits, jsonString(configObject, QLatin1String("weatherUnits"), QStringLiteral("metric")), &UserConfigBackend::weatherUnitsChanged);
     updateField(this, m_weatherRefreshInterval, jsonBoundedInt(configObject, QLatin1String("weatherRefreshInterval"), 1800000, 60000, 86400000), &UserConfigBackend::weatherRefreshIntervalChanged);
 
-    updateField(this, m_pageSwipeDistance, jsonBoundedInt(configObject, QLatin1String("pageSwipeDistance"), 50, 15, 250), &UserConfigBackend::pageSwipeDistanceChanged);
     updateField(this, m_pageSwipeVelocity, jsonBoundedDouble(configObject, QLatin1String("pageSwipeVelocity"), 0.35, 0.10, 1.00), &UserConfigBackend::pageSwipeVelocityChanged);
     updateField(this, m_notchSideSwipeThreshold, jsonBoundedInt(configObject, QLatin1String("notchSideSwipeThreshold"), 28, 10, 60), &UserConfigBackend::notchSideSwipeThresholdChanged);
-    updateField(this, m_touchpadSwipeThreshold, jsonBoundedInt(configObject, QLatin1String("touchpadSwipeThreshold"), 12, 4, 40), &UserConfigBackend::touchpadSwipeThresholdChanged);
     updateField(this, m_circleSwipeDistanceThreshold, jsonBoundedInt(configObject, QLatin1String("circleSwipeDistanceThreshold"), 95, 30, 250), &UserConfigBackend::circleSwipeDistanceThresholdChanged);
 
     updateField(this, m_islandSpringStiffness, jsonBoundedDouble(configObject, QLatin1String("islandSpringStiffness"), 4.0, 1.0, 10.0), &UserConfigBackend::islandSpringStiffnessChanged);
     updateField(this, m_islandSpringDamping, jsonBoundedDouble(configObject, QLatin1String("islandSpringDamping"), 0.33, 0.10, 1.00), &UserConfigBackend::islandSpringDampingChanged);
-    updateField(this, m_pageSettleSpring, jsonBoundedDouble(configObject, QLatin1String("pageSettleSpring"), 4.5, 1.0, 10.0), &UserConfigBackend::pageSettleSpringChanged);
-    updateField(this, m_pageSettleDamping, jsonBoundedDouble(configObject, QLatin1String("pageSettleDamping"), 0.34, 0.10, 1.00), &UserConfigBackend::pageSettleDampingChanged);
     updateField(this, m_swipeAnimationDuration, jsonBoundedInt(configObject, QLatin1String("swipeAnimationDuration"), 220, 100, 600), &UserConfigBackend::swipeAnimationDurationChanged);
 
     updateWatchedPaths();

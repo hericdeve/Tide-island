@@ -93,13 +93,25 @@ Item {
             : 0;
     }
 
-    readonly property int settleDuration: 240
+    // Navigation is deliberately discrete: input never moves the page track.
+    // Only an accepted one-page switch animates pageProgress.
+    readonly property int settleDuration: 180
+    // This only disambiguates a swipe from a click; it is not a completion
+    // threshold, so a short intentional gesture can never snap back.
+    readonly property real pageSwipeActivationDistance: 8
     property bool isSettling: false
 
-    function settlePage(target, releaseVelocity) {
+    function settlePage(target) {
         const clampedTarget = Math.max(0, Math.min(pageCount - 1, target));
         if (settleAnimation.running) {
             settleAnimation.stop();
+        }
+
+        if (clampedTarget === currentPage) {
+            isSettling = false;
+            pageProgress = clampedTarget;
+            updateActivePageRequestedSizes();
+            return;
         }
 
         isSettling = true;
@@ -108,6 +120,12 @@ Item {
         settleAnimation.from = root.pageProgress;
         settleAnimation.to = clampedTarget;
         settleAnimation.start();
+    }
+
+    function switchForHorizontalDelta(deltaX) {
+        if (Math.abs(deltaX) < pageSwipeActivationDistance) return false;
+        settlePage(currentPage + (deltaX < 0 ? 1 : -1));
+        return true;
     }
 
     function setPageDirect(target) {
@@ -176,19 +194,10 @@ Item {
 
     clip: true
 
-    // Real-time gesture drag tracking proxy
+    // Drag proxy retains MouseArea drag capture without moving the page track.
     Item {
         id: pageDragProxy
         x: 0
-        property real startProgress: 0
-        property double pressTime: 0
-
-        onXChanged: {
-            if (pageSwipeMouseArea.drag.active) {
-                const deltaPages = -pageDragProxy.x / root.pageSlideDistance;
-                root.pageProgress = Math.max(0, Math.min(root.pageCount - 1, startProgress + deltaPages));
-            }
-        }
     }
 
 
@@ -197,84 +206,34 @@ Item {
     MultiPointTouchArea {
         id: twoFingerTouchStrip
         anchors.fill: parent
-        enabled: !root.isDraggingWidget && !root.isReorderingShelf
+        enabled: !root.isSettling && !root.isDraggingWidget && !root.isReorderingShelf
         mouseEnabled: false
         minimumTouchPoints: 2
         maximumTouchPoints: 2
 
         property real startTouchX: 0
-        property real startPageProgress: 0
-        property double touchStartTime: 0
 
         onPressed: (touchPoints) => {
-            settleAnimation.stop();
             startTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
-            startPageProgress = root.pageProgress;
-            touchStartTime = Date.now();
-        }
-
-        onUpdated: (touchPoints) => {
-            const currentTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
-            const deltaPages = -(currentTouchX - startTouchX) / root.pageSlideDistance;
-            root.pageProgress = Math.max(0, Math.min(root.pageCount - 1, startPageProgress + deltaPages));
         }
 
         onReleased: (touchPoints) => {
             const currentTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
-            const deltaX = currentTouchX - startTouchX;
-            const elapsedMs = Math.max(16, Date.now() - touchStartTime);
-            const velocityX = deltaX / elapsedMs;
-            const swipeDist = 18;
-            const swipeVel = 0.12;
-
-            let target = Math.round(root.pageProgress);
-            if (velocityX > swipeVel || deltaX > swipeDist) {
-                target = Math.floor(startPageProgress) - 1;
-            } else if (velocityX < -swipeVel || deltaX < -swipeDist) {
-                target = Math.floor(startPageProgress) + 1;
-            }
-            root.settlePage(Math.max(0, Math.min(root.pageCount - 1, target)));
+            root.switchForHorizontalDelta(currentTouchX - startTouchX);
         }
     }
 
-    // 1:1 macOS-grade Two-Finger Trackpad Gesture Handler
+    // Two-finger trackpad navigation accumulates intent, then switches once.
+    // It never previews a fractional page position or waits for an idle timer.
     property bool trackpadActive: false
-    property real trackpadStartPageProgress: 0
-    property double trackpadLastTime: 0
-    property real trackpadVelocityX: 0
     property real trackpadCumulativeDeltaX: 0
-
-    Timer {
-        id: trackpadInactivityTimer
-        interval: 40
-        repeat: false
-        onTriggered: {
-            if (root.trackpadActive) {
-                root.finishTrackpadGesture();
-            }
-        }
-    }
-
-    function finishTrackpadGesture() {
-        if (!trackpadActive) return;
-        trackpadActive = false;
-        trackpadInactivityTimer.stop();
-
-        const swipeDist = 18;
-        const swipeVel = 0.12;
-
-        let target = Math.round(root.pageProgress);
-        if (trackpadVelocityX > swipeVel || trackpadCumulativeDeltaX > swipeDist) {
-            target = Math.floor(trackpadStartPageProgress) - 1;
-        } else if (trackpadVelocityX < -swipeVel || trackpadCumulativeDeltaX < -swipeDist) {
-            target = Math.floor(trackpadStartPageProgress) + 1;
-        }
-
-        root.settlePage(Math.max(0, Math.min(root.pageCount - 1, target)));
-    }
 
     function handleTrackpadWheel(event) {
         if (root.pageCount <= 1 || root.isDraggingWidget || root.isReorderingShelf) return;
+        if (root.isSettling) {
+            event.accepted = true;
+            return;
+        }
 
         const px = (event.pixelDelta && event.pixelDelta.x !== undefined) ? event.pixelDelta.x : 0;
         const py = (event.pixelDelta && event.pixelDelta.y !== undefined) ? event.pixelDelta.y : 0;
@@ -301,26 +260,20 @@ Item {
         const dy = Math.abs(py) > 0.001 ? py : ay;
 
         if (event.phase === Qt.ScrollBegin) {
-            settleAnimation.stop();
-            trackpadActive = true;
-            trackpadStartPageProgress = root.pageProgress;
-            trackpadVelocityX = 0;
+            trackpadActive = false;
             trackpadCumulativeDeltaX = 0;
-            trackpadLastTime = Date.now();
-            trackpadInactivityTimer.restart();
             event.accepted = true;
             return;
         }
 
         if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
-            if (trackpadActive) {
-                finishTrackpadGesture();
-            }
+            trackpadActive = false;
+            trackpadCumulativeDeltaX = 0;
             event.accepted = true;
             return;
         }
 
-        // Avoid capturing dominant vertical scrolling intended for child items (lists, notes)
+        // Avoid capturing dominant vertical scrolling intended for child items.
         if (!trackpadActive && Math.abs(dy) > Math.abs(dx) * 1.25) {
             return;
         }
@@ -328,25 +281,14 @@ Item {
         if (Math.abs(dx) < 0.2) return;
 
         if (!trackpadActive) {
-            settleAnimation.stop();
             trackpadActive = true;
-            trackpadStartPageProgress = root.pageProgress;
-            trackpadVelocityX = 0;
             trackpadCumulativeDeltaX = 0;
-            trackpadLastTime = Date.now();
         }
-        trackpadInactivityTimer.restart();
         trackpadCumulativeDeltaX += dx;
-
-        const now = Date.now();
-        const dt = Math.max(8, now - trackpadLastTime);
-        const instantV = dx / dt;
-        trackpadVelocityX = (trackpadVelocityX * 0.4) + (instantV * 0.6);
-        trackpadLastTime = now;
-
-        const deltaPages = -dx / root.pageSlideDistance;
-        let newProgress = root.pageProgress + deltaPages;
-        root.pageProgress = Math.max(0, Math.min(root.pageCount - 1, newProgress));
+        if (root.switchForHorizontalDelta(trackpadCumulativeDeltaX)) {
+            trackpadActive = false;
+            trackpadCumulativeDeltaX = 0;
+        }
         event.accepted = true;
     }
 
@@ -493,7 +435,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        enabled: root.pageCount > 1 && !root.isDraggingWidget && !root.isReorderingShelf
+        enabled: root.pageCount > 1 && !root.isSettling && !root.isDraggingWidget && !root.isReorderingShelf
         drag.target: pageDragProxy
         drag.axis: Drag.XAxis
         drag.filterChildren: true
@@ -503,27 +445,12 @@ Item {
         }
 
         onPressed: (mouse) => {
-            settleAnimation.stop();
             pageDragProxy.x = 0;
-            pageDragProxy.startProgress = root.pageProgress;
-            pageDragProxy.pressTime = Date.now();
         }
 
         onReleased: (mouse) => {
             if (drag.active || Math.abs(pageDragProxy.x) > 6) {
-                const dx = pageDragProxy.x;
-                const elapsedMs = Math.max(16, Date.now() - pageDragProxy.pressTime);
-                const velocityX = dx / elapsedMs;
-                const swipeDist = 18;
-                const swipeVel = 0.12;
-
-                let target = Math.round(root.pageProgress);
-                if (velocityX > swipeVel || dx > swipeDist) {
-                    target = Math.floor(pageDragProxy.startProgress) - 1;
-                } else if (velocityX < -swipeVel || dx < -swipeDist) {
-                    target = Math.floor(pageDragProxy.startProgress) + 1;
-                }
-                root.settlePage(Math.max(0, Math.min(root.pageCount - 1, target)));
+                root.switchForHorizontalDelta(pageDragProxy.x);
             }
             pageDragProxy.x = 0;
         }

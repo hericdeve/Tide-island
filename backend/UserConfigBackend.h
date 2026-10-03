@@ -130,17 +130,12 @@ class UserConfigBackend final : public QObject {
     Q_PROPERTY(QString weatherUnits READ weatherUnits NOTIFY weatherUnitsChanged FINAL)
     Q_PROPERTY(int weatherRefreshInterval READ weatherRefreshInterval NOTIFY weatherRefreshIntervalChanged FINAL)
 
-    Q_PROPERTY(int pageSwipeDistance READ pageSwipeDistance WRITE setPageSwipeDistance NOTIFY pageSwipeDistanceChanged FINAL)
     Q_PROPERTY(double pageSwipeVelocity READ pageSwipeVelocity WRITE setPageSwipeVelocity NOTIFY pageSwipeVelocityChanged FINAL)
     Q_PROPERTY(int notchSideSwipeThreshold READ notchSideSwipeThreshold WRITE setNotchSideSwipeThreshold NOTIFY notchSideSwipeThresholdChanged FINAL)
-    Q_PROPERTY(int touchpadSwipeThreshold READ touchpadSwipeThreshold WRITE setTouchpadSwipeThreshold NOTIFY touchpadSwipeThresholdChanged FINAL)
     Q_PROPERTY(int circleSwipeDistanceThreshold READ circleSwipeDistanceThreshold WRITE setCircleSwipeDistanceThreshold NOTIFY circleSwipeDistanceThresholdChanged FINAL)
 
     Q_PROPERTY(double islandSpringStiffness READ islandSpringStiffness WRITE setIslandSpringStiffness NOTIFY islandSpringStiffnessChanged FINAL)
     Q_PROPERTY(double islandSpringDamping READ islandSpringDamping WRITE setIslandSpringDamping NOTIFY islandSpringDampingChanged FINAL)
-    Q_PROPERTY(double pageSettleSpring READ pageSettleSpring WRITE setPageSettleSpring NOTIFY pageSettleSpringChanged FINAL)
-    Q_PROPERTY(double pageSettleDamping READ pageSettleDamping WRITE setPageSettleDamping NOTIFY pageSettleDampingChanged FINAL)
-    Q_PROPERTY(double pageSettleResponse READ pageSettleResponse NOTIFY pageSettleSpringChanged FINAL)
     Q_PROPERTY(int swipeAnimationDuration READ swipeAnimationDuration WRITE setSwipeAnimationDuration NOTIFY swipeAnimationDurationChanged FINAL)
 
 public:
@@ -302,14 +297,10 @@ public:
     int weatherRefreshInterval() const;
     void setDefaultWallpaperPath(const QString &path);
 
-    int pageSwipeDistance() const;
-    void setPageSwipeDistance(int distance);
     double pageSwipeVelocity() const;
     void setPageSwipeVelocity(double velocity);
     int notchSideSwipeThreshold() const;
     void setNotchSideSwipeThreshold(int threshold);
-    int touchpadSwipeThreshold() const;
-    void setTouchpadSwipeThreshold(int threshold);
     int circleSwipeDistanceThreshold() const;
     void setCircleSwipeDistanceThreshold(int distance);
 
@@ -317,11 +308,6 @@ public:
     void setIslandSpringStiffness(double stiffness);
     double islandSpringDamping() const;
     void setIslandSpringDamping(double damping);
-    double pageSettleSpring() const;
-    void setPageSettleSpring(double spring);
-    double pageSettleDamping() const;
-    void setPageSettleDamping(double damping);
-    double pageSettleResponse() const;
     int swipeAnimationDuration() const;
     void setSwipeAnimationDuration(int duration);
 
@@ -445,15 +431,11 @@ signals:
     void weatherLocationChanged();
     void weatherUnitsChanged();
     void weatherRefreshIntervalChanged();
-    void pageSwipeDistanceChanged();
     void pageSwipeVelocityChanged();
     void notchSideSwipeThresholdChanged();
-    void touchpadSwipeThresholdChanged();
     void circleSwipeDistanceThresholdChanged();
     void islandSpringStiffnessChanged();
     void islandSpringDampingChanged();
-    void pageSettleSpringChanged();
-    void pageSettleDampingChanged();
     void swipeAnimationDurationChanged();
 
 private:
@@ -570,15 +552,11 @@ private:
     QString m_weatherLocation;
     QString m_weatherUnits = QStringLiteral("metric");
     int m_weatherRefreshInterval = 1800000;
-    int m_pageSwipeDistance = 50;
     double m_pageSwipeVelocity = 0.35;
     int m_notchSideSwipeThreshold = 28;
-    int m_touchpadSwipeThreshold = 12;
     int m_circleSwipeDistanceThreshold = 95;
     double m_islandSpringStiffness = 4.0;
     double m_islandSpringDamping = 0.33;
-    double m_pageSettleSpring = 4.5;
-    double m_pageSettleDamping = 0.34;
     int m_swipeAnimationDuration = 220;
 
     QFileSystemWatcher m_watcher;

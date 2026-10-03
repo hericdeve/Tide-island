@@ -121,78 +121,11 @@ PagePanel {
                 }
             }
 
-            // 2. Widget Page Settle Physics
-            Text {
-                id: pagePhysicsTitle
-                text: "Widget Page Settle Physics"
-                anchors.top: islandPhysicsPanel.bottom
-                anchors.topMargin: 34
-                anchors.left: parent.left
-                anchors.leftMargin: 32
-                anchors.right: parent.right
-                anchors.rightMargin: 40
-                color: Theme.textColor
-                font.family: Theme.titleFontFamily
-                font.pixelSize: 23
-            }
-
-            Rectangle {
-                id: pagePhysicsPanel
-                color: Theme.cardBgColor
-                radius: 16
-                border.width: 1
-                border.color: Theme.splitLineColor
-                anchors.top: pagePhysicsTitle.bottom
-                anchors.topMargin: 15
-                anchors.left: parent.left
-                anchors.leftMargin: 30
-                anchors.right: parent.right
-                anchors.rightMargin: 40
-                height: pagePhysicsColumn.implicitHeight + 36
-
-                Column {
-                    id: pagePhysicsColumn
-                    anchors.top: parent.top
-                    anchors.topMargin: 18
-                    anchors.left: parent.left
-                    anchors.leftMargin: 18
-                    anchors.right: parent.right
-                    anchors.rightMargin: 18
-                    spacing: 16
-
-                    SettingsSliderRow {
-                        title: "Page Settle Stiffness"
-                        description: "Stiffness and speed of the spring when settling widget pages into place"
-                        keyName: "pageSettleSpring"
-                        fallbackValue: 4.5
-                        minimumValue: 1.0
-                        maximumValue: 10.0
-                        stepSize: 0.1
-                        decimals: 1
-                        width: parent.width
-                    }
-
-                    SplitLine { width: parent.width }
-
-                    SettingsSliderRow {
-                        title: "Page Settle Damping"
-                        description: "Damping ratio for page settling (0.34 matches the bouncy feel of the island capsule, higher settles with less bounce)"
-                        keyName: "pageSettleDamping"
-                        fallbackValue: 0.34
-                        minimumValue: 0.10
-                        maximumValue: 1.00
-                        stepSize: 0.02
-                        decimals: 2
-                        width: parent.width
-                    }
-                }
-            }
-
-            // 3. Transition Timings
+            // 2. Transition Timings
             Text {
                 id: timingTitle
                 text: "Transition Timings"
-                anchors.top: pagePhysicsPanel.bottom
+                anchors.top: islandPhysicsPanel.bottom
                 anchors.topMargin: 34
                 anchors.left: parent.left
                 anchors.leftMargin: 32
