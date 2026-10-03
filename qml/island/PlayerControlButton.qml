@@ -21,12 +21,15 @@ Item {
 
     width: 28
     height: 28
-    scale: controlArea.pressed ? 0.8 : 1.0
+    scale: controlArea.pressed ? 0.90 : (controlArea.containsMouse ? 1.05 : 1.0)
     opacity: enabled ? 1.0 : 0.45
 
     Behavior on scale {
-        NumberAnimation {
-            duration: 100
+        SpringAnimation {
+            spring: 5.6
+            damping: 0.38
+            epsilon: 0.002
+            mass: 1.0
         }
     }
 
@@ -46,6 +49,7 @@ Item {
         anchors.fill: parent
         anchors.margins: -15
         enabled: root.enabled
+        hoverEnabled: true
         preventStealing: true
         cursorShape: Qt.PointingHandCursor
 

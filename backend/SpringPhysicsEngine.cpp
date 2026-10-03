@@ -39,8 +39,8 @@ void SpringSolver::setTargetValue(qreal target)
 
     if (m_running && m_elapsedTimer.isValid()) {
         const qreal t = m_elapsedTimer.nsecsElapsed() / 1e9;
-        m_currentValue = evaluateDisplacement(t, m_startX, m_targetValue, m_startVelocity, m_response, m_dampingRatio);
-        m_velocity = evaluateVelocity(t, m_startX, m_targetValue, m_startVelocity, m_response, m_dampingRatio);
+        m_currentValue = evaluateDisplacement(t, m_startX, m_targetValue, m_startVelocity, m_response, m_activeDampingRatio);
+        m_velocity = evaluateVelocity(t, m_startX, m_targetValue, m_startVelocity, m_response, m_activeDampingRatio);
         emit currentValueChanged();
         emit velocityChanged();
     }
@@ -79,6 +79,76 @@ void SpringSolver::setEpsilon(qreal eps)
         m_epsilon = clamped;
         emit epsilonChanged();
     }
+}
+
+void SpringSolver::setMaxOvershoot(qreal maxOvershoot)
+{
+    const qreal clamped = std::max(qreal(0.0), maxOvershoot);
+    if (!qFuzzyCompare(m_maxOvershoot, clamped)) {
+        m_maxOvershoot = clamped;
+        emit maxOvershootChanged();
+    }
+}
+
+void SpringSolver::setAsymmetricDamping(bool enabled)
+{
+    if (m_asymmetricDamping != enabled) {
+        m_asymmetricDamping = enabled;
+        emit asymmetricDampingChanged();
+    }
+}
+
+void SpringSolver::setContractionDamping(qreal damping)
+{
+    const qreal clamped = std::max(qreal(0.0), damping);
+    if (!qFuzzyCompare(m_contractionDamping, clamped)) {
+        m_contractionDamping = clamped;
+        emit contractionDampingChanged();
+    }
+}
+
+qreal SpringSolver::effectiveDampingRatio() const
+{
+    const qreal travel = m_targetValue - m_startX;
+    if (m_asymmetricDamping && travel < 0.0) {
+        return m_contractionDamping;
+    }
+
+    if (m_maxOvershoot > 0.0) {
+        return clampedDampingRatio(travel, m_maxOvershoot, m_dampingRatio);
+    }
+
+    return m_dampingRatio;
+}
+
+qreal SpringSolver::overshoot(qreal dampingRatio)
+{
+    const qreal zeta = std::max(qreal(0.0), dampingRatio);
+    if (zeta >= 1.0 - 1e-7) {
+        return 0.0;
+    }
+    constexpr qreal Pi = 3.14159265358979323846;
+    const qreal denom = std::sqrt(1.0 - zeta * zeta);
+    return std::exp(-Pi * zeta / denom);
+}
+
+qreal SpringSolver::clampedDampingRatio(qreal travel, qreal maxOvershoot, qreal baseDampingRatio)
+{
+    const qreal absTravel = std::abs(travel);
+    const qreal baseZeta = std::max(qreal(0.0), baseDampingRatio);
+    if (absTravel <= 1e-5 || maxOvershoot <= 1e-5 || baseZeta >= 1.0 - 1e-7) {
+        return baseZeta;
+    }
+
+    const qreal rawOvershoot = overshoot(baseZeta);
+    if (absTravel * rawOvershoot <= maxOvershoot) {
+        return baseZeta;
+    }
+
+    const qreal share = std::log(std::max(maxOvershoot, qreal(0.001)) / absTravel);
+    constexpr qreal Pi = 3.14159265358979323846;
+    const qreal clampedZeta = -share / std::sqrt(Pi * Pi + share * share);
+    return std::max(baseZeta, std::min(qreal(0.999), clampedZeta));
 }
 
 void SpringSolver::reset(qreal value, qreal velocity)
@@ -143,6 +213,7 @@ void SpringSolver::startAnimation()
 {
     m_startX = m_currentValue;
     m_startVelocity = m_velocity;
+    m_activeDampingRatio = effectiveDampingRatio();
     m_elapsedTimer.start();
 
     if (!m_running) {
@@ -183,8 +254,8 @@ void SpringSolver::onAnimationTick()
     }
 
     const qreal t = m_elapsedTimer.nsecsElapsed() / 1e9;
-    const qreal x = evaluateDisplacement(t, m_startX, m_targetValue, m_startVelocity, m_response, m_dampingRatio);
-    const qreal v = evaluateVelocity(t, m_startX, m_targetValue, m_startVelocity, m_response, m_dampingRatio);
+    const qreal x = evaluateDisplacement(t, m_startX, m_targetValue, m_startVelocity, m_response, m_activeDampingRatio);
+    const qreal v = evaluateVelocity(t, m_startX, m_targetValue, m_startVelocity, m_response, m_activeDampingRatio);
 
     m_currentValue = x;
     m_velocity = v;

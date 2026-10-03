@@ -1132,7 +1132,7 @@ FocusScope {
                             height: 26
                             width: Math.max(0, (parent.width - 8) / 2)
                             radius: StyleTokens.radiusButton
-                            color: declineMouse.containsMouse ? StyleTokens.dangerHover : StyleTokens.subtleFill
+                            color: declineMouse.containsMouse ? (StyleTokens.isDark ? "#26ff453a" : "#26ff3b30") : StyleTokens.subtleFill
 
                             Text {
                                 anchors.centerIn: parent

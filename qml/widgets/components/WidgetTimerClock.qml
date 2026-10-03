@@ -116,7 +116,7 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    // Digital representation
+    // Digital representation with smooth digit transition
     Text {
         id: timeText
         anchors.centerIn: parent
@@ -137,5 +137,9 @@ Item {
         font.weight: Font.Bold
         color: root.phaseColor
         font.features: { "tnum": 1 }
+
+        Behavior on color {
+            ColorAnimation { duration: 180 }
+        }
     }
 }

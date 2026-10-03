@@ -3015,7 +3015,7 @@ PanelWindow {
         Rectangle {
             id: mainCapsule
             z: 5
-            property int morphDuration: 300
+            readonly property int morphDuration: Math.round(380 * Math.sqrt(4.0 / Math.max(1.0, userConfig ? userConfig.islandSpringStiffness : 4.0)))
 
             // Dynamic Resizing Engine: manages universal adaptive expansion across full, minimum, and circle modes
             Item {
@@ -3416,18 +3416,88 @@ PanelWindow {
             scale: 0.96 + root.autoHideProgress * 0.04
             transformOrigin: root.isBottom ? Item.Bottom : Item.Top
 
+            function computeTravelDamping(travel, baseDamping, baseStiffness) {
+                var absTravel = Math.abs(travel);
+                var baseD = (baseDamping > 0) ? baseDamping : 0.33;
+                var baseS = (baseStiffness > 0) ? baseStiffness : 4.0;
+                var stiffnessFactor = Math.sqrt(Math.max(0.5, baseS) / 4.0);
+                var travelFactor = (absTravel <= 20.0) ? 0.0 : Math.min(0.06, (absTravel - 20.0) / 500.0 * 0.06);
+                return Math.min(0.70, Math.max(0.25, (baseD + travelFactor + 0.05) * stiffnessFactor));
+            }
+
+            property bool isGrowingWidth: true
+            property real dynamicWidthDamping: computeTravelDamping(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33, (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0)
+            property real dynamicWidthStiffness: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 1.15) : 4.6
+
+            property bool isGrowingHeight: true
+            property real dynamicHeightDamping: computeTravelDamping(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33, (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0)
+            property real dynamicHeightStiffness: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 1.20) : 4.8
+
+            function updateWidthMotionProfile() {
+                var currentW = displayedWidth;
+                var targetW = baseTargetWidth;
+                isGrowingWidth = targetW > currentW;
+                var travel = Math.abs(targetW - currentW);
+                var baseDamping = (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33;
+                var baseStiffness = (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0;
+                var stiffnessFactor = Math.sqrt(Math.max(0.5, baseStiffness) / 4.0);
+
+                if (isGrowingWidth) {
+                    dynamicWidthDamping = computeTravelDamping(travel, baseDamping, baseStiffness);
+                    dynamicWidthStiffness = Math.max(1.0, baseStiffness * 1.15);
+                } else {
+                    dynamicWidthDamping = Math.min(0.75, Math.max(0.48, (baseDamping + 0.16) * stiffnessFactor));
+                    dynamicWidthStiffness = Math.max(1.5, baseStiffness * 1.35);
+                }
+            }
+
+            function updateHeightMotionProfile() {
+                var currentH = height;
+                var targetH = targetHeight;
+                isGrowingHeight = targetH > currentH;
+                var travel = Math.abs(targetH - currentH);
+                var baseDamping = (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33;
+                var baseStiffness = (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0;
+                var stiffnessFactor = Math.sqrt(Math.max(0.5, baseStiffness) / 4.0);
+
+                if (isGrowingHeight) {
+                    dynamicHeightDamping = computeTravelDamping(travel, baseDamping, baseStiffness);
+                    dynamicHeightStiffness = Math.max(1.0, baseStiffness * 1.20);
+                } else {
+                    dynamicHeightDamping = Math.min(0.75, Math.max(0.48, (baseDamping + 0.16) * stiffnessFactor));
+                    dynamicHeightStiffness = Math.max(1.5, baseStiffness * 1.35);
+                }
+            }
+
+            Connections {
+                target: userConfig ? userConfig : null
+                function onIslandSpringStiffnessChanged() {
+                    mainCapsule.updateWidthMotionProfile();
+                    mainCapsule.updateHeightMotionProfile();
+                }
+                function onIslandSpringDampingChanged() {
+                    mainCapsule.updateWidthMotionProfile();
+                    mainCapsule.updateHeightMotionProfile();
+                }
+            }
+
             onBaseTargetWidthChanged: {
+                updateWidthMotionProfile();
                 if (!capsuleMouseArea.sideSwipeInteractive && !islandContainer.sideSwipeDragging && !islandContainer.sideSwipeSettling)
                     displayedWidth = baseTargetWidth;
+            }
+
+            onTargetHeightChanged: {
+                updateHeightMotionProfile();
             }
 
             Behavior on displayedWidth {
                 enabled: !islandContainer.sideSwipeDragging && !capsuleMouseArea.sideSwipeInteractive
 
                 SpringAnimation {
-                    spring: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 0.95) : 3.8
-                    damping: (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.32
-                    epsilon: 0.25
+                    spring: mainCapsule.dynamicWidthStiffness
+                    damping: mainCapsule.dynamicWidthDamping
+                    epsilon: 0.5
                     mass: 1.0
                 }
             }
@@ -3435,17 +3505,17 @@ PanelWindow {
                 enabled: !(controlCenterLoader.item && controlCenterLoader.item.batteryDrawerMoving)
 
                 SpringAnimation {
-                    spring: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 1.05) : 4.2
-                    damping: (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.34
-                    epsilon: 0.25
+                    spring: mainCapsule.dynamicHeightStiffness
+                    damping: mainCapsule.dynamicHeightDamping
+                    epsilon: 0.5
                     mass: 1.0
                 }
             }
             Behavior on radius {
                 SpringAnimation {
-                    spring: (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0
-                    damping: (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.34
-                    epsilon: 0.25
+                    spring: mainCapsule.dynamicHeightStiffness
+                    damping: mainCapsule.dynamicHeightDamping
+                    epsilon: 0.5
                     mass: 1.0
                 }
             }
@@ -3466,6 +3536,8 @@ PanelWindow {
                     : Qt.rgba(StyleTokens.panel.r, StyleTokens.panel.g, StyleTokens.panel.b, userConfig.islandBackgroundOpacity / 100.0)
                 borderColor: mainCapsule.outlineColor
                 borderWidth: mainCapsule.outlineWidth
+                springStiffness: mainCapsule.dynamicHeightStiffness
+                springDamping: mainCapsule.dynamicHeightDamping
                 topCornerRadius: userConfig.notchTopCornerRadius
                 bottomCornerRadius: islandContainer.islandState === "expanded" || islandContainer.islandState === "control_center"
                     ? userConfig.notchBottomCornerRadius + 6
@@ -4121,19 +4193,32 @@ PanelWindow {
                 anchors.top: !root.isBottom ? parent.top : undefined
                 anchors.bottom: root.isBottom ? parent.bottom : undefined
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: islandContainer.expandedLayerVisible
-                    ? Math.max(userConfig ? userConfig.notchOpenWidth : 640, mainCapsule.displayedWidth)
-                    : (userConfig ? userConfig.notchOpenWidth : 640)
-                height: islandContainer.expandedLayerVisible
-                    ? Math.max(userConfig ? userConfig.notchOpenHeight : 190, mainCapsule.height)
-                    : (userConfig ? userConfig.notchOpenHeight : 190)
+                width: userConfig ? (userConfig.notchOpenWidth + dynamicResizeEngine.activeExtraWidth) : 640
+                height: {
+                    const shelfExtra = (item && item.currentPage === 0 && item.shelfExtraHeight)
+                        ? item.shelfExtraHeight : 0;
+                    return (userConfig ? userConfig.notchOpenHeight : 190) + dynamicResizeEngine.activeExtraHeight + shelfExtra;
+                }
                 property bool warm: false
                 active: islandContainer.expandedLayerVisible || warm
                 asynchronous: false
                 visible: opacity > 0.001 || warm
                 enabled: islandContainer.expandedLayerVisible && opacity > 0.001
                 opacity: islandContainer.expandedLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                scale: islandContainer.expandedLayerVisible ? 1.0 : 0.92
+                transformOrigin: root.isBottom ? Item.Bottom : Item.Top
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: islandContainer.expandedLayerVisible ? mainCapsule.morphDuration : 160
+                        easing.type: islandContainer.expandedLayerVisible ? Easing.OutCubic : Easing.InQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: islandContainer.expandedLayerVisible ? mainCapsule.morphDuration : 160
+                        easing.type: islandContainer.expandedLayerVisible ? Easing.OutCubic : Easing.InQuad
+                    }
+                }
                 z: islandContainer.expandedLayerVisible ? 2 : 0
                 transform: Translate {
                     y: (1.0 - expandedPlayerLoader.opacity) * (root.isBottom ? 8 : -8)
@@ -4292,7 +4377,20 @@ PanelWindow {
                 asynchronous: false
                 visible: opacity > 0.001
                 opacity: islandContainer.controlCenterLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                scale: islandContainer.controlCenterLayerVisible ? 1.0 : 0.94
+                transformOrigin: root.isBottom ? Item.Bottom : Item.Top
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: islandContainer.controlCenterLayerVisible ? mainCapsule.morphDuration : 160
+                        easing.type: islandContainer.controlCenterLayerVisible ? Easing.OutCubic : Easing.InQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: islandContainer.controlCenterLayerVisible ? mainCapsule.morphDuration : 160
+                        easing.type: islandContainer.controlCenterLayerVisible ? Easing.OutCubic : Easing.InQuad
+                    }
+                }
 
                 sourceComponent: Component {
                     ControlCenterLayer {
@@ -4342,7 +4440,20 @@ PanelWindow {
                 asynchronous: false
                 visible: opacity > 0.001
                 opacity: islandContainer.notificationCenterLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                scale: islandContainer.notificationCenterLayerVisible ? 1.0 : 0.94
+                transformOrigin: root.isBottom ? Item.Bottom : Item.Top
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: islandContainer.notificationCenterLayerVisible ? mainCapsule.morphDuration : 160
+                        easing.type: islandContainer.notificationCenterLayerVisible ? Easing.OutCubic : Easing.InQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: islandContainer.notificationCenterLayerVisible ? mainCapsule.morphDuration : 160
+                        easing.type: islandContainer.notificationCenterLayerVisible ? Easing.OutCubic : Easing.InQuad
+                    }
+                }
 
                 sourceComponent: Component {
                     NotificationCenterLayer {

@@ -62,7 +62,12 @@ Item {
         scale: root.open ? 1.0 : 0.94
 
         Behavior on scale {
-            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+            SpringAnimation {
+                spring: 5.6
+                damping: 0.38
+                epsilon: 0.002
+                mass: 1.0
+            }
         }
 
         // Prevent backdrop click through

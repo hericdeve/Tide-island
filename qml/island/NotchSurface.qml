@@ -11,16 +11,16 @@ Item {
     property real topCornerRadius: 6
     property real bottomCornerRadius: radius
 
-    readonly property real springStiffness: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.islandSpringStiffness > 0)
+    property real springStiffness: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.islandSpringStiffness > 0)
         ? UserConfig.islandSpringStiffness : 4.0
-    readonly property real springDamping: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.islandSpringDamping > 0)
+    property real springDamping: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.islandSpringDamping > 0)
         ? UserConfig.islandSpringDamping : 0.34
 
     Behavior on topCornerRadius {
         SpringAnimation {
             spring: root.springStiffness
             damping: root.springDamping
-            epsilon: 0.25
+            epsilon: 0.5
             mass: 1.0
         }
     }
@@ -29,7 +29,7 @@ Item {
         SpringAnimation {
             spring: root.springStiffness
             damping: root.springDamping
-            epsilon: 0.25
+            epsilon: 0.5
             mass: 1.0
         }
     }
@@ -42,8 +42,6 @@ Item {
         anchors.fill: parent
         z: -1
         asynchronous: false
-        layer.enabled: true
-        layer.samples: 4
 
         readonly property real topRadius: root.clampedTopCornerRadius
         readonly property real bottomRadius: root.clampedBottomCornerRadius

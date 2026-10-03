@@ -144,14 +144,7 @@ Item {
 
     anchors.fill: parent
     focus: showCondition
-    opacity: showCondition ? 1 : 0
-
-    Behavior on opacity {
-        NumberAnimation {
-            duration: 240
-            easing.type: Easing.OutCubic
-        }
-    }
+    opacity: showCondition ? 1.0 : 0.0
 
     onShowConditionChanged: {
         if (!showCondition) {

@@ -76,11 +76,17 @@ Rectangle {
         return contentRow.implicitWidth + 20;
     }
 
-    scale: isPressed ? 0.94 : 1.0
+    // Vorssaint-inspired tactile micro-physics: buoyant lift on hover, compression on press
+    scale: isPressed ? 0.96 : (isHovered ? 1.025 : 1.0)
     transformOrigin: Item.Center
 
     Behavior on scale {
-        NumberAnimation { duration: StyleTokens.durationFast; easing.type: Easing.OutQuad }
+        SpringAnimation {
+            spring: 5.6
+            damping: 0.38
+            epsilon: 0.002
+            mass: 1.0
+        }
     }
 
     Behavior on color {

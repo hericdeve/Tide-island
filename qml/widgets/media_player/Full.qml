@@ -29,8 +29,8 @@ Item {
     readonly property int iconFontSize: widgetContext ? widgetContext.iconFontSize : 18
     readonly property real uiScale: widgetContext ? widgetContext.uiScale : 1.0
 
-    readonly property bool ultraCompactMode: controlsArea.width < 72
-    readonly property bool compactMode: width < 320 || controlsArea.width < 190
+    readonly property bool ultraCompactMode: width < 160 || controlsArea.width < 72
+    readonly property bool compactMode: width < 320
 
     readonly property real buttonSpacing: ultraCompactMode ? 0 : (compactMode ? (controlsArea.width < 120 ? 3 : 6) : (controlsArea.width > 260 ? 10 : 6))
     readonly property real buttonSize: {

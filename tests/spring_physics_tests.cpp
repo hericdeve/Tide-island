@@ -17,6 +17,8 @@ private slots:
     void animateMethodWithVelocityAndPromptSettling();
     void stopInterruptsWithoutSettledSignal();
     void organicBouncySettling();
+    void analyticalOvershootAndBounding();
+    void asymmetricDampingContraction();
 };
 
 void SpringPhysicsTests::defaultProperties()
@@ -237,6 +239,57 @@ void SpringPhysicsTests::organicBouncySettling()
     // Must settle accurately to 1.0
     QCOMPARE(solver.currentValue(), 1.0);
     QVERIFY(solver.isSettled());
+}
+
+void SpringPhysicsTests::analyticalOvershootAndBounding()
+{
+    // zeta = 0.34 gives ~30.6% overshoot
+    const qreal rawOvershoot = SpringSolver::overshoot(0.34);
+    QVERIFY2(rawOvershoot >= 0.28 && rawOvershoot <= 0.34,
+             qPrintable(QString("Expected raw overshoot ~0.306, got %1").arg(rawOvershoot)));
+
+    // Critically damped or overdamped produces 0 overshoot
+    QCOMPARE(SpringSolver::overshoot(1.0), 0.0);
+    QCOMPARE(SpringSolver::overshoot(1.2), 0.0);
+
+    // If travel = 500px, 30.6% would be ~153px overshoot!
+    // Bounding to max 12px should increase damping ratio significantly
+    const qreal clampedZeta = SpringSolver::clampedDampingRatio(500.0, 12.0, 0.34);
+    QVERIFY2(clampedZeta > 0.34, qPrintable(QString("Expected clamped zeta > 0.34, got %1").arg(clampedZeta)));
+
+    const qreal boundedOvershoot = SpringSolver::overshoot(clampedZeta);
+    const qreal overshootPx = 500.0 * boundedOvershoot;
+    QVERIFY2(overshootPx <= 12.05,
+             qPrintable(QString("Expected overshoot <= 12.0px, got %1px").arg(overshootPx)));
+}
+
+void SpringPhysicsTests::asymmetricDampingContraction()
+{
+    SpringSolver solver;
+    solver.setResponse(0.35);
+    solver.setDampingRatio(0.34);
+    solver.setAsymmetricDamping(true);
+    solver.setContractionDamping(0.98);
+    solver.setEpsilon(0.005);
+
+    QSignalSpy settledSpy(&solver, &SpringSolver::settled);
+
+    // Track minimum displacement during collapse from 100.0 to 0.0
+    qreal minDisplacement = 100.0;
+    connect(&solver, &SpringSolver::currentValueChanged, this, [&solver, &minDisplacement]() {
+        if (solver.currentValue() < minDisplacement) {
+            minDisplacement = solver.currentValue();
+        }
+    });
+
+    solver.animate(100.0, 0.0, 0.0);
+    QVERIFY(solver.isRunning());
+    QVERIFY(settledSpy.wait(1200));
+
+    // When collapsing with 0.98 contraction damping, it must NOT undershoot past -0.5
+    QVERIFY2(minDisplacement >= -0.5,
+             qPrintable(QString("Expected no undershoot, got min %1").arg(minDisplacement)));
+    QCOMPARE(solver.currentValue(), 0.0);
 }
 
 QTEST_MAIN(SpringPhysicsTests)
