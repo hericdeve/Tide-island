@@ -25,11 +25,10 @@ Item {
     opacity: enabled ? 1.0 : 0.45
 
     Behavior on scale {
-        SpringAnimation {
-            spring: 5.6
-            damping: 0.38
-            epsilon: 0.002
-            mass: 1.0
+        NumberAnimation {
+            duration: controlArea.pressed ? 90 : (controlArea.containsMouse ? 140 : 150)
+            easing.type: controlArea.pressed ? Easing.OutCubic : Easing.OutBack
+            easing.overshoot: controlArea.containsMouse ? 0.4 : 0.2
         }
     }
 

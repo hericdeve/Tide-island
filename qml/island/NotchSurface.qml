@@ -15,22 +15,21 @@ Item {
         ? UserConfig.islandSpringStiffness : 4.0
     property real springDamping: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.islandSpringDamping > 0)
         ? UserConfig.islandSpringDamping : 0.34
+    property int morphDuration: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.islandSpringStiffness > 0)
+        ? Math.round(380 * Math.sqrt(4.0 / Math.max(1.0, UserConfig.islandSpringStiffness)))
+        : 380
 
     Behavior on topCornerRadius {
-        SpringAnimation {
-            spring: root.springStiffness
-            damping: root.springDamping
-            epsilon: 0.5
-            mass: 1.0
+        NumberAnimation {
+            duration: root.morphDuration
+            easing.type: Easing.OutCubic
         }
     }
 
     Behavior on bottomCornerRadius {
-        SpringAnimation {
-            spring: root.springStiffness
-            damping: root.springDamping
-            epsilon: 0.5
-            mass: 1.0
+        NumberAnimation {
+            duration: root.morphDuration
+            easing.type: Easing.OutCubic
         }
     }
 

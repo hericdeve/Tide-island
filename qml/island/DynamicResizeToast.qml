@@ -62,11 +62,10 @@ Item {
         scale: root.open ? 1.0 : 0.94
 
         Behavior on scale {
-            SpringAnimation {
-                spring: 5.6
-                damping: 0.38
-                epsilon: 0.002
-                mass: 1.0
+            NumberAnimation {
+                duration: 180
+                easing.type: Easing.OutBack
+                easing.overshoot: 0.35
             }
         }
 

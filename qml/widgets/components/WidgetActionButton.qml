@@ -81,11 +81,10 @@ Rectangle {
     transformOrigin: Item.Center
 
     Behavior on scale {
-        SpringAnimation {
-            spring: 5.6
-            damping: 0.38
-            epsilon: 0.002
-            mass: 1.0
+        NumberAnimation {
+            duration: isPressed ? 90 : (isHovered ? 140 : 150)
+            easing.type: isPressed ? Easing.OutCubic : Easing.OutBack
+            easing.overshoot: isHovered ? 0.4 : 0.2
         }
     }
 

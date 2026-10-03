@@ -3425,11 +3425,26 @@ PanelWindow {
                 return Math.min(0.70, Math.max(0.25, (baseD + travelFactor + 0.05) * stiffnessFactor));
             }
 
+            function computeOvershoot(travel, baseDamping) {
+                var absTravel = Math.abs(travel);
+                if (absTravel <= 12.0) return 0.0;
+                var baseD = (baseDamping > 0) ? baseDamping : 0.33;
+                if (baseD >= 0.55) return 0.0;
+                var bounceDemand = (0.55 - baseD) / 0.45;
+                var maxOvershootPx = 12.0;
+                var desiredPx = Math.min(maxOvershootPx, absTravel * 0.05 * bounceDemand);
+                var ratio = desiredPx / absTravel;
+                var s = Math.sqrt(ratio) * 5.2;
+                return Math.min(1.2, Math.max(0.0, s));
+            }
+
             property bool isGrowingWidth: true
+            property real widthOvershoot: computeOvershoot(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33)
             property real dynamicWidthDamping: computeTravelDamping(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33, (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0)
             property real dynamicWidthStiffness: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 1.15) : 4.6
 
             property bool isGrowingHeight: true
+            property real heightOvershoot: computeOvershoot(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33)
             property real dynamicHeightDamping: computeTravelDamping(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33, (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0)
             property real dynamicHeightStiffness: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 1.20) : 4.8
 
@@ -3441,6 +3456,8 @@ PanelWindow {
                 var baseDamping = (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33;
                 var baseStiffness = (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0;
                 var stiffnessFactor = Math.sqrt(Math.max(0.5, baseStiffness) / 4.0);
+
+                widthOvershoot = isGrowingWidth ? computeOvershoot(travel, baseDamping) : 0.0;
 
                 if (isGrowingWidth) {
                     dynamicWidthDamping = computeTravelDamping(travel, baseDamping, baseStiffness);
@@ -3459,6 +3476,8 @@ PanelWindow {
                 var baseDamping = (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33;
                 var baseStiffness = (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0;
                 var stiffnessFactor = Math.sqrt(Math.max(0.5, baseStiffness) / 4.0);
+
+                heightOvershoot = isGrowingHeight ? computeOvershoot(travel, baseDamping) : 0.0;
 
                 if (isGrowingHeight) {
                     dynamicHeightDamping = computeTravelDamping(travel, baseDamping, baseStiffness);
@@ -3494,29 +3513,25 @@ PanelWindow {
             Behavior on displayedWidth {
                 enabled: !islandContainer.sideSwipeDragging && !capsuleMouseArea.sideSwipeInteractive
 
-                SpringAnimation {
-                    spring: mainCapsule.dynamicWidthStiffness
-                    damping: mainCapsule.dynamicWidthDamping
-                    epsilon: 0.5
-                    mass: 1.0
+                NumberAnimation {
+                    duration: mainCapsule.isGrowingWidth ? mainCapsule.morphDuration : Math.round(mainCapsule.morphDuration * 0.78)
+                    easing.type: (mainCapsule.isGrowingWidth && mainCapsule.widthOvershoot > 0.01) ? Easing.OutBack : Easing.OutCubic
+                    easing.overshoot: mainCapsule.widthOvershoot
                 }
             }
             Behavior on height {
                 enabled: !(controlCenterLoader.item && controlCenterLoader.item.batteryDrawerMoving)
 
-                SpringAnimation {
-                    spring: mainCapsule.dynamicHeightStiffness
-                    damping: mainCapsule.dynamicHeightDamping
-                    epsilon: 0.5
-                    mass: 1.0
+                NumberAnimation {
+                    duration: mainCapsule.isGrowingHeight ? mainCapsule.morphDuration : Math.round(mainCapsule.morphDuration * 0.78)
+                    easing.type: (mainCapsule.isGrowingHeight && mainCapsule.heightOvershoot > 0.01) ? Easing.OutBack : Easing.OutCubic
+                    easing.overshoot: mainCapsule.heightOvershoot
                 }
             }
             Behavior on radius {
-                SpringAnimation {
-                    spring: mainCapsule.dynamicHeightStiffness
-                    damping: mainCapsule.dynamicHeightDamping
-                    epsilon: 0.5
-                    mass: 1.0
+                NumberAnimation {
+                    duration: mainCapsule.morphDuration
+                    easing.type: Easing.OutCubic
                 }
             }
             Behavior on color { ColorAnimation { duration: 280; easing.type: Easing.InOutQuad } }
@@ -3536,6 +3551,7 @@ PanelWindow {
                     : Qt.rgba(StyleTokens.panel.r, StyleTokens.panel.g, StyleTokens.panel.b, userConfig.islandBackgroundOpacity / 100.0)
                 borderColor: mainCapsule.outlineColor
                 borderWidth: mainCapsule.outlineWidth
+                morphDuration: mainCapsule.morphDuration
                 springStiffness: mainCapsule.dynamicHeightStiffness
                 springDamping: mainCapsule.dynamicHeightDamping
                 topCornerRadius: userConfig.notchTopCornerRadius
