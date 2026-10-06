@@ -1277,6 +1277,7 @@ PanelWindow {
         property int targetCirclePageOnClose: -1
         readonly property bool controlCenterLayerVisible: !root.overviewVisible && islandState === "control_center"
         readonly property bool notificationCenterLayerVisible: !root.overviewVisible && islandState === "notification_center"
+        readonly property bool widgetLibraryLayerVisible: !root.overviewVisible && islandState === "widget_library"
         readonly property bool wallpaperPickerLayerVisible: !root.overviewVisible && islandState === "wallpaper_picker"
         readonly property bool applicationLauncherLayerVisible: !root.overviewVisible && islandState === "application_launcher"
         readonly property bool fileShelfLayerVisible: !root.overviewVisible && islandState === "file_shelf"
@@ -1298,7 +1299,84 @@ PanelWindow {
             : null
 
         property string previousIslandState: "normal"
+        property bool contentRevealed: false
+        property bool closedContentRevealed: true
+
+        readonly property bool isExpandedState: islandState === "expanded"
+            || islandState === "bluetooth_expanded"
+            || islandState === "control_center"
+            || islandState === "notification_center"
+            || islandState === "wallpaper_picker"
+            || islandState === "application_launcher"
+            || islandState === "widget_library"
+            || islandState === "file_shelf"
+            || islandState === "clipboard"
+            || islandState === "weather"
+            || islandState === "calendar"
+
+        readonly property bool isClosedState: islandState === "normal"
+            || islandState === "custom"
+            || islandState === "lyrics"
+
+        function checkMorphSettled() {
+            if (!mainCapsule.isMorphing) {
+                morphRevealTimer.stop();
+                handleMorphSettled();
+            }
+        }
+
+        function handleMorphSettled() {
+            if (isExpandedState) {
+                contentRevealed = true;
+                closedContentRevealed = false;
+                if (expandedLayerVisible && expandedPlayerLoader.item) {
+                    expandedPlayerLoader.syncExpandedState();
+                }
+            } else if (isClosedState) {
+                contentRevealed = false;
+                closedContentRevealed = true;
+            } else {
+                contentRevealed = true;
+                closedContentRevealed = false;
+            }
+        }
+
+        Timer {
+            id: morphRevealTimer
+            interval: 380
+            repeat: false
+            onTriggered: islandContainer.handleMorphSettled()
+        }
+
         onIslandStateChanged: {
+            const wasExpanded = previousIslandState === "expanded"
+                || previousIslandState === "bluetooth_expanded"
+                || previousIslandState === "control_center"
+                || previousIslandState === "notification_center"
+                || previousIslandState === "wallpaper_picker"
+                || previousIslandState === "application_launcher"
+                || previousIslandState === "widget_library"
+                || previousIslandState === "file_shelf"
+                || previousIslandState === "clipboard"
+                || previousIslandState === "weather"
+                || previousIslandState === "calendar";
+
+            if (isExpandedState && !wasExpanded) {
+                contentRevealed = false;
+                closedContentRevealed = false;
+                morphRevealTimer.interval = mainCapsule.morphDuration + 16;
+                morphRevealTimer.restart();
+            } else if (!isExpandedState && wasExpanded) {
+                contentRevealed = false;
+                closedContentRevealed = false;
+                morphRevealTimer.interval = Math.round(mainCapsule.morphDuration * 0.82) + 16;
+                morphRevealTimer.restart();
+            } else if (isExpandedState && wasExpanded) {
+                contentRevealed = false;
+                morphRevealTimer.interval = Math.round(mainCapsule.morphDuration * 0.70) + 16;
+                morphRevealTimer.restart();
+            }
+
             if (previousIslandState !== "normal" && islandState === "normal") {
                 overlayUnloadGraceTimer.restart();
             }
@@ -3145,6 +3223,11 @@ PanelWindow {
                 }
 
                 function updateActiveDimensions() {
+                    // Lock activeExtra dimensions while the capsule is morphing to prevent mid-flight target shifts
+                    if (mainCapsule.isMorphing) {
+                        return;
+                    }
+
                     if (currentMode !== previousMode || islandContainer.islandState !== islandContainer.previousIslandState) {
                         previousMode = currentMode;
                         shrinkSettleTimer.stop();
@@ -3443,14 +3526,21 @@ PanelWindow {
             }
 
             property bool isGrowingWidth: true
-            property real widthOvershoot: computeOvershoot(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33)
+            property real widthOvershoot: 0.0
             property real dynamicWidthDamping: computeTravelDamping(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33, (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0)
             property real dynamicWidthStiffness: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 1.15) : 4.6
 
             property bool isGrowingHeight: true
-            property real heightOvershoot: computeOvershoot(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33)
+            property real heightOvershoot: 0.0
             property real dynamicHeightDamping: computeTravelDamping(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33, (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0)
             property real dynamicHeightStiffness: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 1.20) : 4.8
+
+            readonly property bool isMorphing: widthMorphAnim.running || heightMorphAnim.running
+            onIsMorphingChanged: {
+                if (!isMorphing) {
+                    islandContainer.checkMorphSettled();
+                }
+            }
 
             function updateWidthMotionProfile() {
                 var currentW = displayedWidth;
@@ -3461,7 +3551,7 @@ PanelWindow {
                 var baseStiffness = (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0;
                 var stiffnessFactor = Math.sqrt(Math.max(0.5, baseStiffness) / 4.0);
 
-                widthOvershoot = isGrowingWidth ? computeOvershoot(travel, baseDamping) : 0.0;
+                widthOvershoot = 0.0;
 
                 if (isGrowingWidth) {
                     dynamicWidthDamping = computeTravelDamping(travel, baseDamping, baseStiffness);
@@ -3481,7 +3571,7 @@ PanelWindow {
                 var baseStiffness = (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0;
                 var stiffnessFactor = Math.sqrt(Math.max(0.5, baseStiffness) / 4.0);
 
-                heightOvershoot = isGrowingHeight ? computeOvershoot(travel, baseDamping) : 0.0;
+                heightOvershoot = 0.0;
 
                 if (isGrowingHeight) {
                     dynamicHeightDamping = computeTravelDamping(travel, baseDamping, baseStiffness);
@@ -3518,18 +3608,20 @@ PanelWindow {
                 enabled: !islandContainer.sideSwipeDragging && !capsuleMouseArea.sideSwipeInteractive
 
                 NumberAnimation {
-                    duration: mainCapsule.isGrowingWidth ? mainCapsule.morphDuration : Math.round(mainCapsule.morphDuration * 0.78)
-                    easing.type: (mainCapsule.isGrowingWidth && mainCapsule.widthOvershoot > 0.01) ? Easing.OutBack : Easing.OutCubic
-                    easing.overshoot: mainCapsule.widthOvershoot
+                    id: widthMorphAnim
+                    duration: mainCapsule.isGrowingWidth ? mainCapsule.morphDuration : Math.round(mainCapsule.morphDuration * 0.82)
+                    easing.type: Easing.OutCubic
+                    onFinished: islandContainer.checkMorphSettled()
                 }
             }
             Behavior on height {
                 enabled: !(controlCenterLoader.item && controlCenterLoader.item.batteryDrawerMoving)
 
                 NumberAnimation {
-                    duration: mainCapsule.isGrowingHeight ? mainCapsule.morphDuration : Math.round(mainCapsule.morphDuration * 0.78)
-                    easing.type: (mainCapsule.isGrowingHeight && mainCapsule.heightOvershoot > 0.01) ? Easing.OutBack : Easing.OutCubic
-                    easing.overshoot: mainCapsule.heightOvershoot
+                    id: heightMorphAnim
+                    duration: mainCapsule.isGrowingHeight ? mainCapsule.morphDuration : Math.round(mainCapsule.morphDuration * 0.82)
+                    easing.type: Easing.OutCubic
+                    onFinished: islandContainer.checkMorphSettled()
                 }
             }
             Behavior on radius {
@@ -3998,10 +4090,17 @@ PanelWindow {
                     && userConfig.notchMode !== "circle"
                     && (warm || (islandContainer.islandState === "normal" || islandContainer.islandState === "notification"))
                 asynchronous: false
-                visible: opacity > 0.001 || warm
-                enabled: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") && opacity > 0.001
-                opacity: (islandContainer.islandState === "normal" && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                visible: opacity > 0.001
+                enabled: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") && islandContainer.closedContentRevealed && opacity > 0.001
+                opacity: ((islandContainer.islandState === "normal" || islandContainer.islandState === "notification")
+                    && islandContainer.closedContentRevealed
+                    && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? 1.0 : 0.0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: islandContainer.closedContentRevealed ? 130 : 60
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 z: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") ? 2 : 0
 
                 onActiveChanged: dynamicResizeEngine.updateRequestedSizes()
@@ -4079,12 +4178,18 @@ PanelWindow {
                         && islandContainer.islandState !== "split"
                         && (islandContainer.islandState !== "widget_library" || islandContainer.isDraggingWidgetFromLibrary)))
                 asynchronous: false
-                visible: (opacity > 0.001 || warm) && islandContainer.islandState !== "notification"
-                enabled: islandContainer.islandState === "normal" && opacity > 0.001
+                visible: opacity > 0.001 && islandContainer.islandState !== "notification"
+                enabled: islandContainer.islandState === "normal" && islandContainer.closedContentRevealed && opacity > 0.001
                 opacity: (userConfig.notchMode === "circle"
                     && islandContainer.islandState === "normal"
+                    && islandContainer.closedContentRevealed
                     && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: islandContainer.closedContentRevealed ? 130 : 60
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 z: islandContainer.islandState === "normal" ? 2 : 0
 
                 onActiveChanged: dynamicResizeEngine.updateRequestedSizes()
@@ -4222,26 +4327,26 @@ PanelWindow {
                 property bool warm: false
                 active: islandContainer.expandedLayerVisible || warm
                 asynchronous: false
-                visible: opacity > 0.001 || warm
-                enabled: islandContainer.expandedLayerVisible && opacity > 0.001
-                opacity: islandContainer.expandedLayerVisible ? 1.0 : 0.0
-                scale: islandContainer.expandedLayerVisible ? 1.0 : 0.92
+                visible: opacity > 0.001
+                enabled: islandContainer.expandedLayerVisible && islandContainer.contentRevealed && opacity > 0.001
+                opacity: (islandContainer.expandedLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
+                scale: (islandContainer.expandedLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: islandContainer.expandedLayerVisible ? mainCapsule.morphDuration : 160
-                        easing.type: islandContainer.expandedLayerVisible ? Easing.OutCubic : Easing.InQuad
+                        duration: (islandContainer.expandedLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
                     }
                 }
                 Behavior on scale {
                     NumberAnimation {
-                        duration: islandContainer.expandedLayerVisible ? mainCapsule.morphDuration : 160
-                        easing.type: islandContainer.expandedLayerVisible ? Easing.OutCubic : Easing.InQuad
+                        duration: 150
+                        easing.type: Easing.OutCubic
                     }
                 }
                 z: islandContainer.expandedLayerVisible ? 2 : 0
                 transform: Translate {
-                    y: (1.0 - expandedPlayerLoader.opacity) * (root.isBottom ? 8 : -8)
+                    y: (1.0 - expandedPlayerLoader.opacity) * (root.isBottom ? 6 : -6)
                 }
                 onActiveChanged: dynamicResizeEngine.updateRequestedSizes()
 
@@ -4271,7 +4376,7 @@ PanelWindow {
                 }
 
                 onLoaded: {
-                    if (islandContainer.expandedLayerVisible) {
+                    if (islandContainer.expandedLayerVisible && islandContainer.contentRevealed) {
                         syncExpandedState();
                     } else {
                         dynamicResizeEngine.updateRequestedSizes();
@@ -4281,7 +4386,7 @@ PanelWindow {
                 Connections {
                     target: islandContainer
                     function onExpandedLayerVisibleChanged() {
-                        if (islandContainer.expandedLayerVisible) {
+                        if (islandContainer.expandedLayerVisible && islandContainer.contentRevealed) {
                             expandedPlayerLoader.syncExpandedState();
                         }
                     }
@@ -4346,8 +4451,13 @@ PanelWindow {
                 active: islandContainer.bluetoothExpandedLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "bluetooth_expanded")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.bluetoothExpandedLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                opacity: (islandContainer.bluetoothExpandedLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: (islandContainer.bluetoothExpandedLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 sourceComponent: Component {
                     BluetoothExpandedLayer {
@@ -4396,19 +4506,19 @@ PanelWindow {
                 active: islandContainer.controlCenterLayerVisible || root.anyConnectivityDetailMounted || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "control_center")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.controlCenterLayerVisible ? 1.0 : 0.0
-                scale: islandContainer.controlCenterLayerVisible ? 1.0 : 0.94
+                opacity: (islandContainer.controlCenterLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
+                scale: (islandContainer.controlCenterLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: islandContainer.controlCenterLayerVisible ? mainCapsule.morphDuration : 160
-                        easing.type: islandContainer.controlCenterLayerVisible ? Easing.OutCubic : Easing.InQuad
+                        duration: (islandContainer.controlCenterLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
                     }
                 }
                 Behavior on scale {
                     NumberAnimation {
-                        duration: islandContainer.controlCenterLayerVisible ? mainCapsule.morphDuration : 160
-                        easing.type: islandContainer.controlCenterLayerVisible ? Easing.OutCubic : Easing.InQuad
+                        duration: 150
+                        easing.type: Easing.OutCubic
                     }
                 }
 
@@ -4459,19 +4569,19 @@ PanelWindow {
                 active: islandContainer.notificationCenterLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "notification_center")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.notificationCenterLayerVisible ? 1.0 : 0.0
-                scale: islandContainer.notificationCenterLayerVisible ? 1.0 : 0.94
+                opacity: (islandContainer.notificationCenterLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
+                scale: (islandContainer.notificationCenterLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: islandContainer.notificationCenterLayerVisible ? mainCapsule.morphDuration : 160
-                        easing.type: islandContainer.notificationCenterLayerVisible ? Easing.OutCubic : Easing.InQuad
+                        duration: (islandContainer.notificationCenterLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
                     }
                 }
                 Behavior on scale {
                     NumberAnimation {
-                        duration: islandContainer.notificationCenterLayerVisible ? mainCapsule.morphDuration : 160
-                        easing.type: islandContainer.notificationCenterLayerVisible ? Easing.OutCubic : Easing.InQuad
+                        duration: 150
+                        easing.type: Easing.OutCubic
                     }
                 }
 
@@ -4495,8 +4605,13 @@ PanelWindow {
                 active: islandContainer.islandState === "widget_library" || islandContainer.isDraggingWidgetFromLibrary || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "widget_library")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.isDraggingWidgetFromLibrary ? 0.0 : (islandContainer.islandState === "widget_library" ? 1.0 : 0.0)
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                opacity: (islandContainer.widgetLibraryLayerVisible && islandContainer.contentRevealed) ? (islandContainer.isDraggingWidgetFromLibrary ? 0.0 : 1.0) : 0.0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: (islandContainer.widgetLibraryLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 z: 100
 
                 sourceComponent: Component {
@@ -4539,8 +4654,13 @@ PanelWindow {
                 active: islandContainer.wallpaperPickerLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "wallpaper_picker")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.wallpaperPickerLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                opacity: (islandContainer.wallpaperPickerLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: (islandContainer.wallpaperPickerLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 onLoaded: root.focusWallpaperPicker()
 
                 sourceComponent: Component {
@@ -4562,8 +4682,13 @@ PanelWindow {
                 active: islandContainer.applicationLauncherLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "application_launcher")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.applicationLauncherLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                opacity: (islandContainer.applicationLauncherLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: (islandContainer.applicationLauncherLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 onLoaded: root.focusApplicationLauncher()
 
                 sourceComponent: Component {
@@ -4586,8 +4711,13 @@ PanelWindow {
                 active: islandContainer.fileShelfLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "file_shelf")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.fileShelfLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                opacity: (islandContainer.fileShelfLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: (islandContainer.fileShelfLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 onLoaded: {
                     if (islandContainer.fileShelfOpenedManually)
                         root.focusFileShelf();
@@ -4631,8 +4761,13 @@ PanelWindow {
                 active: islandContainer.clipboardLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "clipboard")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.clipboardLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                opacity: (islandContainer.clipboardLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: (islandContainer.clipboardLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 onLoaded: root.focusClipboard()
 
                 sourceComponent: Component {
@@ -4651,8 +4786,13 @@ PanelWindow {
                 active: islandContainer.weatherLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "weather")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.weatherLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                opacity: (islandContainer.weatherLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: (islandContainer.weatherLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 onLoaded: islandContainer.forceActiveFocus()
 
                 sourceComponent: Component {
@@ -4673,8 +4813,13 @@ PanelWindow {
                 active: islandContainer.calendarLayerVisible || (overlayUnloadGraceTimer.running && islandContainer.previousIslandState === "calendar")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.calendarLayerVisible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                opacity: (islandContainer.calendarLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: (islandContainer.calendarLayerVisible && islandContainer.contentRevealed) ? 150 : 60
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 onLoaded: islandContainer.forceActiveFocus()
 
                 sourceComponent: Component {
