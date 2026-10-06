@@ -3104,7 +3104,7 @@ PanelWindow {
                     if (islandContainer.islandState === "expanded" || islandContainer.islandState === "bluetooth_expanded") {
                         return "full";
                     }
-                    if (userConfig.notchMode === "circle") {
+                    if (userConfig && userConfig.notchMode === "circle") {
                         if (islandContainer.islandState === "normal" || islandContainer.islandState === "default"
                                 || (islandContainer.islandState !== "expanded"
                                     && islandContainer.islandState !== "bluetooth_expanded"
@@ -3127,165 +3127,244 @@ PanelWindow {
                     return "";
                 }
 
-                readonly property bool enabledForCurrentMode: {
-                    if (!userConfig) return false;
-                    switch (currentMode) {
-                    case "full": return userConfig.dynamicResizeEnabledFull === true;
-                    case "minimum": return userConfig.dynamicResizeEnabledMinimum === true;
-                    case "circle": return userConfig.dynamicResizeEnabledCircle === true;
-                    default: return false;
-                    }
+                // --- FULL MODE TRACK (Expanded Island) ---
+                readonly property bool enabledFull: userConfig ? userConfig.dynamicResizeEnabledFull === true : false
+                readonly property int maxExpansionPctFull: (userConfig && userConfig.dynamicResizeMaxPctFull !== undefined) ? userConfig.dynamicResizeMaxPctFull : 0
+                readonly property real baseWidthFull: userConfig ? userConfig.notchOpenWidth : 640
+                readonly property real baseHeightFull: userConfig ? userConfig.notchOpenHeight : 190
+                property real requestedWidthFull: 0
+                property real requestedHeightFull: 0
+                readonly property real maxWidthFull: Math.round(baseWidthFull * (1.0 + maxExpansionPctFull / 100.0))
+                readonly property real maxHeightFull: Math.round(baseHeightFull * (1.0 + maxExpansionPctFull / 100.0))
+                readonly property real overflowWFull: Math.max(0, requestedWidthFull - baseWidthFull)
+                readonly property real overflowHFull: Math.max(0, requestedHeightFull - baseHeightFull)
+                readonly property real targetExtraWidthFull: (enabledFull && baseWidthFull > 0 && overflowWFull > 0)
+                    ? Math.min(overflowWFull, maxWidthFull - baseWidthFull) : 0
+                readonly property real targetExtraHeightFull: (enabledFull && baseHeightFull > 0 && overflowHFull > 0)
+                    ? Math.min(overflowHFull, maxHeightFull - baseHeightFull) : 0
+                property real activeExtraWidthFull: 0
+                property real activeExtraHeightFull: 0
+
+                // --- MINIMUM MODE TRACK (Closed Notch) ---
+                readonly property bool enabledMinimum: userConfig ? userConfig.dynamicResizeEnabledMinimum === true : false
+                readonly property int maxExpansionPctMinimum: (userConfig && userConfig.dynamicResizeMaxPctMinimum !== undefined) ? userConfig.dynamicResizeMaxPctMinimum : 0
+                readonly property real baseWidthMinimum: {
+                    const clockAllowance = (userConfig && userConfig.minimumAlwaysShowClock && userConfig.notchMode !== "circle") ? 60 : 0;
+                    return (islandContainer.currentTrack !== ""
+                        ? Math.round((userConfig ? userConfig.notchClosedWidth : 185) + 2 * Math.max(0, (userConfig ? userConfig.notchClosedHeight : 32) - 12) + 20)
+                        : (userConfig ? userConfig.notchClosedWidth : 185)) + clockAllowance;
                 }
+                readonly property real baseHeightMinimum: userConfig ? userConfig.notchClosedHeight : 32
+                property real requestedWidthMinimum: 0
+                property real requestedHeightMinimum: 0
+                readonly property real maxWidthMinimum: Math.round(baseWidthMinimum * (1.0 + maxExpansionPctMinimum / 100.0))
+                readonly property real maxHeightMinimum: Math.round(baseHeightMinimum * (1.0 + maxExpansionPctMinimum / 100.0))
+                readonly property real overflowWMinimum: Math.max(0, requestedWidthMinimum - baseWidthMinimum)
+                readonly property real overflowHMinimum: Math.max(0, requestedHeightMinimum - baseHeightMinimum)
+                readonly property real targetExtraWidthMinimum: (enabledMinimum && baseWidthMinimum > 0 && overflowWMinimum > 0)
+                    ? Math.min(overflowWMinimum, maxWidthMinimum - baseWidthMinimum) : 0
+                readonly property real targetExtraHeightMinimum: (enabledMinimum && baseHeightMinimum > 0 && overflowHMinimum > 0)
+                    ? Math.min(overflowHMinimum, maxHeightMinimum - baseHeightMinimum) : 0
+                property real activeExtraWidthMinimum: 0
+                property real activeExtraHeightMinimum: 0
 
-                readonly property int maxExpansionPct: {
-                    if (!userConfig) return 0;
-                    switch (currentMode) {
-                    case "full": return userConfig.dynamicResizeMaxPctFull;
-                    case "minimum": return userConfig.dynamicResizeMaxPctMinimum;
-                    case "circle": return userConfig.dynamicResizeMaxPctCircle;
-                    default: return 0;
-                    }
+                // --- CIRCLE MODE TRACK (Closed Circle) ---
+                readonly property bool enabledCircle: userConfig ? userConfig.dynamicResizeEnabledCircle === true : false
+                readonly property int maxExpansionPctCircle: (userConfig && userConfig.dynamicResizeMaxPctCircle !== undefined) ? userConfig.dynamicResizeMaxPctCircle : 0
+                readonly property real baseWidthCircle: userConfig ? userConfig.notchCircleClosedSize : 44
+                readonly property real baseHeightCircle: userConfig ? userConfig.notchCircleClosedSize : 44
+                property real requestedWidthCircle: 0
+                property real requestedHeightCircle: 0
+                readonly property real maxWidthCircle: Math.round(baseWidthCircle * (1.0 + maxExpansionPctCircle / 100.0))
+                readonly property real maxHeightCircle: Math.round(baseHeightCircle * (1.0 + maxExpansionPctCircle / 100.0))
+                readonly property real overflowWCircle: Math.max(0, requestedWidthCircle - baseWidthCircle)
+                readonly property real overflowHCircle: Math.max(0, requestedHeightCircle - baseHeightCircle)
+                readonly property real targetExtraWidthCircle: (enabledCircle && baseWidthCircle > 0 && overflowWCircle > 0)
+                    ? Math.min(overflowWCircle, maxWidthCircle - baseWidthCircle) : 0
+                readonly property real targetExtraHeightCircle: (enabledCircle && baseHeightCircle > 0 && overflowHCircle > 0)
+                    ? Math.min(overflowHCircle, maxHeightCircle - baseHeightCircle) : 0
+                property real activeExtraWidthCircle: 0
+                property real activeExtraHeightCircle: 0
+
+                // Backward-compatibility aliases
+                readonly property real activeExtraWidth: {
+                    if (currentMode === "full") return activeExtraWidthFull;
+                    if (currentMode === "circle") return activeExtraWidthCircle;
+                    return activeExtraWidthMinimum;
                 }
-
-                readonly property real baseWidth: {
-                    switch (currentMode) {
-                    case "full": return userConfig ? userConfig.notchOpenWidth : 640;
-                    case "minimum":
-                        const clockAllowance = (userConfig && userConfig.minimumAlwaysShowClock && userConfig.notchMode !== "circle") ? 60 : 0;
-                        return (islandContainer.currentTrack !== ""
-                            ? Math.round(userConfig.notchClosedWidth + 2 * Math.max(0, userConfig.notchClosedHeight - 12) + 20)
-                            : (userConfig ? userConfig.notchClosedWidth : 185)) + clockAllowance;
-                    case "circle": return userConfig ? userConfig.notchCircleClosedSize : 44;
-                    default: return 0;
-                    }
+                readonly property real activeExtraHeight: {
+                    if (currentMode === "full") return activeExtraHeightFull;
+                    if (currentMode === "circle") return activeExtraHeightCircle;
+                    return activeExtraHeightMinimum;
                 }
-
-                readonly property real baseHeight: {
-                    switch (currentMode) {
-                    case "full": return userConfig ? userConfig.notchOpenHeight : 190;
-                    case "minimum": return userConfig ? userConfig.notchClosedHeight : 32;
-                    case "circle": return userConfig ? userConfig.notchCircleClosedSize : 44;
-                    default: return 0;
-                    }
-                }
-
-                property real requestedWidth: 0
-                property real requestedHeight: 0
-
-                function updateRequestedSizes() {
-                    let rw = 0;
-                    let rh = 0;
-                    if (currentMode === "full" && expandedPlayerLoader.item && expandedPlayerLoader.active) {
-                        rw = Number(expandedPlayerLoader.item.requestedContentWidth) || 0;
-                        rh = Number(expandedPlayerLoader.item.requestedContentHeight) || 0;
-                    } else if (currentMode === "minimum" && closedWidgetLoader.item && closedWidgetLoader.active) {
-                        rw = Number(closedWidgetLoader.item.requestedContentWidth) || 0;
-                        rh = Number(closedWidgetLoader.item.requestedContentHeight) || 0;
-                    } else if (currentMode === "circle" && circleClosedLoader.item && circleClosedLoader.active) {
-                        rw = Number(circleClosedLoader.item.requestedContentWidth) || 0;
-                        rh = Number(circleClosedLoader.item.requestedContentHeight) || 0;
-                    }
-                    requestedWidth = rw;
-                    requestedHeight = rh;
-                    updateActiveDimensions();
-                }
-
-                readonly property real maxWidth: Math.round(baseWidth * (1.0 + maxExpansionPct / 100.0))
-                readonly property real maxHeight: Math.round(baseHeight * (1.0 + maxExpansionPct / 100.0))
-
-                readonly property real overflowW: Math.max(0, requestedWidth - baseWidth)
-                readonly property real overflowH: Math.max(0, requestedHeight - baseHeight)
-
                 readonly property real targetExtraWidth: {
-                    if (!enabledForCurrentMode || baseWidth <= 0) return 0;
-                    if (overflowW <= 0) return 0;
-                    return Math.min(overflowW, maxWidth - baseWidth);
+                    if (currentMode === "full") return targetExtraWidthFull;
+                    if (currentMode === "circle") return targetExtraWidthCircle;
+                    return targetExtraWidthMinimum;
                 }
-
                 readonly property real targetExtraHeight: {
-                    if (!enabledForCurrentMode || baseHeight <= 0) return 0;
-                    if (overflowH <= 0) return 0;
-                    return Math.min(overflowH, maxHeight - baseHeight);
+                    if (currentMode === "full") return targetExtraHeightFull;
+                    if (currentMode === "circle") return targetExtraHeightCircle;
+                    return targetExtraHeightMinimum;
                 }
-
-                property real activeExtraWidth: 0
-                property real activeExtraHeight: 0
-                property string previousMode: ""
 
                 Timer {
-                    id: shrinkSettleTimer
+                    id: shrinkSettleTimerFull
                     interval: 150
                     repeat: false
                     onTriggered: {
-                        dynamicResizeEngine.activeExtraWidth = dynamicResizeEngine.targetExtraWidth;
-                        dynamicResizeEngine.activeExtraHeight = dynamicResizeEngine.targetExtraHeight;
-                    }
-                }
-
-                function updateActiveDimensions() {
-                    // Lock activeExtra dimensions while the capsule is morphing to prevent mid-flight target shifts
-                    if (mainCapsule.isMorphing) {
-                        return;
-                    }
-
-                    if (currentMode !== previousMode || islandContainer.islandState !== islandContainer.previousIslandState) {
-                        previousMode = currentMode;
-                        shrinkSettleTimer.stop();
-                        activeExtraWidth = targetExtraWidth;
-                        activeExtraHeight = targetExtraHeight;
-                        return;
-                    }
-
-                    const targetW = targetExtraWidth;
-                    const targetH = targetExtraHeight;
-
-                    const isGrowingW = targetW > (activeExtraWidth === 0 ? 0 : activeExtraWidth + 3);
-                    const isGrowingH = targetH > (activeExtraHeight === 0 ? 0 : activeExtraHeight + 3);
-
-                    if (isGrowingW) activeExtraWidth = targetW;
-                    if (isGrowingH) activeExtraHeight = targetH;
-
-                    const isShrinkingW = (targetW === 0 && activeExtraWidth > 0) || (targetW < activeExtraWidth - 3);
-                    const isShrinkingH = (targetH === 0 && activeExtraHeight > 0) || (targetH < activeExtraHeight - 3);
-
-                    if (isShrinkingW || isShrinkingH) {
-                        if (!shrinkSettleTimer.running) {
-                            shrinkSettleTimer.restart();
+                        if (!mainCapsule.isMorphing) {
+                            dynamicResizeEngine.activeExtraWidthFull = dynamicResizeEngine.targetExtraWidthFull;
+                            dynamicResizeEngine.activeExtraHeightFull = dynamicResizeEngine.targetExtraHeightFull;
                         }
-                    } else {
-                        shrinkSettleTimer.stop();
                     }
                 }
 
-                onTargetExtraWidthChanged: updateActiveDimensions()
-                onTargetExtraHeightChanged: updateActiveDimensions()
-                onCurrentModeChanged: updateRequestedSizes()
-                onEnabledForCurrentModeChanged: updateRequestedSizes()
-                onBaseWidthChanged: updateRequestedSizes()
-                onBaseHeightChanged: updateRequestedSizes()
-                onMaxExpansionPctChanged: updateRequestedSizes()
+                Timer {
+                    id: shrinkSettleTimerMinimum
+                    interval: 150
+                    repeat: false
+                    onTriggered: {
+                        if (!mainCapsule.isMorphing) {
+                            dynamicResizeEngine.activeExtraWidthMinimum = dynamicResizeEngine.targetExtraWidthMinimum;
+                            dynamicResizeEngine.activeExtraHeightMinimum = dynamicResizeEngine.targetExtraHeightMinimum;
+                        }
+                    }
+                }
+
+                Timer {
+                    id: shrinkSettleTimerCircle
+                    interval: 150
+                    repeat: false
+                    onTriggered: {
+                        if (!mainCapsule.isMorphing) {
+                            dynamicResizeEngine.activeExtraWidthCircle = dynamicResizeEngine.targetExtraWidthCircle;
+                            dynamicResizeEngine.activeExtraHeightCircle = dynamicResizeEngine.targetExtraHeightCircle;
+                        }
+                    }
+                }
+
+                function updateActiveDimensionsFull() {
+                    if (mainCapsule.isMorphing) return;
+                    const targetW = targetExtraWidthFull;
+                    const targetH = targetExtraHeightFull;
+                    if (targetW > activeExtraWidthFull || targetH > activeExtraHeightFull) {
+                        shrinkSettleTimerFull.stop();
+                        activeExtraWidthFull = targetW;
+                        activeExtraHeightFull = targetH;
+                    } else if (targetW < activeExtraWidthFull - 3 || targetH < activeExtraHeightFull - 3) {
+                        if (!shrinkSettleTimerFull.running) shrinkSettleTimerFull.restart();
+                    } else {
+                        shrinkSettleTimerFull.stop();
+                        activeExtraWidthFull = targetW;
+                        activeExtraHeightFull = targetH;
+                    }
+                }
+
+                function updateActiveDimensionsMinimum() {
+                    if (mainCapsule.isMorphing) return;
+                    const targetW = targetExtraWidthMinimum;
+                    const targetH = targetExtraHeightMinimum;
+                    if (targetW > activeExtraWidthMinimum || targetH > activeExtraHeightMinimum) {
+                        shrinkSettleTimerMinimum.stop();
+                        activeExtraWidthMinimum = targetW;
+                        activeExtraHeightMinimum = targetH;
+                    } else if (targetW < activeExtraWidthMinimum - 3 || targetH < activeExtraHeightMinimum - 3) {
+                        if (!shrinkSettleTimerMinimum.running) shrinkSettleTimerMinimum.restart();
+                    } else {
+                        shrinkSettleTimerMinimum.stop();
+                        activeExtraWidthMinimum = targetW;
+                        activeExtraHeightMinimum = targetH;
+                    }
+                }
+
+                function updateActiveDimensionsCircle() {
+                    if (mainCapsule.isMorphing) return;
+                    const targetW = targetExtraWidthCircle;
+                    const targetH = targetExtraHeightCircle;
+                    if (targetW > activeExtraWidthCircle || targetH > activeExtraHeightCircle) {
+                        shrinkSettleTimerCircle.stop();
+                        activeExtraWidthCircle = targetW;
+                        activeExtraHeightCircle = targetH;
+                    } else if (targetW < activeExtraWidthCircle - 3 || targetH < activeExtraHeightCircle - 3) {
+                        if (!shrinkSettleTimerCircle.running) shrinkSettleTimerCircle.restart();
+                    } else {
+                        shrinkSettleTimerCircle.stop();
+                        activeExtraWidthCircle = targetW;
+                        activeExtraHeightCircle = targetH;
+                    }
+                }
+
+                function updateRequestedSizesFull() {
+                    let rw = 0;
+                    let rh = 0;
+                    if (expandedPlayerLoader.item) {
+                        rw = Number(expandedPlayerLoader.item.requestedContentWidth) || 0;
+                        rh = Number(expandedPlayerLoader.item.requestedContentHeight) || 0;
+                    }
+                    requestedWidthFull = rw;
+                    requestedHeightFull = rh;
+                    updateActiveDimensionsFull();
+                }
+
+                function updateRequestedSizesMinimum() {
+                    let rw = 0;
+                    let rh = 0;
+                    if (closedWidgetLoader.item) {
+                        rw = Number(closedWidgetLoader.item.requestedContentWidth) || 0;
+                        rh = Number(closedWidgetLoader.item.requestedContentHeight) || 0;
+                    }
+                    requestedWidthMinimum = rw;
+                    requestedHeightMinimum = rh;
+                    updateActiveDimensionsMinimum();
+                }
+
+                function updateRequestedSizesCircle() {
+                    let rw = 0;
+                    let rh = 0;
+                    if (circleClosedLoader.item) {
+                        rw = Number(circleClosedLoader.item.requestedContentWidth) || 0;
+                        rh = Number(circleClosedLoader.item.requestedContentHeight) || 0;
+                    }
+                    requestedWidthCircle = rw;
+                    requestedHeightCircle = rh;
+                    updateActiveDimensionsCircle();
+                }
+
+                function updateRequestedSizes() {
+                    updateRequestedSizesFull();
+                    updateRequestedSizesMinimum();
+                    updateRequestedSizesCircle();
+                }
+
+                onTargetExtraWidthFullChanged: updateActiveDimensionsFull()
+                onTargetExtraHeightFullChanged: updateActiveDimensionsFull()
+                onTargetExtraWidthMinimumChanged: updateActiveDimensionsMinimum()
+                onTargetExtraHeightMinimumChanged: updateActiveDimensionsMinimum()
+                onTargetExtraWidthCircleChanged: updateActiveDimensionsCircle()
+                onTargetExtraHeightCircleChanged: updateActiveDimensionsCircle()
             }
 
             Connections {
                 target: closedWidgetLoader.item
                 ignoreUnknownSignals: true
-                function onRequestedContentWidthChanged() { dynamicResizeEngine.updateRequestedSizes(); }
-                function onRequestedContentHeightChanged() { dynamicResizeEngine.updateRequestedSizes(); }
+                function onRequestedContentWidthChanged() { dynamicResizeEngine.updateRequestedSizesMinimum(); }
+                function onRequestedContentHeightChanged() { dynamicResizeEngine.updateRequestedSizesMinimum(); }
             }
 
             Connections {
                 target: circleClosedLoader.item
                 ignoreUnknownSignals: true
-                function onRequestedContentWidthChanged() { dynamicResizeEngine.updateRequestedSizes(); }
-                function onRequestedContentHeightChanged() { dynamicResizeEngine.updateRequestedSizes(); }
+                function onRequestedContentWidthChanged() { dynamicResizeEngine.updateRequestedSizesCircle(); }
+                function onRequestedContentHeightChanged() { dynamicResizeEngine.updateRequestedSizesCircle(); }
             }
 
             Connections {
                 target: expandedPlayerLoader.item
                 ignoreUnknownSignals: true
-                function onRequestedContentWidthChanged() { dynamicResizeEngine.updateRequestedSizes(); }
-                function onRequestedContentHeightChanged() { dynamicResizeEngine.updateRequestedSizes(); }
-                function onCurrentPageChanged() { dynamicResizeEngine.updateRequestedSizes(); }
+                function onRequestedContentWidthChanged() { dynamicResizeEngine.updateRequestedSizesFull(); }
+                function onRequestedContentHeightChanged() { dynamicResizeEngine.updateRequestedSizesFull(); }
+                function onCurrentPageChanged() { dynamicResizeEngine.updateRequestedSizesFull(); }
             }
             readonly property bool notificationHistorySurface: islandContainer.islandState === "notification_center"
             readonly property bool borderEnabled: userConfig.notchBorderEnabled === true
@@ -3316,7 +3395,7 @@ PanelWindow {
                         return userConfig.notchOpenWidth;
                     case "expanded":
                     case "bluetooth_expanded":
-                        return userConfig.notchOpenWidth + dynamicResizeEngine.activeExtraWidth;
+                        return userConfig.notchOpenWidth + dynamicResizeEngine.activeExtraWidthFull;
                     case "notification":
                         if (!notificationLoader.item) return 272;
                         return Math.max(
@@ -3328,7 +3407,7 @@ PanelWindow {
                     case "split":
                         return islandContainer.splitCapsuleWidth;
                     default:
-                        return userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraWidth;
+                        return userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraWidthCircle;
                     }
                 }
 
@@ -3374,7 +3453,7 @@ PanelWindow {
                     return 420;
                 case "expanded":
                 case "bluetooth_expanded":
-                    return userConfig.notchOpenWidth + dynamicResizeEngine.activeExtraWidth;
+                    return userConfig.notchOpenWidth + dynamicResizeEngine.activeExtraWidthFull;
                 case "notification":
                     if (!notificationLoader.item) return 272;
                     return Math.max(
@@ -3386,7 +3465,7 @@ PanelWindow {
                     const standardClosedWidth = (islandContainer.currentTrack !== ""
                         ? Math.round(userConfig.notchClosedWidth + 2 * Math.max(0, userConfig.notchClosedHeight - 12) + 20)
                         : userConfig.notchClosedWidth) + clockAllowance;
-                    return standardClosedWidth + dynamicResizeEngine.activeExtraWidth;
+                    return standardClosedWidth + dynamicResizeEngine.activeExtraWidthMinimum;
                 }
             }
             readonly property real targetHeight: {
@@ -3415,7 +3494,7 @@ PanelWindow {
                 case "bluetooth_expanded": {
                     const shelfExtra = (expandedPlayerLoader.item && expandedPlayerLoader.item.currentPage === 0 && expandedPlayerLoader.item.shelfExtraHeight)
                         ? expandedPlayerLoader.item.shelfExtraHeight : 0;
-                    return userConfig.notchOpenHeight + dynamicResizeEngine.activeExtraHeight + shelfExtra;
+                    return userConfig.notchOpenHeight + dynamicResizeEngine.activeExtraHeightFull + shelfExtra;
                 }
                 case "notification":
                     return notificationLoader.item
@@ -3423,8 +3502,8 @@ PanelWindow {
                         : 56;
                 default:
                     if (userConfig.notchMode === "circle")
-                        return userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraHeight;
-                    return userConfig.notchClosedHeight + dynamicResizeEngine.activeExtraHeight;
+                        return userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraHeightCircle;
+                    return userConfig.notchClosedHeight + dynamicResizeEngine.activeExtraHeightMinimum;
                 }
             }
             readonly property real targetRadius: {
@@ -4083,8 +4162,8 @@ PanelWindow {
                 readonly property real restingWidth: (islandContainer.currentTrack !== ""
                     ? Math.round((userConfig ? userConfig.notchClosedWidth : 185) + 2 * Math.max(0, (userConfig ? userConfig.notchClosedHeight : 32) - 12) + 20)
                     : (userConfig ? userConfig.notchClosedWidth : 185)) + ((userConfig && userConfig.minimumAlwaysShowClock && userConfig.notchMode !== "circle") ? 60 : 0)
-                width: restingWidth + dynamicResizeEngine.activeExtraWidth
-                height: userConfig ? userConfig.notchClosedHeight : 32
+                width: restingWidth + dynamicResizeEngine.activeExtraWidthMinimum
+                height: (userConfig ? userConfig.notchClosedHeight : 32) + dynamicResizeEngine.activeExtraHeightMinimum
                 property bool warm: false
                 active: !root.overviewVisible
                     && userConfig.notchMode !== "circle"
@@ -4162,8 +4241,8 @@ PanelWindow {
             Loader {
                 id: circleClosedLoader
                 anchors.centerIn: parent
-                width: userConfig ? userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraWidth : 44
-                height: userConfig ? userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraHeight : 44
+                width: userConfig ? userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraWidthCircle : 44
+                height: userConfig ? userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraHeightCircle : 44
                 property bool warm: false
                 active: !root.overviewVisible
                     && userConfig.notchMode === "circle"
@@ -4318,11 +4397,11 @@ PanelWindow {
                 anchors.top: !root.isBottom ? parent.top : undefined
                 anchors.bottom: root.isBottom ? parent.bottom : undefined
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: userConfig ? (userConfig.notchOpenWidth + dynamicResizeEngine.activeExtraWidth) : 640
+                width: userConfig ? (userConfig.notchOpenWidth + dynamicResizeEngine.activeExtraWidthFull) : 640
                 height: {
                     const shelfExtra = (item && item.currentPage === 0 && item.shelfExtraHeight)
                         ? item.shelfExtraHeight : 0;
-                    return (userConfig ? userConfig.notchOpenHeight : 190) + dynamicResizeEngine.activeExtraHeight + shelfExtra;
+                    return (userConfig ? userConfig.notchOpenHeight : 190) + dynamicResizeEngine.activeExtraHeightFull + shelfExtra;
                 }
                 property bool warm: false
                 active: islandContainer.expandedLayerVisible || warm
