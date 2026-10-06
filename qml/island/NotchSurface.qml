@@ -11,10 +11,6 @@ Item {
     property real topCornerRadius: 6
     property real bottomCornerRadius: radius
 
-    property real springStiffness: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.islandSpringStiffness > 0)
-        ? UserConfig.islandSpringStiffness : 4.0
-    property real springDamping: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.islandSpringDamping > 0)
-        ? UserConfig.islandSpringDamping : 0.34
     property int morphDuration: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.islandSpringStiffness > 0)
         ? Math.round(380 * Math.sqrt(4.0 / Math.max(1.0, UserConfig.islandSpringStiffness)))
         : 380

@@ -3665,8 +3665,6 @@ PanelWindow {
                 borderColor: mainCapsule.outlineColor
                 borderWidth: mainCapsule.outlineWidth
                 morphDuration: mainCapsule.morphDuration
-                springStiffness: mainCapsule.dynamicHeightStiffness
-                springDamping: mainCapsule.dynamicHeightDamping
                 topCornerRadius: userConfig.notchTopCornerRadius
                 bottomCornerRadius: islandContainer.islandState === "expanded" || islandContainer.islandState === "control_center"
                     ? userConfig.notchBottomCornerRadius + 6

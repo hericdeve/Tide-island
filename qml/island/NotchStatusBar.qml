@@ -853,48 +853,5 @@ Item {
                 }
             }
         }
-
-        // macOS Style Close Button (Traffic Light)
-        Item {
-            id: closeBtnContainer
-            width: 20
-            height: 24
-            anchors.verticalCenter: parent.verticalCenter
-
-            Rectangle {
-                id: trafficLightCircle
-                anchors.centerIn: parent
-                width: 13
-                height: 13
-                radius: 6.5
-                color: closeMouse.pressed ? "#bf4942" : "#ff5f56"
-                border.width: 0.5
-                border.color: closeMouse.pressed ? "#80221e" : "#e0443e"
-                scale: closeMouse.pressed ? 0.88 : (closeMouse.containsMouse ? 1.08 : 1.0)
-
-                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                Behavior on color { ColorAnimation { duration: 100 } }
-
-                Text {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -0.5
-                    text: "✕"
-                    color: "#4d0000"
-                    font.pixelSize: 8
-                    font.weight: Font.Bold
-                    opacity: closeMouse.containsMouse ? 0.9 : 0.0
-
-                    Behavior on opacity { NumberAnimation { duration: 100 } }
-                }
-            }
-
-            MouseArea {
-                id: closeMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.closeRequested()
-            }
-        }
     }
 }
