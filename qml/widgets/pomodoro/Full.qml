@@ -66,10 +66,10 @@ Item {
     Connections {
         target: PomotroidBackend
         function onTagsChanged() {
-            root.currentSubject = PomotroidBackend.subject;
-            root.currentTopic = PomotroidBackend.subjectTopic;
-            root.currentStudyType = PomotroidBackend.studyType;
-            root.currentNotes = PomotroidBackend.notes;
+            if (!subInput.activeFocus) root.currentSubject = PomotroidBackend.subject;
+            if (!topInput.activeFocus) root.currentTopic = PomotroidBackend.subjectTopic;
+            if (!typInput.activeFocus) root.currentStudyType = PomotroidBackend.studyType;
+            if (!notInput.activeFocus) root.currentNotes = PomotroidBackend.notes;
         }
     }
 
