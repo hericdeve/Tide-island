@@ -54,10 +54,10 @@ PagePanel {
                 font.pixelSize: 30
             }
 
-            // 1. Island Capsule Spring Physics
+            // 1. Island Capsule Motion
             Text {
                 id: islandPhysicsTitle
-                text: "Island Capsule Physics"
+                text: "Island Capsule Motion"
                 anchors.top: title.bottom
                 anchors.topMargin: 40
                 anchors.left: parent.left
@@ -94,28 +94,14 @@ PagePanel {
                     spacing: 16
 
                     SettingsSliderRow {
-                        title: "Capsule Spring Stiffness"
-                        description: "Responsiveness and frequency of the island capsule expansion and morphing spring"
+                        title: "Capsule Morph Speed"
+                        description: "Speed of the island expansion and morphing animations (higher is faster)"
                         keyName: "islandSpringStiffness"
                         fallbackValue: 4.0
                         minimumValue: 1.0
                         maximumValue: 10.0
                         stepSize: 0.1
                         decimals: 1
-                        width: parent.width
-                    }
-
-                    SplitLine { width: parent.width }
-
-                    SettingsSliderRow {
-                        title: "Capsule Spring Damping"
-                        description: "Damping ratio of capsule morphing (lower creates bouncy overshoot, higher settles smoothly)"
-                        keyName: "islandSpringDamping"
-                        fallbackValue: 0.33
-                        minimumValue: 0.10
-                        maximumValue: 1.00
-                        stepSize: 0.02
-                        decimals: 2
                         width: parent.width
                     }
                 }

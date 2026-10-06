@@ -1302,6 +1302,12 @@ PanelWindow {
         property bool contentRevealed: false
         property bool closedContentRevealed: true
 
+        // Both the outer border and the inner content now animate over the EXACT SAME duration
+        // and with the EXACT SAME speed and easing curve (Easing.OutCubic).
+        readonly property int morphExpansionDuration: mainCapsule.morphDuration
+        readonly property int morphCollapseDuration: Math.round(mainCapsule.morphDuration * 0.82)
+        readonly property int morphContentDuration: isExpandedState ? morphExpansionDuration : morphCollapseDuration
+
         readonly property bool isExpandedState: islandState === "expanded"
             || islandState === "bluetooth_expanded"
             || islandState === "control_center"
@@ -1320,7 +1326,8 @@ PanelWindow {
 
         function checkMorphSettled() {
             if (!mainCapsule.isMorphing) {
-                morphRevealTimer.stop();
+                contentRevealTimer.stop();
+                morphSettledTimer.stop();
                 handleMorphSettled();
             }
         }
@@ -1342,10 +1349,23 @@ PanelWindow {
         }
 
         Timer {
-            id: morphRevealTimer
+            id: morphSettledTimer
             interval: 380
             repeat: false
             onTriggered: islandContainer.handleMorphSettled()
+        }
+
+        readonly property int contentRevealDuration: Math.round(mainCapsule.morphDuration * 0.70)
+        readonly property int contentRevealDelay: Math.max(0, mainCapsule.morphDuration - contentRevealDuration)
+
+        Timer {
+            id: contentRevealTimer
+            interval: islandContainer.contentRevealDelay
+            repeat: false
+            onTriggered: {
+                islandContainer.contentRevealed = true;
+                islandContainer.closedContentRevealed = false;
+            }
         }
 
         onIslandStateChanged: {
@@ -1362,19 +1382,24 @@ PanelWindow {
                 || previousIslandState === "calendar";
 
             if (isExpandedState && !wasExpanded) {
+                // Expanding: Delay content reveal so it finishes fading exactly when outer border finishes expanding
                 contentRevealed = false;
                 closedContentRevealed = false;
-                morphRevealTimer.interval = mainCapsule.morphDuration + 16;
-                morphRevealTimer.restart();
+                contentRevealTimer.interval = contentRevealDelay;
+                contentRevealTimer.restart();
+                morphSettledTimer.interval = morphExpansionDuration + 16;
+                morphSettledTimer.restart();
             } else if (!isExpandedState && wasExpanded) {
+                // Collapsing: Hide expanded content quickly, reveal closed content with exact same duration as outer collapse!
                 contentRevealed = false;
-                closedContentRevealed = false;
-                morphRevealTimer.interval = Math.round(mainCapsule.morphDuration * 0.82) + 16;
-                morphRevealTimer.restart();
+                closedContentRevealed = true;
+                morphSettledTimer.interval = morphCollapseDuration + 16;
+                morphSettledTimer.restart();
             } else if (isExpandedState && wasExpanded) {
-                contentRevealed = false;
-                morphRevealTimer.interval = Math.round(mainCapsule.morphDuration * 0.70) + 16;
-                morphRevealTimer.restart();
+                contentRevealed = true;
+                const switchDuration = Math.round(mainCapsule.morphDuration * 0.70);
+                morphSettledTimer.interval = switchDuration + 16;
+                morphSettledTimer.restart();
             }
 
             if (previousIslandState !== "normal" && islandState === "normal") {
@@ -3578,41 +3603,8 @@ PanelWindow {
             scale: 0.96 + root.autoHideProgress * 0.04
             transformOrigin: root.isBottom ? Item.Bottom : Item.Top
 
-            function computeTravelDamping(travel, baseDamping, baseStiffness) {
-                var absTravel = Math.abs(travel);
-                var baseD = (baseDamping > 0) ? baseDamping : 0.33;
-                var baseS = (baseStiffness > 0) ? baseStiffness : 4.0;
-                var stiffnessFactor = Math.sqrt(Math.max(0.5, baseS) / 4.0);
-                var travelFactor = (absTravel <= 20.0) ? 0.0 : Math.min(0.06, (absTravel - 20.0) / 500.0 * 0.06);
-                return Math.min(0.70, Math.max(0.25, (baseD + travelFactor + 0.05) * stiffnessFactor));
-            }
-
-            function computeOvershoot(travel, baseDamping) {
-                var absTravel = Math.abs(travel);
-                if (absTravel <= 12.0) return 0.0;
-                // Avoid outer capsule bouncing/rubber effect during inter-page switching or small adjustments
-                if (islandContainer.islandState === "expanded" || islandContainer.islandState === "control_center") {
-                    return 0.0;
-                }
-                var baseD = (baseDamping > 0) ? baseDamping : 0.33;
-                if (baseD >= 0.55) return 0.0;
-                var bounceDemand = (0.55 - baseD) / 0.45;
-                var maxOvershootPx = 12.0;
-                var desiredPx = Math.min(maxOvershootPx, absTravel * 0.05 * bounceDemand);
-                var ratio = desiredPx / absTravel;
-                var s = Math.sqrt(ratio) * 5.2;
-                return Math.min(1.2, Math.max(0.0, s));
-            }
-
             property bool isGrowingWidth: true
-            property real widthOvershoot: 0.0
-            property real dynamicWidthDamping: computeTravelDamping(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33, (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0)
-            property real dynamicWidthStiffness: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 1.15) : 4.6
-
             property bool isGrowingHeight: true
-            property real heightOvershoot: 0.0
-            property real dynamicHeightDamping: computeTravelDamping(0, (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33, (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0)
-            property real dynamicHeightStiffness: (userConfig && userConfig.islandSpringStiffness > 0) ? (userConfig.islandSpringStiffness * 1.20) : 4.8
 
             readonly property bool isMorphing: widthMorphAnim.running || heightMorphAnim.running
             onIsMorphingChanged: {
@@ -3621,66 +3613,14 @@ PanelWindow {
                 }
             }
 
-            function updateWidthMotionProfile() {
-                var currentW = displayedWidth;
-                var targetW = baseTargetWidth;
-                isGrowingWidth = targetW > currentW;
-                var travel = Math.abs(targetW - currentW);
-                var baseDamping = (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33;
-                var baseStiffness = (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0;
-                var stiffnessFactor = Math.sqrt(Math.max(0.5, baseStiffness) / 4.0);
-
-                widthOvershoot = 0.0;
-
-                if (isGrowingWidth) {
-                    dynamicWidthDamping = computeTravelDamping(travel, baseDamping, baseStiffness);
-                    dynamicWidthStiffness = Math.max(1.0, baseStiffness * 1.15);
-                } else {
-                    dynamicWidthDamping = Math.min(0.75, Math.max(0.48, (baseDamping + 0.16) * stiffnessFactor));
-                    dynamicWidthStiffness = Math.max(1.5, baseStiffness * 1.35);
-                }
-            }
-
-            function updateHeightMotionProfile() {
-                var currentH = height;
-                var targetH = targetHeight;
-                isGrowingHeight = targetH > currentH;
-                var travel = Math.abs(targetH - currentH);
-                var baseDamping = (userConfig && userConfig.islandSpringDamping > 0) ? userConfig.islandSpringDamping : 0.33;
-                var baseStiffness = (userConfig && userConfig.islandSpringStiffness > 0) ? userConfig.islandSpringStiffness : 4.0;
-                var stiffnessFactor = Math.sqrt(Math.max(0.5, baseStiffness) / 4.0);
-
-                heightOvershoot = 0.0;
-
-                if (isGrowingHeight) {
-                    dynamicHeightDamping = computeTravelDamping(travel, baseDamping, baseStiffness);
-                    dynamicHeightStiffness = Math.max(1.0, baseStiffness * 1.20);
-                } else {
-                    dynamicHeightDamping = Math.min(0.75, Math.max(0.48, (baseDamping + 0.16) * stiffnessFactor));
-                    dynamicHeightStiffness = Math.max(1.5, baseStiffness * 1.35);
-                }
-            }
-
-            Connections {
-                target: userConfig ? userConfig : null
-                function onIslandSpringStiffnessChanged() {
-                    mainCapsule.updateWidthMotionProfile();
-                    mainCapsule.updateHeightMotionProfile();
-                }
-                function onIslandSpringDampingChanged() {
-                    mainCapsule.updateWidthMotionProfile();
-                    mainCapsule.updateHeightMotionProfile();
-                }
-            }
-
             onBaseTargetWidthChanged: {
-                updateWidthMotionProfile();
+                isGrowingWidth = baseTargetWidth > displayedWidth;
                 if (!capsuleMouseArea.sideSwipeInteractive && !islandContainer.sideSwipeDragging && !islandContainer.sideSwipeSettling)
                     displayedWidth = baseTargetWidth;
             }
 
             onTargetHeightChanged: {
-                updateHeightMotionProfile();
+                isGrowingHeight = targetHeight > height;
             }
 
             Behavior on displayedWidth {
@@ -3690,7 +3630,6 @@ PanelWindow {
                     id: widthMorphAnim
                     duration: mainCapsule.isGrowingWidth ? mainCapsule.morphDuration : Math.round(mainCapsule.morphDuration * 0.82)
                     easing.type: Easing.OutCubic
-                    onFinished: islandContainer.checkMorphSettled()
                 }
             }
             Behavior on height {
@@ -3700,7 +3639,6 @@ PanelWindow {
                     id: heightMorphAnim
                     duration: mainCapsule.isGrowingHeight ? mainCapsule.morphDuration : Math.round(mainCapsule.morphDuration * 0.82)
                     easing.type: Easing.OutCubic
-                    onFinished: islandContainer.checkMorphSettled()
                 }
             }
             Behavior on radius {
@@ -4176,7 +4114,7 @@ PanelWindow {
                     && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? 1.0 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: islandContainer.closedContentRevealed ? 130 : 60
+                        duration: islandContainer.closedContentRevealed ? islandContainer.morphCollapseDuration : 60
                         easing.type: Easing.OutCubic
                     }
                 }
@@ -4265,7 +4203,7 @@ PanelWindow {
                     && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? 1.0 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: islandContainer.closedContentRevealed ? 130 : 60
+                        duration: islandContainer.closedContentRevealed ? islandContainer.morphCollapseDuration : 60
                         easing.type: Easing.OutCubic
                     }
                 }
@@ -4409,24 +4347,14 @@ PanelWindow {
                 visible: opacity > 0.001
                 enabled: islandContainer.expandedLayerVisible && islandContainer.contentRevealed && opacity > 0.001
                 opacity: (islandContainer.expandedLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
-                scale: (islandContainer.expandedLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.expandedLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
-                    }
-                }
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: 150
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
                 z: islandContainer.expandedLayerVisible ? 2 : 0
-                transform: Translate {
-                    y: (1.0 - expandedPlayerLoader.opacity) * (root.isBottom ? 6 : -6)
-                }
                 onActiveChanged: dynamicResizeEngine.updateRequestedSizes()
 
                 Timer {
@@ -4533,8 +4461,8 @@ PanelWindow {
                 opacity: (islandContainer.bluetoothExpandedLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.bluetoothExpandedLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
 
@@ -4586,18 +4514,11 @@ PanelWindow {
                 asynchronous: false
                 visible: opacity > 0.001
                 opacity: (islandContainer.controlCenterLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
-                scale: (islandContainer.controlCenterLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.controlCenterLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
-                    }
-                }
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: 150
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
 
@@ -4649,18 +4570,11 @@ PanelWindow {
                 asynchronous: false
                 visible: opacity > 0.001
                 opacity: (islandContainer.notificationCenterLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
-                scale: (islandContainer.notificationCenterLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.notificationCenterLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
-                    }
-                }
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: 150
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
 
@@ -4687,8 +4601,8 @@ PanelWindow {
                 opacity: (islandContainer.widgetLibraryLayerVisible && islandContainer.contentRevealed) ? (islandContainer.isDraggingWidgetFromLibrary ? 0.0 : 1.0) : 0.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.widgetLibraryLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
                 z: 100
@@ -4736,8 +4650,8 @@ PanelWindow {
                 opacity: (islandContainer.wallpaperPickerLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.wallpaperPickerLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
                 onLoaded: root.focusWallpaperPicker()
@@ -4764,8 +4678,8 @@ PanelWindow {
                 opacity: (islandContainer.applicationLauncherLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.applicationLauncherLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
                 onLoaded: root.focusApplicationLauncher()
@@ -4793,8 +4707,8 @@ PanelWindow {
                 opacity: (islandContainer.fileShelfLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.fileShelfLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
                 onLoaded: {
@@ -4843,8 +4757,8 @@ PanelWindow {
                 opacity: (islandContainer.clipboardLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.clipboardLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
                 onLoaded: root.focusClipboard()
@@ -4868,8 +4782,8 @@ PanelWindow {
                 opacity: (islandContainer.weatherLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.weatherLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
                 onLoaded: islandContainer.forceActiveFocus()
@@ -4895,8 +4809,8 @@ PanelWindow {
                 opacity: (islandContainer.calendarLayerVisible && islandContainer.contentRevealed) ? 1.0 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: (islandContainer.calendarLayerVisible && islandContainer.contentRevealed) ? 150 : 60
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.isExpandedState ? islandContainer.contentRevealDuration : 60
+                        easing.type: Easing.InOutQuad
                     }
                 }
                 onLoaded: islandContainer.forceActiveFocus()

@@ -120,7 +120,7 @@ Item {
 
     // Navigation is deliberately discrete: input never moves the page track.
     // Only an accepted one-page switch animates pageProgress.
-    readonly property int settleDuration: 180
+    readonly property int settleDuration: userConfig ? userConfig.swipeAnimationDuration : 220
     // This only disambiguates a swipe from a click; it is not a completion
     // threshold, so a short intentional gesture can never snap back.
     readonly property real pageSwipeActivationDistance: 8
