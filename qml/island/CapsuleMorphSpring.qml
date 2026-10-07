@@ -34,7 +34,16 @@ QtObject {
     // Assigned imperatively (not bound to driver.running) so handlers reacting
     // to a settle may retarget the spring without creating a binding loop.
     property bool running: false
+    // Fraction of the way from the last markOrigin() geometry to the current
+    // target along the dominant axis, clamped to [0, 1]. Content reveals are
+    // driven from this so they stay locked to the border on every frame.
+    property real transitionProgress: 1
+    // Seconds (scaled by responseScale) used for transitionProgress when a
+    // tracked transition has no geometric travel.
+    property real minimumTransitionTime: 0.22
 
+    property var _origin: [0, 0]
+    property real _progressClock: 0
     property bool _ready: false
     property bool _dirty: false
     property var _cur: [0, 0, 0]
@@ -51,7 +60,36 @@ QtObject {
         _target = [targetWidth, targetHeight, targetRadius];
         _vel = [0, 0, 0];
         _cur = _target.slice();
+        transitionProgress = 1;
         _stop();
+    }
+
+    // Starts a new tracked transition from the current on-screen geometry.
+    // Always ticks at least once so same-size transitions still settle.
+    function markOrigin() {
+        _origin = [_cur[0], _cur[1]];
+        _progressClock = 0;
+        transitionProgress = 0;
+        if (!driver.running)
+            _dirty = true;
+        _start();
+    }
+
+    function _updateProgress(dt) {
+        _progressClock += dt;
+        const dw = _target[0] - _origin[0];
+        const dh = _target[1] - _origin[1];
+        const axis = Math.abs(dw) >= Math.abs(dh) ? 0 : 1;
+        const total = axis === 0 ? dw : dh;
+        let p;
+        if (Math.abs(total) < 1.0) {
+            // No geometric travel (e.g. swapping equally sized panels): fall back
+            // to a short clock so content still cross-fades instead of popping.
+            p = _progressClock / Math.max(0.01, minimumTransitionTime * Math.max(0.1, responseScale));
+        } else {
+            p = (_cur[axis] - _origin[axis]) / total;
+        }
+        transitionProgress = Math.max(transitionProgress, Math.max(0, Math.min(1, p)));
     }
 
     function _start() {
@@ -186,11 +224,18 @@ QtObject {
         if (settled) {
             _vel = [0, 0, 0];
             _cur = _target.slice();
+            if (transitionProgress < 1) {
+                _updateProgress(dt);
+                if (transitionProgress < 1)
+                    return;
+            }
+            transitionProgress = 1;
             _stop();
             return;
         }
         _vel = vel;
         _cur = cur;
+        _updateProgress(dt);
     }
 
     onTargetWidthChanged: _setTarget(0, targetWidth, snapWidth)
