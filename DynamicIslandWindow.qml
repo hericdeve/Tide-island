@@ -3592,21 +3592,33 @@ PanelWindow {
                 if (root.isRightAligned)
                     return parent.width - displayedWidth - root.capsuleSideMargin;
                 return userConfig.islandPositionX === 50
-                    ? parent.width * 0.5 - displayedWidth / 2
-                    : parent.width * userConfig.islandPositionX / 100 - displayedWidth / 2;
+                    ? parent.width * 0.5 - width / 2
+                    : parent.width * userConfig.islandPositionX / 100 - width / 2;
             }
             clip: true
-            width: displayedWidth
-            height: targetHeight
-            radius: targetRadius
+            // displayedWidth / targetHeight / targetRadius are the geometry *targets*;
+            // capsuleMorph integrates them on the vsync clock with one shared spring.
+            width: capsuleMorph.width
+            height: capsuleMorph.height
+            radius: capsuleMorph.radius
             opacity: root.autoHideProgress * root.animatedCircleOpacity
             scale: 0.96 + root.autoHideProgress * 0.04
             transformOrigin: root.isBottom ? Item.Bottom : Item.Top
 
-            property bool isGrowingWidth: true
-            property bool isGrowingHeight: true
+            CapsuleMorphSpring {
+                id: capsuleMorph
+                targetWidth: mainCapsule.displayedWidth
+                targetHeight: mainCapsule.targetHeight
+                targetRadius: mainCapsule.targetRadius
+                snapWidth: islandContainer.sideSwipeDragging || capsuleMouseArea.sideSwipeInteractive
+                snapHeight: !!(controlCenterLoader.item && controlCenterLoader.item.batteryDrawerMoving)
+                responseScale: Math.sqrt(4.0 / Math.max(1.0, userConfig ? userConfig.islandSpringStiffness : 4.0))
+                // Only bounce when opening from a closed state; resizes between
+                // expanded surfaces (page switches, panel swaps) settle without overshoot.
+                allowOvershoot: !islandContainer.contentRevealed
+            }
 
-            readonly property bool isMorphing: widthMorphAnim.running || heightMorphAnim.running
+            readonly property bool isMorphing: capsuleMorph.running
             onIsMorphingChanged: {
                 if (!isMorphing) {
                     islandContainer.checkMorphSettled();
@@ -3614,38 +3626,8 @@ PanelWindow {
             }
 
             onBaseTargetWidthChanged: {
-                isGrowingWidth = baseTargetWidth > displayedWidth;
                 if (!capsuleMouseArea.sideSwipeInteractive && !islandContainer.sideSwipeDragging && !islandContainer.sideSwipeSettling)
                     displayedWidth = baseTargetWidth;
-            }
-
-            onTargetHeightChanged: {
-                isGrowingHeight = targetHeight > height;
-            }
-
-            Behavior on displayedWidth {
-                enabled: !islandContainer.sideSwipeDragging && !capsuleMouseArea.sideSwipeInteractive
-
-                NumberAnimation {
-                    id: widthMorphAnim
-                    duration: mainCapsule.isGrowingWidth ? mainCapsule.morphDuration : Math.round(mainCapsule.morphDuration * 0.82)
-                    easing.type: Easing.OutCubic
-                }
-            }
-            Behavior on height {
-                enabled: !(controlCenterLoader.item && controlCenterLoader.item.batteryDrawerMoving)
-
-                NumberAnimation {
-                    id: heightMorphAnim
-                    duration: mainCapsule.isGrowingHeight ? mainCapsule.morphDuration : Math.round(mainCapsule.morphDuration * 0.82)
-                    easing.type: Easing.OutCubic
-                }
-            }
-            Behavior on radius {
-                NumberAnimation {
-                    duration: mainCapsule.morphDuration
-                    easing.type: Easing.OutCubic
-                }
             }
             Behavior on color { ColorAnimation { duration: 280; easing.type: Easing.InOutQuad } }
             Behavior on outlineWidth { NumberAnimation { duration: 260; easing.type: Easing.InOutQuad } }
