@@ -1,5 +1,6 @@
 import QtQuick
 import IslandBackend
+import "../perf"
 import "../widgets"
 import "../widgets/components"
 
@@ -125,6 +126,15 @@ Item {
     // threshold, so a short intentional gesture can never snap back.
     readonly property real pageSwipeActivationDistance: 8
     property bool isSettling: false
+    // Per-instance PerfProbe span id (several islands may slide at once).
+    readonly property string perfSpanId: "page:closed#" + Math.random().toString(36).slice(2, 7)
+    onIsSettlingChanged: {
+        if (isSettling)
+            PerfProbe.begin(perfSpanId, "page:closed");
+        else
+            PerfProbe.end(perfSpanId);
+    }
+    Component.onDestruction: PerfProbe.end(perfSpanId, "destroyed")
 
     function settlePage(target) {
         const clampedTarget = Math.max(0, Math.min(pageCount - 1, target));

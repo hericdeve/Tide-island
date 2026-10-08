@@ -295,6 +295,9 @@ FocusScope {
             const cleanPath = path.startsWith("file://") ? decodeURIComponent(path.slice(7)) : path;
             if (selectByFilePath(cleanPath) || selectByFilePath(path))
                 return true;
+            const resolved = FileShelf.resolveToFilePath(cleanPath);
+            if (resolved && selectByFilePath(resolved))
+                return true;
         }
         return false;
     }

@@ -45,6 +45,7 @@ public:
     Q_INVOKABLE bool removeFilePath(const QString &filePath);
     Q_INVOKABLE void clear();
     Q_INVOKABLE void refresh();
+    Q_INVOKABLE QString resolveToFilePath(const QString &uriOrPath) const;
 
 signals:
     void countChanged();
@@ -64,7 +65,22 @@ private:
         QString snippetText;
     };
 
+    struct ObsidianVault {
+        QString id;
+        QString path;
+        QString name;
+        bool open = false;
+    };
+
     static QString clippingsDirectoryPath();
+
+    static QList<ObsidianVault> loadObsidianVaults();
+    static QString findObsidianVaultPath(const QList<ObsidianVault> &vaults, const QString &vaultParam);
+    static QString resolveObsidianUri(const QString &uriString);
+    static QString resolveWikilink(const QString &wikilink);
+    static QUrl resolveToLocalFileUrl(const QUrl &url);
+    static QUrl urlFromItem(const QVariant &item);
+    static QString resolvePath(const QString &uriOrPath);
 
     static QList<QUrl> urlsFromVariant(const QVariant &value);
     static QList<QUrl> urlsFromUriList(const QString &uriList);

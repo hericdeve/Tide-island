@@ -9,6 +9,8 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMimeData>
 #include <QMimeDatabase>
 #include <QMimeType>
@@ -17,6 +19,7 @@
 #include <QStandardPaths>
 #include <QStringList>
 #include <QTextStream>
+#include <QUrlQuery>
 
 #include <utility>
 
@@ -273,28 +276,360 @@ QHash<int, QByteArray> FileShelfModel::roleNames() const
     };
 }
 
+QList<FileShelfModel::ObsidianVault> FileShelfModel::loadObsidianVaults()
+{
+    QList<ObsidianVault> vaults;
+    QStringList configPaths;
+
+    const QString customDir = qEnvironmentVariable("OBSIDIAN_CONFIG_DIR");
+    if (!customDir.isEmpty())
+        configPaths.append(QDir(customDir).filePath(QStringLiteral("obsidian.json")));
+
+    const QString customPath = qEnvironmentVariable("OBSIDIAN_CONFIG_PATH");
+    if (!customPath.isEmpty())
+        configPaths.append(customPath);
+
+    const QString genericConfig = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    if (!genericConfig.isEmpty())
+        configPaths.append(QDir(genericConfig).filePath(QStringLiteral("obsidian/obsidian.json")));
+
+    configPaths.append(QDir::home().filePath(QStringLiteral(".var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json")));
+    configPaths.append(QDir::home().filePath(QStringLiteral("snap/obsidian/current/.config/obsidian/obsidian.json")));
+
+    for (const QString &configPath : configPaths) {
+        if (!QFileInfo::exists(configPath))
+            continue;
+
+        QFile file(configPath);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+
+        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+        if (!doc.isObject())
+            continue;
+
+        const QJsonObject rootObj = doc.object();
+        const QJsonObject vaultsObj = rootObj.value(QStringLiteral("vaults")).toObject();
+        for (auto it = vaultsObj.begin(); it != vaultsObj.end(); ++it) {
+            const QString vaultId = it.key();
+            const QJsonObject vaultData = it.value().toObject();
+            const QString vaultPath = vaultData.value(QStringLiteral("path")).toString();
+            if (vaultPath.isEmpty() || !QDir(vaultPath).exists())
+                continue;
+
+            const QString cleanPath = QDir::cleanPath(vaultPath);
+            bool alreadyExists = false;
+            for (const auto &existing : vaults) {
+                if (existing.path == cleanPath) {
+                    alreadyExists = true;
+                    break;
+                }
+            }
+            if (!alreadyExists) {
+                ObsidianVault v;
+                v.id = vaultId;
+                v.path = cleanPath;
+                v.name = QFileInfo(cleanPath).fileName();
+                v.open = vaultData.value(QStringLiteral("open")).toBool(false);
+                vaults.append(v);
+            }
+        }
+    }
+
+    return vaults;
+}
+
+QString FileShelfModel::findObsidianVaultPath(const QList<ObsidianVault> &vaults, const QString &vaultParam)
+{
+    if (!vaultParam.isEmpty()) {
+        for (const auto &v : vaults) {
+            if (v.id.compare(vaultParam, Qt::CaseInsensitive) == 0)
+                return v.path;
+        }
+        for (const auto &v : vaults) {
+            if (v.name.compare(vaultParam, Qt::CaseInsensitive) == 0)
+                return v.path;
+        }
+        for (const auto &v : vaults) {
+            if (v.path.compare(vaultParam, Qt::CaseInsensitive) == 0)
+                return v.path;
+        }
+        if (QDir(vaultParam).exists())
+            return QDir::cleanPath(vaultParam);
+
+        const QString homeCandidate = QDir::home().filePath(vaultParam);
+        if (QDir(homeCandidate).exists())
+            return QDir::cleanPath(homeCandidate);
+    }
+
+    if (vaults.isEmpty())
+        return QString();
+
+    if (vaults.size() == 1)
+        return vaults.first().path;
+
+    for (const auto &v : vaults) {
+        if (v.open)
+            return v.path;
+    }
+
+    return vaults.first().path;
+}
+
+QString FileShelfModel::resolveObsidianUri(const QString &uriString)
+{
+    QString trimmed = uriString.trimmed();
+    if (trimmed.startsWith(u'<') && trimmed.endsWith(u'>') && trimmed.size() > 2)
+        trimmed = trimmed.mid(1, trimmed.size() - 2).trimmed();
+
+    QUrl url(trimmed);
+    if (!url.isValid() || url.scheme().compare(QStringLiteral("obsidian"), Qt::CaseInsensitive) != 0)
+        return QString();
+
+    const QUrlQuery query(url);
+
+    if (query.hasQueryItem(QStringLiteral("path"))) {
+        QString rawPath = query.queryItemValue(QStringLiteral("path"), QUrl::FullyDecoded);
+        const int hashIdx = rawPath.indexOf(u'#');
+        if (hashIdx >= 0)
+            rawPath = rawPath.left(hashIdx);
+        rawPath = rawPath.trimmed();
+        if (QFileInfo::exists(rawPath))
+            return QDir::cleanPath(QFileInfo(rawPath).absoluteFilePath());
+        if (!rawPath.endsWith(QStringLiteral(".md"), Qt::CaseInsensitive)
+            && QFileInfo::exists(rawPath + QStringLiteral(".md"))) {
+            return QDir::cleanPath(QFileInfo(rawPath + QStringLiteral(".md")).absoluteFilePath());
+        }
+    }
+
+    QString vaultParam = query.queryItemValue(QStringLiteral("vault"), QUrl::FullyDecoded).trimmed();
+    if (vaultParam.isEmpty() && url.host().compare(QStringLiteral("vault"), Qt::CaseInsensitive) == 0) {
+        const QStringList segments = url.path().split(u'/', Qt::SkipEmptyParts);
+        if (!segments.isEmpty())
+            vaultParam = segments.first();
+    }
+
+    const QList<ObsidianVault> vaults = loadObsidianVaults();
+    const QString vaultPath = findObsidianVaultPath(vaults, vaultParam);
+    if (vaultPath.isEmpty() || !QDir(vaultPath).exists())
+        return QString();
+
+    QString fileParam;
+    if (query.hasQueryItem(QStringLiteral("file"))) {
+        fileParam = query.queryItemValue(QStringLiteral("file"), QUrl::FullyDecoded);
+    } else if (query.hasQueryItem(QStringLiteral("filepath"))) {
+        fileParam = query.queryItemValue(QStringLiteral("filepath"), QUrl::FullyDecoded);
+    } else if (url.host().compare(QStringLiteral("vault"), Qt::CaseInsensitive) == 0) {
+        QStringList segments = url.path().split(u'/', Qt::SkipEmptyParts);
+        if (segments.size() > 1) {
+            segments.removeFirst();
+            fileParam = segments.join(u'/');
+        }
+    }
+
+    const int hashIdx = fileParam.indexOf(u'#');
+    if (hashIdx >= 0)
+        fileParam = fileParam.left(hashIdx);
+    fileParam = fileParam.trimmed();
+    while (fileParam.startsWith(u'/'))
+        fileParam.remove(0, 1);
+
+    if (fileParam.isEmpty())
+        return QDir::cleanPath(vaultPath);
+
+    const QString candidate = QDir(vaultPath).filePath(fileParam);
+    if (QFileInfo::exists(candidate))
+        return QDir::cleanPath(QFileInfo(candidate).absoluteFilePath());
+
+    if (!fileParam.endsWith(QStringLiteral(".md"), Qt::CaseInsensitive)) {
+        const QString mdCandidate = candidate + QStringLiteral(".md");
+        if (QFileInfo::exists(mdCandidate))
+            return QDir::cleanPath(QFileInfo(mdCandidate).absoluteFilePath());
+    }
+
+    const QString baseName = QFileInfo(fileParam).fileName();
+    QString searchName = baseName;
+    if (!searchName.endsWith(QStringLiteral(".md"), Qt::CaseInsensitive))
+        searchName += QStringLiteral(".md");
+
+    QDirIterator it(vaultPath, QStringList{searchName}, QDir::Files, QDirIterator::Subdirectories);
+    if (it.hasNext())
+        return QDir::cleanPath(QFileInfo(it.next()).absoluteFilePath());
+
+    if (baseName != searchName) {
+        QDirIterator it2(vaultPath, QStringList{baseName}, QDir::Files, QDirIterator::Subdirectories);
+        if (it2.hasNext())
+            return QDir::cleanPath(QFileInfo(it2.next()).absoluteFilePath());
+    }
+
+    return QString();
+}
+
+QString FileShelfModel::resolveWikilink(const QString &wikilink)
+{
+    QString inner = wikilink.trimmed();
+    if (!inner.startsWith(QLatin1String("[[")) || !inner.endsWith(QLatin1String("]]")))
+        return QString();
+
+    inner = inner.mid(2, inner.length() - 4).trimmed();
+    if (inner.isEmpty())
+        return QString();
+
+    const int pipeIdx = inner.indexOf(u'|');
+    if (pipeIdx >= 0)
+        inner = inner.left(pipeIdx).trimmed();
+
+    const int hashIdx = inner.indexOf(u'#');
+    if (hashIdx >= 0)
+        inner = inner.left(hashIdx).trimmed();
+
+    while (inner.startsWith(u'/'))
+        inner.remove(0, 1);
+
+    if (inner.isEmpty())
+        return QString();
+
+    const QList<ObsidianVault> vaults = loadObsidianVaults();
+    for (const auto &v : vaults) {
+        if (!QDir(v.path).exists())
+            continue;
+
+        const QString direct = QDir(v.path).filePath(inner);
+        if (QFileInfo::exists(direct))
+            return QDir::cleanPath(QFileInfo(direct).absoluteFilePath());
+
+        if (!inner.endsWith(QStringLiteral(".md"), Qt::CaseInsensitive)) {
+            const QString directMd = direct + QStringLiteral(".md");
+            if (QFileInfo::exists(directMd))
+                return QDir::cleanPath(QFileInfo(directMd).absoluteFilePath());
+        }
+
+        const QString baseName = QFileInfo(inner).fileName();
+        QString searchName = baseName;
+        if (!searchName.endsWith(QStringLiteral(".md"), Qt::CaseInsensitive))
+            searchName += QStringLiteral(".md");
+
+        QDirIterator it(v.path, QStringList{searchName}, QDir::Files, QDirIterator::Subdirectories);
+        if (it.hasNext())
+            return QDir::cleanPath(QFileInfo(it.next()).absoluteFilePath());
+    }
+
+    return QString();
+}
+
+QUrl FileShelfModel::resolveToLocalFileUrl(const QUrl &url)
+{
+    if (url.isLocalFile())
+        return url;
+
+    if (url.scheme().compare(QStringLiteral("obsidian"), Qt::CaseInsensitive) == 0) {
+        const QString resolvedPath = resolveObsidianUri(url.toString());
+        if (!resolvedPath.isEmpty())
+            return QUrl::fromLocalFile(resolvedPath);
+    }
+
+    return url;
+}
+
+QString FileShelfModel::resolvePath(const QString &uriOrPath)
+{
+    QString trimmed = uriOrPath.trimmed();
+    if (trimmed.isEmpty())
+        return QString();
+
+    if (trimmed.startsWith(u'<') && trimmed.endsWith(u'>') && trimmed.size() > 2)
+        trimmed = trimmed.mid(1, trimmed.size() - 2).trimmed();
+
+    static const QRegularExpression mdLinkRegex(QStringLiteral(R"(\[(?:[^\]]*)\]\(([^)]+)\))"));
+    const QRegularExpressionMatch match = mdLinkRegex.match(trimmed);
+    if (match.hasMatch()) {
+        const QString target = match.captured(1).trimmed();
+        const QString resolved = resolvePath(target);
+        if (!resolved.isEmpty())
+            return resolved;
+    }
+
+    if (trimmed.startsWith(QLatin1String("obsidian://"), Qt::CaseInsensitive))
+        return resolveObsidianUri(trimmed);
+
+    if (trimmed.startsWith(QLatin1String("[[")) && trimmed.endsWith(QLatin1String("]]")))
+        return resolveWikilink(trimmed);
+
+    if (trimmed.startsWith(QLatin1String("file://"), Qt::CaseInsensitive)) {
+        const QUrl u(trimmed);
+        if (u.isLocalFile()) {
+            const QString path = QDir::cleanPath(u.toLocalFile());
+            if (QFileInfo::exists(path))
+                return path;
+        }
+    }
+
+    if (trimmed.startsWith(QLatin1Char('/')) && !trimmed.contains(QLatin1Char('\n'))) {
+        const QString path = QDir::cleanPath(trimmed);
+        if (QFileInfo::exists(path))
+            return path;
+    }
+
+    return QString();
+}
+
+QString FileShelfModel::resolveToFilePath(const QString &uriOrPath) const
+{
+    return resolvePath(uriOrPath);
+}
+
+QUrl FileShelfModel::urlFromItem(const QVariant &item)
+{
+    if (item.canConvert<QUrl>()) {
+        const QUrl rawUrl = item.toUrl();
+        if (rawUrl.isValid()) {
+            if (rawUrl.isLocalFile())
+                return rawUrl;
+            if (rawUrl.scheme().compare(QStringLiteral("obsidian"), Qt::CaseInsensitive) == 0) {
+                const QUrl resolved = resolveToLocalFileUrl(rawUrl);
+                if (resolved.isLocalFile())
+                    return resolved;
+            }
+        }
+    }
+
+    const QString text = item.toString().trimmed();
+    if (text.isEmpty())
+        return QUrl();
+
+    const QString resolvedFilePath = resolvePath(text);
+    if (!resolvedFilePath.isEmpty())
+        return QUrl::fromLocalFile(resolvedFilePath);
+
+    QUrl url = item.toUrl();
+    if (url.scheme().compare(QStringLiteral("obsidian"), Qt::CaseInsensitive) == 0) {
+        const QUrl resolved = resolveToLocalFileUrl(url);
+        if (resolved.isLocalFile())
+            return resolved;
+    }
+
+    if (url.isEmpty() || (!url.isLocalFile() && url.scheme().isEmpty()))
+        url = QUrl::fromUserInput(text, QDir::currentPath(), QUrl::AssumeLocalFile);
+    return url;
+}
+
 QList<QUrl> FileShelfModel::urlsFromVariant(const QVariant &value)
 {
     QList<QUrl> urls;
 
-    if (value.canConvert<QUrl>() && value.metaType().id() != QMetaType::QStringList
-        && value.metaType().id() != QMetaType::QVariantList) {
-        QUrl url = value.toUrl();
-        if (url.isEmpty() || (!url.isLocalFile() && url.scheme().isEmpty()))
-            url = QUrl::fromUserInput(value.toString(), QDir::currentPath(), QUrl::AssumeLocalFile);
-        if (url.isValid())
-            urls.append(url);
+    if (value.metaType().id() == QMetaType::QStringList || value.metaType().id() == QMetaType::QVariantList) {
+        const QVariantList values = value.toList();
+        for (const QVariant &item : values) {
+            const QUrl url = urlFromItem(item);
+            if (url.isValid())
+                urls.append(url);
+        }
         return urls;
     }
 
-    const QVariantList values = value.toList();
-    for (const QVariant &item : values) {
-        QUrl url = item.toUrl();
-        if (url.isEmpty() || (!url.isLocalFile() && url.scheme().isEmpty()))
-            url = QUrl::fromUserInput(item.toString(), QDir::currentPath(), QUrl::AssumeLocalFile);
-        if (url.isValid())
-            urls.append(url);
-    }
+    const QUrl url = urlFromItem(value);
+    if (url.isValid())
+        urls.append(url);
     return urls;
 }
 
@@ -310,9 +645,7 @@ QList<QUrl> FileShelfModel::urlsFromUriList(const QString &uriList)
             continue;
         }
 
-        QUrl url = QUrl::fromEncoded(line.toUtf8(), QUrl::StrictMode);
-        if (url.isEmpty() || (!url.isLocalFile() && url.scheme().isEmpty()))
-            url = QUrl::fromUserInput(line, QDir::currentPath(), QUrl::AssumeLocalFile);
+        const QUrl url = urlFromItem(line);
         if (url.isValid())
             urls.append(url);
     }
@@ -369,10 +702,15 @@ QString FileShelfModel::themedIconSource(const QString &iconName, const QString 
 FileShelfModel::Entry FileShelfModel::entryForUrl(const QUrl &sourceUrl)
 {
     Entry entry;
-    if (!sourceUrl.isLocalFile())
+    QUrl effectiveUrl = sourceUrl;
+    if (!effectiveUrl.isLocalFile() && effectiveUrl.scheme().compare(QStringLiteral("obsidian"), Qt::CaseInsensitive) == 0) {
+        effectiveUrl = resolveToLocalFileUrl(effectiveUrl);
+    }
+
+    if (!effectiveUrl.isLocalFile())
         return entry;
 
-    const QFileInfo info(sourceUrl.toLocalFile());
+    const QFileInfo info(effectiveUrl.toLocalFile());
     const QString absolutePath = info.absoluteFilePath();
     if (absolutePath.isEmpty())
         return entry;
@@ -427,10 +765,15 @@ QString FileShelfModel::clippingsDirectoryPath()
 
 QString FileShelfModel::identityForUrl(const QUrl &url)
 {
-    if (!url.isLocalFile())
+    QUrl effectiveUrl = url;
+    if (!effectiveUrl.isLocalFile() && effectiveUrl.scheme().compare(QStringLiteral("obsidian"), Qt::CaseInsensitive) == 0) {
+        effectiveUrl = resolveToLocalFileUrl(effectiveUrl);
+    }
+
+    if (!effectiveUrl.isLocalFile())
         return QString();
 
-    return QDir::cleanPath(QFileInfo(url.toLocalFile()).absoluteFilePath());
+    return QDir::cleanPath(QFileInfo(effectiveUrl.toLocalFile()).absoluteFilePath());
 }
 
 bool FileShelfModel::addUrl(const QUrl &url)
@@ -560,6 +903,14 @@ int FileShelfModel::pasteFromClipboard()
     if (mimeData->hasText()) {
         const QString text = clipboard->text().trimmed();
         if (!text.isEmpty()) {
+            const QString resolved = resolvePath(text);
+            if (!resolved.isEmpty()) {
+                const QUrl url = QUrl::fromLocalFile(resolved);
+                if (url.isValid() && url.isLocalFile() && QFileInfo::exists(url.toLocalFile())) {
+                    return addUrl(url) ? 1 : 0;
+                }
+            }
+
             if (text.startsWith(QLatin1String("file://")) || (text.startsWith(QLatin1Char('/')) && !text.contains(QLatin1Char('\n')))) {
                 const QUrl url = QUrl::fromUserInput(text, QDir::currentPath(), QUrl::AssumeLocalFile);
                 if (url.isValid() && url.isLocalFile() && QFileInfo::exists(url.toLocalFile())) {

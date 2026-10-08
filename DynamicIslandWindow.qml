@@ -7,6 +7,7 @@ import "qml/common"
 import "qml/controlcenter"
 import "qml/connectivity"
 import "qml/island"
+import "qml/perf"
 import "qml/widgets"
 import "qml/workspace"
 
@@ -30,6 +31,8 @@ PanelWindow {
     readonly property bool compositorIsNiri: CompositorBackend.compositor === "niri"
     readonly property int compositorRevision: CompositorBackend.revision
     readonly property string screenOutputName: screen && screen.name !== undefined ? String(screen.name) : ""
+    // PerfProbe is shared by every island window; key spans by output.
+    readonly property string perfMorphSpanId: "morph@" + screenOutputName
     readonly property var hyprlandIntegration: hyprlandIntegrationLoader.item
     readonly property var hyprMonitor: hyprlandIntegration ? hyprlandIntegration.monitor : null
     readonly property string hyprMonitorName: hyprlandIntegration ? hyprlandIntegration.monitorName : ""
@@ -40,7 +43,10 @@ PanelWindow {
             ? CompositorBackend.isOutputFocused(screenOutputName)
             : (hyprlandIntegration ? hyprlandIntegration.monitorFocused : false);
     }
+    // The control center stays resident once pre-warmed, so only its on-screen
+    // instance (or a mounted detail panel) may claim focus for a prompt.
     readonly property bool connectivityPromptActive: controlCenterLoader.item
+        && (islandContainer.controlCenterLayerVisible || root.anyConnectivityDetailMounted)
         ? controlCenterLoader.item.hasConnectivityPrompt
         : false
     readonly property var controlCenterRef: controlCenterLoader.item
@@ -1044,6 +1050,14 @@ PanelWindow {
 
             const trimmed = text ? text.trim() : "";
             if (trimmed.length > 0) {
+                // If the plain text is an Obsidian URI, wikilink, or path that resolves to a file, add it
+                const resolved = FileShelf.resolveToFilePath(trimmed);
+                if (resolved && resolved.length > 0) {
+                    const fileAdded = FileShelf.addUrls([resolved]);
+                    if (fileAdded > 0)
+                        return fileAdded;
+                    return 0;
+                }
                 // If the plain text is a file URL or path, try adding as file; do not create text file
                 if (trimmed.startsWith("file://") || (trimmed.startsWith("/") && !trimmed.includes("\n"))) {
                     const fileAdded = FileShelf.addUrls([trimmed]);
@@ -1302,9 +1316,6 @@ PanelWindow {
         property bool contentRevealed: false
         property bool closedContentRevealed: true
 
-        readonly property int morphExpansionDuration: mainCapsule.morphDuration
-        readonly property int morphCollapseDuration: Math.round(mainCapsule.morphDuration * 0.82)
-
         // --- Morph-locked content choreography ---
         // Content opacity/scale are pure functions of capsuleMorph.transitionProgress
         // (0 → 1 geometric progress of the current expand/collapse/switch), so the
@@ -1312,6 +1323,7 @@ PanelWindow {
         // Outgoing content clears before incoming content starts (no double exposure).
         readonly property real morphProgress: capsuleMorph.transitionProgress
         readonly property real expandedRevealStart: 0.35
+        readonly property real outgoingFadeEnd: 0.22
         property string outgoingContentState: ""
         property real outgoingContentStartOpacity: 1.0
 
@@ -1321,14 +1333,34 @@ PanelWindow {
         }
 
         readonly property real incomingContentReveal: smoothRamp(expandedRevealStart, 1.0, morphProgress)
-        readonly property real outgoingContentOpacity: outgoingContentStartOpacity * (1.0 - smoothRamp(0.0, 0.22, morphProgress))
+        readonly property real outgoingContentOpacity: outgoingContentStartOpacity * (1.0 - smoothRamp(0.0, outgoingFadeEnd, morphProgress))
         readonly property real closedContentReveal: smoothRamp(0.45, 1.0, morphProgress)
         // True from the start of an expanded → closed collapse until the capsule settles.
         property bool collapseInFlight: false
+        // Opacity the closed content had when the current collapse began (non-zero
+        // when a collapse interrupts an expand), so the fade-in resumes instead of
+        // dropping to 0 first.
+        property real closedIncomingStartOpacity: 0.0
+        // Closed state being left by an in-flight closed → expanded morph. Its
+        // content fades out over the first part of the morph, like expanded panels.
+        property string closedOutgoingState: ""
+        property real closedOutgoingStartOpacity: 1.0
+        readonly property real closedOutgoingOpacity: closedOutgoingStartOpacity * (1.0 - smoothRamp(0.0, outgoingFadeEnd, morphProgress))
         // Overshoot is reserved for opening from a closed state; panel swaps,
         // page resizes and closed-state width changes settle without bounce.
         property bool expandBounce: false
-        readonly property real closedContentFactor: collapseInFlight ? closedContentReveal : 1.0
+        readonly property real closedContentFactor: collapseInFlight
+            ? closedIncomingStartOpacity + (1.0 - closedIncomingStartOpacity) * closedContentReveal
+            : 1.0
+
+        // Opacity for a closed-state layer. `restingOpacity` is what the layer shows
+        // at rest; `visibleStates` lists the closed states the layer is shown in.
+        function closedLayerOpacity(restingOpacity, visibleStates) {
+            if (closedOutgoingState !== "" && visibleStates.indexOf(closedOutgoingState) >= 0)
+                return closedOutgoingOpacity;
+            return restingOpacity;
+        }
+        readonly property bool closedLayerMorphDriven: collapseInFlight || closedOutgoingState !== ""
 
         function expandedContentOpacity(layerVisible, stateName) {
             if (layerVisible)
@@ -1364,6 +1396,47 @@ PanelWindow {
             || islandState === "custom"
             || islandState === "lyrics"
 
+        // --- Panel pre-warming ---
+        // Building a panel on the first frame of a morph is the classic cause of a
+        // first-open hitch. Heavy panels are therefore instantiated one at a time
+        // while the island is idle (closed and not animating) and then stay
+        // resident, hidden and disabled. The panels gate their own work (scans,
+        // processes, focus) on showCondition, so a resident panel costs memory but
+        // not CPU. The file shelf and widget library are deliberately excluded:
+        // the shelf type is already warm inside the expanded player and a hidden
+        // instance would intercept drops; the library instantiates every widget
+        // preview, which would keep their timers running in the background.
+        Timer {
+            id: panelPrewarmTimer
+            interval: 300
+            repeat: true
+            property int nextIndex: 0
+            readonly property var queue: [
+                controlCenterLoader,
+                notificationCenterLoader,
+                bluetoothExpandedLoader,
+                calendarLoader,
+                weatherLoader,
+                clipboardLoader,
+                applicationLauncherLoader,
+                wallpaperPickerLoader
+            ]
+            // Starts after the expanded player has warmed, i.e. once startup work
+            // is done.
+            running: expandedPlayerLoader.warm && nextIndex < queue.length
+            onTriggered: {
+                if (capsuleMorph.running || !islandContainer.isClosedState || root.overviewVisible)
+                    return;
+                while (nextIndex < queue.length) {
+                    const loader = queue[nextIndex++];
+                    if (loader && !loader.warm) {
+                        loader.warm = true;
+                        return;
+                    }
+                }
+            }
+        }
+
         function checkMorphSettled() {
             if (!mainCapsule.isMorphing)
                 handleMorphSettled();
@@ -1372,6 +1445,8 @@ PanelWindow {
         function handleMorphSettled() {
             outgoingContentState = "";
             collapseInFlight = false;
+            closedIncomingStartOpacity = 0.0;
+            closedOutgoingState = "";
             expandBounce = false;
             if (isExpandedState) {
                 contentRevealed = true;
@@ -1419,19 +1494,38 @@ PanelWindow {
             expandBounce = isExpandedState && !wasExpanded;
 
             if (isExpandedState && !wasExpanded) {
-                collapseInFlight = false;
+                // Closed content fades out from its current opacity on the morph
+                // clock. Captured before collapseInFlight is cleared so a re-expand
+                // during a collapse continues from the partially revealed value.
+                const closedWasShowing = closedContentRevealed
+                    && Math.abs(swipeTransitionProgress) < 0.01;
+                const closedStartOpacity = closedOutgoingState !== ""
+                    ? closedOutgoingOpacity
+                    : (closedWasShowing ? closedContentFactor : 0.0);
                 capsuleMorph.markOrigin();
+                closedOutgoingStartOpacity = closedStartOpacity;
+                closedOutgoingState = previousIslandState;
+                collapseInFlight = false;
+                closedIncomingStartOpacity = 0.0;
                 contentRevealed = false;
                 closedContentRevealed = false;
             } else if (!isExpandedState && wasExpanded) {
-                collapseInFlight = true;
+                // A collapse that interrupts an expand resumes the closed content
+                // from its current opacity instead of restarting at 0.
+                const closedStartOpacity = closedOutgoingState !== "" ? closedOutgoingOpacity : 0.0;
                 capsuleMorph.markOrigin();
+                closedIncomingStartOpacity = closedStartOpacity;
+                collapseInFlight = true;
+                closedOutgoingState = "";
                 contentRevealed = false;
                 closedContentRevealed = true;
             } else if (isExpandedState && wasExpanded && previousIslandState !== islandState) {
                 contentRevealed = true;
                 capsuleMorph.markOrigin();
             }
+
+            if (PerfProbe.enabled && previousIslandState !== islandState)
+                PerfProbe.annotate(root.perfMorphSpanId, previousIslandState + "→" + islandState);
 
             if (previousIslandState !== "normal" && islandState === "normal") {
                 overlayUnloadGraceTimer.restart();
@@ -3649,7 +3743,10 @@ PanelWindow {
 
             readonly property bool isMorphing: capsuleMorph.running
             onIsMorphingChanged: {
-                if (!isMorphing) {
+                if (isMorphing) {
+                    PerfProbe.begin(root.perfMorphSpanId, "resize");
+                } else {
+                    PerfProbe.end(root.perfMorphSpanId);
                     islandContainer.checkMorphSettled();
                 }
             }
@@ -4118,13 +4215,17 @@ PanelWindow {
                 asynchronous: false
                 visible: opacity > 0.001
                 enabled: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") && islandContainer.closedContentRevealed && opacity > 0.001
-                opacity: ((islandContainer.islandState === "normal" || islandContainer.islandState === "notification")
-                    && islandContainer.closedContentRevealed
-                    && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? islandContainer.closedContentFactor : 0.0
+                opacity: islandContainer.closedLayerOpacity(
+                    ((islandContainer.islandState === "normal" || islandContainer.islandState === "notification")
+                        && islandContainer.closedContentRevealed
+                        && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? islandContainer.closedContentFactor : 0.0,
+                    ["normal", "notification"])
                 Behavior on opacity {
-                    enabled: !islandContainer.collapseInFlight
+                    // Expand/collapse values come from the morph progress every frame;
+                    // only at-rest gate changes (side swipes, overview) animate.
+                    enabled: !islandContainer.closedLayerMorphDriven
                     NumberAnimation {
-                        duration: islandContainer.closedContentRevealed ? 180 : 60
+                        duration: 180
                         easing.type: Easing.OutCubic
                     }
                 }
@@ -4207,14 +4308,18 @@ PanelWindow {
                 asynchronous: false
                 visible: opacity > 0.001 && islandContainer.islandState !== "notification"
                 enabled: islandContainer.islandState === "normal" && islandContainer.closedContentRevealed && opacity > 0.001
-                opacity: (userConfig.notchMode === "circle"
-                    && islandContainer.islandState === "normal"
-                    && islandContainer.closedContentRevealed
-                    && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? islandContainer.closedContentFactor : 0.0
+                opacity: islandContainer.closedLayerOpacity(
+                    (userConfig.notchMode === "circle"
+                        && islandContainer.islandState === "normal"
+                        && islandContainer.closedContentRevealed
+                        && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? islandContainer.closedContentFactor : 0.0,
+                    userConfig.notchMode === "circle" ? ["normal"] : [])
                 Behavior on opacity {
-                    enabled: !islandContainer.collapseInFlight
+                    // Expand/collapse values come from the morph progress every frame;
+                    // only at-rest gate changes (side swipes, overview) animate.
+                    enabled: !islandContainer.closedLayerMorphDriven
                     NumberAnimation {
-                        duration: islandContainer.closedContentRevealed ? 180 : 60
+                        duration: 180
                         easing.type: Easing.OutCubic
                     }
                 }
@@ -4470,8 +4575,13 @@ PanelWindow {
             Loader {
                 id: bluetoothExpandedLoader
                 anchors.fill: parent
-                active: islandContainer.bluetoothExpandedLayerVisible || islandContainer.isContentOutgoing("bluetooth_expanded")
-                asynchronous: false
+                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
+                property bool warm: false
+                active: warm || islandContainer.bluetoothExpandedLayerVisible || islandContainer.isContentOutgoing("bluetooth_expanded")
+                // Idle pre-warm incubates across frames; opening the panel flips this
+                // to false, which forces any in-flight load to finish synchronously so
+                // `item` is ready in the same turn as the state change.
+                asynchronous: !islandContainer.bluetoothExpandedLayerVisible
                 visible: opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.bluetoothExpandedLayerVisible, "bluetooth_expanded")
                 scale: islandContainer.expandedContentScale(islandContainer.bluetoothExpandedLayerVisible)
@@ -4530,8 +4640,13 @@ PanelWindow {
             Loader {
                 id: controlCenterLoader
                 anchors.fill: parent
-                active: islandContainer.controlCenterLayerVisible || root.anyConnectivityDetailMounted || islandContainer.isContentOutgoing("control_center")
-                asynchronous: false
+                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
+                property bool warm: false
+                active: warm || islandContainer.controlCenterLayerVisible || root.anyConnectivityDetailMounted || islandContainer.isContentOutgoing("control_center")
+                // Idle pre-warm incubates across frames; opening the panel flips this
+                // to false, which forces any in-flight load to finish synchronously so
+                // `item` is ready in the same turn as the state change.
+                asynchronous: !(islandContainer.controlCenterLayerVisible || root.anyConnectivityDetailMounted)
                 visible: opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.controlCenterLayerVisible, "control_center")
                 scale: islandContainer.expandedContentScale(islandContainer.controlCenterLayerVisible)
@@ -4590,8 +4705,13 @@ PanelWindow {
             Loader {
                 id: notificationCenterLoader
                 anchors.fill: parent
-                active: islandContainer.notificationCenterLayerVisible || islandContainer.isContentOutgoing("notification_center")
-                asynchronous: false
+                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
+                property bool warm: false
+                active: warm || islandContainer.notificationCenterLayerVisible || islandContainer.isContentOutgoing("notification_center")
+                // Idle pre-warm incubates across frames; opening the panel flips this
+                // to false, which forces any in-flight load to finish synchronously so
+                // `item` is ready in the same turn as the state change.
+                asynchronous: !islandContainer.notificationCenterLayerVisible
                 visible: opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.notificationCenterLayerVisible, "notification_center")
                 scale: islandContainer.expandedContentScale(islandContainer.notificationCenterLayerVisible)
@@ -4677,8 +4797,13 @@ PanelWindow {
             Loader {
                 id: wallpaperPickerLoader
                 anchors.fill: parent
-                active: islandContainer.wallpaperPickerLayerVisible || islandContainer.isContentOutgoing("wallpaper_picker")
-                asynchronous: false
+                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
+                property bool warm: false
+                active: warm || islandContainer.wallpaperPickerLayerVisible || islandContainer.isContentOutgoing("wallpaper_picker")
+                // Idle pre-warm incubates across frames; opening the panel flips this
+                // to false, which forces any in-flight load to finish synchronously so
+                // `item` is ready in the same turn as the state change.
+                asynchronous: !islandContainer.wallpaperPickerLayerVisible
                 visible: opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.wallpaperPickerLayerVisible, "wallpaper_picker")
                 scale: islandContainer.expandedContentScale(islandContainer.wallpaperPickerLayerVisible)
@@ -4692,7 +4817,7 @@ PanelWindow {
                         easing.type: Easing.OutCubic
                     }
                 }
-                onLoaded: root.focusWallpaperPicker()
+                onLoaded: if (islandContainer.wallpaperPickerLayerVisible) root.focusWallpaperPicker()
 
                 sourceComponent: Component {
                     WallpaperPickerLayer {
@@ -4710,8 +4835,13 @@ PanelWindow {
             Loader {
                 id: applicationLauncherLoader
                 anchors.fill: parent
-                active: islandContainer.applicationLauncherLayerVisible || islandContainer.isContentOutgoing("application_launcher")
-                asynchronous: false
+                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
+                property bool warm: false
+                active: warm || islandContainer.applicationLauncherLayerVisible || islandContainer.isContentOutgoing("application_launcher")
+                // Idle pre-warm incubates across frames; opening the panel flips this
+                // to false, which forces any in-flight load to finish synchronously so
+                // `item` is ready in the same turn as the state change.
+                asynchronous: !islandContainer.applicationLauncherLayerVisible
                 visible: opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.applicationLauncherLayerVisible, "application_launcher")
                 scale: islandContainer.expandedContentScale(islandContainer.applicationLauncherLayerVisible)
@@ -4725,7 +4855,7 @@ PanelWindow {
                         easing.type: Easing.OutCubic
                     }
                 }
-                onLoaded: root.focusApplicationLauncher()
+                onLoaded: if (islandContainer.applicationLauncherLayerVisible) root.focusApplicationLauncher()
 
                 sourceComponent: Component {
                     ApplicationLauncherLayer {
@@ -4799,8 +4929,13 @@ PanelWindow {
             Loader {
                 id: clipboardLoader
                 anchors.fill: parent
-                active: islandContainer.clipboardLayerVisible || islandContainer.isContentOutgoing("clipboard")
-                asynchronous: false
+                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
+                property bool warm: false
+                active: warm || islandContainer.clipboardLayerVisible || islandContainer.isContentOutgoing("clipboard")
+                // Idle pre-warm incubates across frames; opening the panel flips this
+                // to false, which forces any in-flight load to finish synchronously so
+                // `item` is ready in the same turn as the state change.
+                asynchronous: !islandContainer.clipboardLayerVisible
                 visible: opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.clipboardLayerVisible, "clipboard")
                 scale: islandContainer.expandedContentScale(islandContainer.clipboardLayerVisible)
@@ -4814,7 +4949,7 @@ PanelWindow {
                         easing.type: Easing.OutCubic
                     }
                 }
-                onLoaded: root.focusClipboard()
+                onLoaded: if (islandContainer.clipboardLayerVisible) root.focusClipboard()
 
                 sourceComponent: Component {
                     ClipboardLayer {
@@ -4829,8 +4964,13 @@ PanelWindow {
             Loader {
                 id: weatherLoader
                 anchors.fill: parent
-                active: islandContainer.weatherLayerVisible || islandContainer.isContentOutgoing("weather")
-                asynchronous: false
+                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
+                property bool warm: false
+                active: warm || islandContainer.weatherLayerVisible || islandContainer.isContentOutgoing("weather")
+                // Idle pre-warm incubates across frames; opening the panel flips this
+                // to false, which forces any in-flight load to finish synchronously so
+                // `item` is ready in the same turn as the state change.
+                asynchronous: !islandContainer.weatherLayerVisible
                 visible: opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.weatherLayerVisible, "weather")
                 scale: islandContainer.expandedContentScale(islandContainer.weatherLayerVisible)
@@ -4844,7 +4984,7 @@ PanelWindow {
                         easing.type: Easing.OutCubic
                     }
                 }
-                onLoaded: islandContainer.forceActiveFocus()
+                onLoaded: if (islandContainer.weatherLayerVisible) islandContainer.forceActiveFocus()
 
                 sourceComponent: Component {
                     WeatherLayer {
@@ -4861,8 +5001,13 @@ PanelWindow {
             Loader {
                 id: calendarLoader
                 anchors.fill: parent
-                active: islandContainer.calendarLayerVisible || islandContainer.isContentOutgoing("calendar")
-                asynchronous: false
+                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
+                property bool warm: false
+                active: warm || islandContainer.calendarLayerVisible || islandContainer.isContentOutgoing("calendar")
+                // Idle pre-warm incubates across frames; opening the panel flips this
+                // to false, which forces any in-flight load to finish synchronously so
+                // `item` is ready in the same turn as the state change.
+                asynchronous: !islandContainer.calendarLayerVisible
                 visible: opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.calendarLayerVisible, "calendar")
                 scale: islandContainer.expandedContentScale(islandContainer.calendarLayerVisible)
@@ -4876,7 +5021,7 @@ PanelWindow {
                         easing.type: Easing.OutCubic
                     }
                 }
-                onLoaded: islandContainer.forceActiveFocus()
+                onLoaded: if (islandContainer.calendarLayerVisible) islandContainer.forceActiveFocus()
 
                 sourceComponent: Component {
                     CalendarLayer {

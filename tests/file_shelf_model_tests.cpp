@@ -1,5 +1,6 @@
 #include "FileShelfModel.h"
 
+#include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
@@ -24,6 +25,8 @@ private slots:
     void rejectsEmptyTextSnippet();
     void pasteFromClipboardSafelyReturnsZeroWithoutGui();
     void addsLocalFilesFromRawPathStrings();
+    void resolvesObsidianUrisAndWikilinks();
+    void addsObsidianNotesToFileShelf();
 };
 
 namespace {
@@ -239,6 +242,105 @@ void FileShelfModelTests::addsLocalFilesFromRawPathStrings()
     const QVariantMap entry = model.get(0);
     QCOMPARE(entry.value(QStringLiteral("filePath")).toString(), filePath);
     QVERIFY(entry.value(QStringLiteral("exists")).toBool());
+}
+
+void FileShelfModelTests::resolvesObsidianUrisAndWikilinks()
+{
+    QTemporaryDir obsidianDir;
+    QVERIFY(obsidianDir.isValid());
+
+    QTemporaryDir vaultDir;
+    QVERIFY(vaultDir.isValid());
+
+    // Create a mock obsidian.json
+    const QString configFile = obsidianDir.filePath(QStringLiteral("obsidian.json"));
+    QFile file(configFile);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
+    const QString jsonContent = QStringLiteral(
+        "{\"vaults\":{\"test_vault_id\":{\"path\":\"%1\",\"open\":true}}}"
+    ).arg(vaultDir.path());
+    file.write(jsonContent.toUtf8());
+    file.close();
+
+    qputenv("OBSIDIAN_CONFIG_DIR", obsidianDir.path().toLocal8Bit());
+
+    // Create note files in vault
+    const QString dailyPath = createFile(vaultDir.filePath(QStringLiteral("DailyNote.md")));
+    QVERIFY(!dailyPath.isEmpty());
+
+    QDir(vaultDir.path()).mkpath(QStringLiteral("Subfolder"));
+    const QString deepPath = createFile(vaultDir.filePath(QStringLiteral("Subfolder/DeepNote.md")));
+    QVERIFY(!deepPath.isEmpty());
+
+    FileShelfModel model;
+
+    // 1. Resolve obsidian:// with vault ID and explicit file name
+    QCOMPARE(model.resolveToFilePath(QStringLiteral("obsidian://open?vault=test_vault_id&file=DailyNote")), dailyPath);
+
+    // 2. Resolve obsidian:// with vault directory name
+    const QString vaultName = QFileInfo(vaultDir.path()).fileName();
+    const QString encodedPath = QStringLiteral("Subfolder%2FDeepNote.md");
+    QCOMPARE(model.resolveToFilePath(QStringLiteral("obsidian://open?vault=%1&file=%2").arg(vaultName, encodedPath)), deepPath);
+
+    // 3. Resolve obsidian:// across subdirectories by note name
+    QCOMPARE(model.resolveToFilePath(QStringLiteral("obsidian://open?vault=test_vault_id&file=DeepNote")), deepPath);
+
+    // 4. Resolve obsidian:// with path parameter
+    QCOMPARE(model.resolveToFilePath(QStringLiteral("obsidian://open?path=%1").arg(QString::fromUtf8(QUrl::toPercentEncoding(dailyPath)))), dailyPath);
+
+    // 5. Resolve wikilink [[DailyNote]]
+    QCOMPARE(model.resolveToFilePath(QStringLiteral("[[DailyNote]]")), dailyPath);
+    QCOMPARE(model.resolveToFilePath(QStringLiteral("[[DailyNote|My Custom Alias]]")), dailyPath);
+    QCOMPARE(model.resolveToFilePath(QStringLiteral("[[DeepNote#Heading 1]]")), deepPath);
+
+    // 6. Resolve markdown link
+    QCOMPARE(model.resolveToFilePath(QStringLiteral("[Note Link](obsidian://open?vault=test_vault_id&file=DailyNote)")), dailyPath);
+
+    // 7. Non-existent note returns empty string
+    QCOMPARE(model.resolveToFilePath(QStringLiteral("obsidian://open?vault=test_vault_id&file=GhostNote")), QString());
+}
+
+void FileShelfModelTests::addsObsidianNotesToFileShelf()
+{
+    QTemporaryDir obsidianDir;
+    QVERIFY(obsidianDir.isValid());
+
+    QTemporaryDir vaultDir;
+    QVERIFY(vaultDir.isValid());
+
+    const QString configFile = obsidianDir.filePath(QStringLiteral("obsidian.json"));
+    QFile file(configFile);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
+    file.write(QStringLiteral("{\"vaults\":{\"v1\":{\"path\":\"%1\",\"open\":true}}}").arg(vaultDir.path()).toUtf8());
+    file.close();
+
+    qputenv("OBSIDIAN_CONFIG_DIR", obsidianDir.path().toLocal8Bit());
+
+    const QString notePath = createFile(vaultDir.filePath(QStringLiteral("Standup.md")));
+    QVERIFY(!notePath.isEmpty());
+
+    FileShelfModel model;
+
+    // Add via QUrl
+    const QVariantList urls{QUrl(QStringLiteral("obsidian://open?vault=v1&file=Standup"))};
+    QCOMPARE(model.addUrls(urls), 1);
+    QCOMPARE(model.rowCount(), 1);
+
+    const QVariantMap entry = model.get(0);
+    QCOMPARE(entry.value(QStringLiteral("filePath")).toString(), notePath);
+    QCOMPARE(entry.value(QStringLiteral("fileName")).toString(), QStringLiteral("Standup.md"));
+    QVERIFY(entry.value(QStringLiteral("exists")).toBool());
+
+    // Duplicate check: adding again should return 0
+    QCOMPARE(model.addUrls(urls), 0);
+    QCOMPARE(model.rowCount(), 1);
+
+    // Add another note via addUriList
+    const QString subNotePath = createFile(vaultDir.filePath(QStringLiteral("Sprint.md")));
+    QVERIFY(!subNotePath.isEmpty());
+    QCOMPARE(model.addUriList(QStringLiteral("obsidian://open?vault=v1&file=Sprint\r\n")), 1);
+    QCOMPARE(model.rowCount(), 2);
+    QCOMPARE(model.get(1).value(QStringLiteral("fileName")).toString(), QStringLiteral("Sprint.md"));
 }
 
 QTEST_GUILESS_MAIN(FileShelfModelTests)
