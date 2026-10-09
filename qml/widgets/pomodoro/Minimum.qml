@@ -22,8 +22,15 @@ Item {
     readonly property bool isWork: roundType === "work"
     readonly property bool isLongBreak: roundType === "long-break"
     readonly property color themeColor: !connected ? StyleTokens.textDisabled : (isWork ? StyleTokens.danger : (isLongBreak ? StyleTokens.accent : StyleTokens.success))
+    readonly property color themeColorBg: Qt.rgba(themeColor.r, themeColor.g, themeColor.b, 0.18)
+
+    readonly property color eventColor: PomotroidBackend.calendarEventColor ? PomotroidBackend.calendarEventColor : StyleTokens.accent
+    readonly property color eventBadgeBg: Qt.rgba(eventColor.r, eventColor.g, eventColor.b, 0.18)
 
     readonly property string timeDisplay: PomotroidBackend.formatTime(root.remainingSeconds)
+
+    readonly property real requestedContentWidth: Math.min(240, Math.max(120, mainMetricText.measuredWidth + (badgeRect.visible ? badgeRect.width + textRow.spacing : 0) + 24))
+    readonly property real requestedContentHeight: 0
 
     readonly property string badgeContent: {
         if (root.hasEvent) {
@@ -60,7 +67,21 @@ Item {
                 return root.connected ? root.timeDisplay : "Pomotroid";
             }
             role: "metric"
-            colorOverride: root.connected || root.hasEvent ? StyleTokens.textPrimaryBright : StyleTokens.textSecondary
+            colorOverride: {
+                if (!root.connected)
+                    return StyleTokens.textSecondary;
+                if (root.hasEvent)
+                    return StyleTokens.textPrimaryBright;
+                if (root.isPaused)
+                    return StyleTokens.textMuted;
+                if (root.isRunning)
+                    return root.themeColor;
+                return StyleTokens.textPrimaryBright;
+            }
+            opacity: root.isPaused ? 0.75 : 1.0
+            Behavior on opacity {
+                NumberAnimation { duration: 150 }
+            }
             overflowMode: root.hasEvent ? "marquee" : "clip"
             width: root.hasEvent ? Math.min(measuredWidth, Math.max(0, root.width - (badgeRect.visible ? badgeRect.width + 12 : 12))) : measuredWidth
             widgetContext: root.widgetContext
@@ -75,7 +96,17 @@ Item {
             readonly property real maxBadgeWidth: Math.max(24, root.width - mainMetricText.width - 20)
             width: Math.min(badgeText.measuredWidth + 12, maxBadgeWidth)
             radius: 9
-            color: root.hasEvent ? StyleTokens.moduleHover : StyleTokens.track
+            color: {
+                if (root.hasEvent)
+                    return root.eventBadgeBg;
+                if (root.isRunning)
+                    return root.themeColorBg;
+                return StyleTokens.track;
+            }
+            opacity: root.isPaused ? 0.75 : 1.0
+            Behavior on opacity {
+                NumberAnimation { duration: 150 }
+            }
             anchors.verticalCenter: parent.verticalCenter
 
             WidgetTextView {
@@ -86,7 +117,15 @@ Item {
                 overflowMode: "elide"
                 width: Math.max(0, badgeRect.width - 12)
                 horizontalAlignment: Text.AlignHCenter
-                colorOverride: root.hasEvent ? StyleTokens.accent : StyleTokens.textPrimary
+                colorOverride: {
+                    if (root.hasEvent)
+                        return root.eventColor;
+                    if (root.isRunning)
+                        return root.themeColor;
+                    if (root.isPaused)
+                        return StyleTokens.textMuted;
+                    return StyleTokens.textPrimary;
+                }
                 widgetContext: root.widgetContext
             }
         }

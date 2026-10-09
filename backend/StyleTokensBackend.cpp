@@ -358,7 +358,7 @@ StyleTokensBackend::ThemePalette StyleTokensBackend::makeNoctaliaPalette(const Q
     p.panel = background;
     p.module = surfaceVariant;
     p.moduleHover = hover;
-    p.track = hover;
+    p.track = surfaceVariant;
     p.cardFillActive = hover;
     p.cardFillHover = surfaceVariant;
     p.connectivityCard = surfaceVariant;
