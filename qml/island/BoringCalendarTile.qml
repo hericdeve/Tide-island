@@ -128,7 +128,9 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: 6
-                        color: isToday || isSelected ? StyleTokens.cardFillActive : StyleTokens.transparent
+                        color: (isToday && isSelected) || (isSelected && !isToday)
+                            ? StyleTokens.cardFillActive
+                            : (dayMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.transparent)
 
                         Column {
                             anchors.centerIn: parent
@@ -137,7 +139,9 @@ Item {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.dayShortNames[dateObj.getDay()]
-                                color: isToday || isSelected ? StyleTokens.accentSoft : StyleTokens.textSecondary
+                                color: isToday
+                                    ? StyleTokens.accent
+                                    : (isSelected ? StyleTokens.textPrimary : StyleTokens.textSecondary)
                                 font.pixelSize: Math.round(9 * root.fontScale)
                                 font.family: root.textFontFamily
                                 font.weight: isToday || isSelected ? Font.Bold : Font.Normal
@@ -145,15 +149,21 @@ Item {
 
                             Rectangle {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: 17
-                                height: 17
-                                radius: 8.5
-                                color: isToday ? StyleTokens.accent : (isSelected ? StyleTokens.accentPressed : StyleTokens.transparent)
+                                width: 18
+                                height: 18
+                                radius: 9
+                                color: isToday
+                                    ? StyleTokens.accent
+                                    : (isSelected ? StyleTokens.cardFillHover : StyleTokens.transparent)
+                                border.width: isSelected && !isToday ? 1 : 0
+                                border.color: StyleTokens.accent
 
                                 Text {
                                     anchors.centerIn: parent
                                     text: root.padZero(dateObj.getDate())
-                                    color: isToday || isSelected ? StyleTokens.textOnAccent : StyleTokens.textTertiary
+                                    color: isToday
+                                        ? StyleTokens.textOnAccent
+                                        : (isSelected ? StyleTokens.textPrimary : StyleTokens.textSecondary)
                                     font.pixelSize: Math.round(10 * root.fontScale)
                                     font.family: root.textFontFamily
                                     font.weight: isToday || isSelected ? Font.Bold : Font.Medium
@@ -163,7 +173,9 @@ Item {
                     }
 
                     MouseArea {
+                        id: dayMouseArea
                         anchors.fill: parent
+                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.selectedDate = dateObj
                     }

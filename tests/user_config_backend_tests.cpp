@@ -878,6 +878,8 @@ void UserConfigBackendTests::styleTokensContrastAndThemeBindings()
     QCOMPARE(tokens.textHighlighted(), QColor(Qt::white));
     QCOMPARE(tokens.textOnButtonFill(), QColor(QStringLiteral("#1c1c1e")));
 
+    QVERIFY(tokens.cardFillActive().isValid());
+    QVERIFY(tokens.cardFillActive().lightnessF() < 0.5);
     // Test White theme tokens
     config.setThemeStyle(QStringLiteral("white"));
     tokens.reloadTheme();
@@ -888,6 +890,8 @@ void UserConfigBackendTests::styleTokensContrastAndThemeBindings()
     QCOMPARE(tokens.textHighlighted(), QColor(Qt::white));
     QCOMPARE(tokens.textOnButtonFill(), QColor(Qt::white));
 
+    QVERIFY(tokens.cardFillActive().isValid());
+    QVERIFY(tokens.cardFillActive().lightnessF() >= 0.5);
     // Test Noctalia theme tokens
     config.setThemeStyle(QStringLiteral("noctalia"));
     tokens.reloadTheme();
@@ -902,6 +906,13 @@ void UserConfigBackendTests::styleTokensContrastAndThemeBindings()
     QCOMPARE(tokens.textOnButtonFill(), tokens.textOnPrimary());
     QVERIFY(tokens.panel().isValid());
 
+    QVERIFY(tokens.cardFillActive().isValid());
+    // Card fill active must match theme dark/light polarity so textPrimary is legible
+    if (tokens.isDark()) {
+        QVERIFY(tokens.cardFillActive().lightnessF() < 0.5);
+    } else {
+        QVERIFY(tokens.cardFillActive().lightnessF() >= 0.5);
+    }
     const QString themeCachePath = QDir::homePath() + QStringLiteral("/.cache/quickshell/theme.json");
     QFile themeFile(themeCachePath);
     if (themeFile.exists() && themeFile.open(QIODevice::ReadOnly | QIODevice::Text)) {

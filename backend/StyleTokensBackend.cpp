@@ -354,20 +354,32 @@ StyleTokensBackend::ThemePalette StyleTokensBackend::makeNoctaliaPalette(const Q
                                                                 noctaliaColors, QStringLiteral("mBackground"),
                                                                 surface));
 
-    p.isDark = isDarkColor(background);
+    const bool darkTheme = isDarkColor(background);
+    p.isDark = darkTheme;
+
+    // Harmonize hover and active container fills with theme luminance to ensure foreground legibility
+    QColor neutralHover;
+    QColor neutralActive;
+    if (darkTheme) {
+        neutralHover = isDarkColor(hover) ? hover : surfaceVariant.lighter(115);
+        neutralActive = isDarkColor(hover) ? hover.lighter(115) : surfaceVariant.lighter(125);
+    } else {
+        neutralHover = !isDarkColor(hover) ? hover : surfaceVariant.darker(106);
+        neutralActive = !isDarkColor(hover) ? hover.darker(108) : surfaceVariant.darker(110);
+    }
+
     p.panel = background;
     p.module = surfaceVariant;
-    p.moduleHover = hover;
+    p.moduleHover = neutralHover;
     p.track = surfaceVariant;
-    p.cardFillActive = hover;
-    p.cardFillHover = surfaceVariant;
+    p.cardFillActive = neutralActive;
+    p.cardFillHover = neutralHover;
     p.connectivityCard = surfaceVariant;
-    p.connectivityCardHover = hover;
+    p.connectivityCardHover = neutralHover;
     p.prompt = surfaceVariant;
     p.input = surface;
     p.inputBorder = outline;
-    p.secondaryButton = hover;
-
+    p.secondaryButton = neutralHover;
     p.textPrimary = onSurface;
     p.textPrimaryBright = onSurface;
     p.textSecondary = onSurfaceVariant;
@@ -383,7 +395,7 @@ StyleTokensBackend::ThemePalette StyleTokensBackend::makeNoctaliaPalette(const Q
     p.textOnSecondary = onSecondary;
     p.textOnTertiary = onTertiary;
     p.textOnError = onError;
-    p.textOnHover = onHover;
+    p.textOnHover = isDarkColor(neutralHover) ? Qt::white : Qt::black;
     p.textHighlighted = onPrimary;
     p.textOnButtonFill = onPrimary;
 
@@ -411,7 +423,7 @@ StyleTokensBackend::ThemePalette StyleTokensBackend::makeNoctaliaPalette(const Q
     p.overviewBorder = outline;
     p.overviewInnerBorder = shadow;
     p.workspaceCell = surfaceVariant;
-    p.workspaceCellHover = hover;
+    p.workspaceCellHover = neutralHover;
     p.workspaceCellBorder = outline;
     p.workspaceCellBorderHover = primary;
     p.workspaceActiveBorder = primary;
