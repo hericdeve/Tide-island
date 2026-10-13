@@ -1,0 +1,593 @@
+import QtQuick
+import QtQuick.Controls
+import IslandBackend
+import "../components"
+
+Item {
+    id: root
+
+    // ── Standard Widget Contract ─────────────────────────────────────────────
+    property var widgetContext: null
+    property int slotSpan: 2
+    property bool isEditMode: false
+
+    // ── Typography & Metrics ─────────────────────────────────────────────────
+    readonly property string iconFontFamily: widgetContext ? widgetContext.iconFontFamily : "Sans Serif"
+    readonly property string textFontFamily: widgetContext ? widgetContext.textFontFamily : "Sans Serif"
+    readonly property int bodyFontSize: widgetContext ? widgetContext.bodyFontSize : 16
+    readonly property int titleFontSize: widgetContext ? widgetContext.titleFontSize : 20
+    readonly property int iconFontSize: widgetContext ? widgetContext.iconFontSize : 18
+
+    // ── Dynamic Resize Protocol ──────────────────────────────────────────────
+    readonly property real baseSlotHeight: Math.max(140, (UserConfig ? UserConfig.notchOpenHeight : 190) - 52)
+    readonly property real requestedContentHeight: {
+        if (inspectionOpen) return baseSlotHeight + 70;
+        if (quickAddExpanded) return baseSlotHeight + 35;
+        return 0;
+    }
+    readonly property real requestedContentWidth: 0
+
+    // ── View State ───────────────────────────────────────────────────────────
+    property string activeTab: "today" // "today" | "upcoming" | "inbox" | "projects" | "stats" | "completed"
+    property int selectedPriorityFilter: 0 // 0 = all, 4 = P1, 3 = P2, 2 = P3, 1 = P4
+    property string searchQuery: ""
+    property bool quickAddExpanded: false
+    property string quickAddInput: ""
+    property bool inspectionOpen: TodoistBackend.inspectedTaskId.length > 0
+    property string lastCompletedTaskId: ""
+    property string lastCompletedTaskTitle: ""
+    property bool showUndoToast: false
+
+    // Toast Timer
+    Timer {
+        id: undoToastTimer
+        interval: 4500
+        repeat: false
+        onTriggered: root.showUndoToast = false
+    }
+
+    // Connect to Backend Signals
+    Connections {
+        target: TodoistBackend
+        function onTaskCompleted(taskId, taskTitle) {
+            root.lastCompletedTaskId = taskId;
+            root.lastCompletedTaskTitle = taskTitle;
+            root.showUndoToast = true;
+            undoToastTimer.restart();
+        }
+    }
+
+    // Filtered Task List Helper
+    readonly property var filteredTasks: {
+        const raw = TodoistBackend.tasks || [];
+        const q = root.searchQuery.toLowerCase().trim();
+        const prio = root.selectedPriorityFilter;
+
+        return raw.filter(function(item) {
+            if (!item) return false;
+            // Priority Filter
+            if (prio > 0 && Number(item.priority || 1) !== prio)
+                return false;
+            // Search Query Filter
+            if (q.length > 0) {
+                const content = String(item.content || "").toLowerCase();
+                const desc = String(item.description || "").toLowerCase();
+                const proj = String(item.projectName || "").toLowerCase();
+                if (content.indexOf(q) === -1 && desc.indexOf(q) === -1 && proj.indexOf(q) === -1)
+                    return false;
+            }
+            return true;
+        });
+    }
+
+    clip: true
+
+    Column {
+        anchors.fill: parent
+        anchors.margins: 8
+        spacing: 6
+
+        // ── Top Header Navigation Bar ─────────────────────────────────────────
+        Item {
+            id: headerContainer
+            width: parent.width
+            height: 32
+
+            // Left Section: Brand Glyph, Title, and Tab Strip
+            Row {
+                id: headerLeftSection
+                anchors.left: parent.left
+                anchors.right: headerRightControls.left
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                clip: true
+
+                // Brand Glyph & Title
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+
+                    WidgetIconGlyph {
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: "󰄲"
+                        size: 18
+                        color: "#de4c4a" // Todoist signature red
+                        widgetContext: root.widgetContext
+                    }
+
+                    WidgetTextView {
+                        anchors.verticalCenter: parent.verticalCenter
+                        role: "title"
+                        text: "Todoist"
+                        widgetContext: root.widgetContext
+                    }
+                }
+
+                // View Tabs Pill Strip
+                Flickable {
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 26
+                    width: Math.min(tabsRow.implicitWidth, headerLeftSection.width - 90)
+                    contentWidth: tabsRow.implicitWidth
+                    contentHeight: 26
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    Row {
+                        id: tabsRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
+
+                        Repeater {
+                            model: [
+                                { id: "today", label: "Today", badge: TodoistBackend.todayTaskCount },
+                                { id: "upcoming", label: "Upcoming", badge: TodoistBackend.upcomingTaskCount },
+                                { id: "inbox", label: "Inbox", badge: TodoistBackend.inboxTaskCount },
+                                { id: "projects", label: "Projects", badge: 0 },
+                                { id: "stats", label: "Stats", badge: 0 },
+                                { id: "completed", label: "Done", badge: 0 }
+                            ]
+
+                            Rectangle {
+                                height: 24
+                                width: tabLabelText.implicitWidth + (modelData.badge > 0 ? 30 : 16)
+                                radius: StyleTokens.radiusButton
+                                color: root.activeTab === modelData.id ? StyleTokens.accent : (tabMouseArea.containsMouse ? StyleTokens.moduleHover : StyleTokens.input)
+                                border.width: 1
+                                border.color: root.activeTab === modelData.id ? StyleTokens.accent : StyleTokens.inputBorder
+                                Behavior on color { ColorAnimation { duration: 120 } }
+
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: 4
+
+                                    WidgetTextView {
+                                        id: tabLabelText
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        role: "caption"
+                                        text: modelData.label
+                                        colorOverride: root.activeTab === modelData.id ? StyleTokens.textOnAccent : StyleTokens.textPrimary
+                                        widgetContext: root.widgetContext
+                                    }
+
+                                    // Optional Count Badge
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: modelData.badge > 0
+                                        height: 14
+                                        width: Math.max(14, badgeText.implicitWidth + 6)
+                                        radius: 7
+                                        color: root.activeTab === modelData.id ? Qt.rgba(0, 0, 0, 0.25) : StyleTokens.track
+
+                                        WidgetTextView {
+                                            id: badgeText
+                                            anchors.centerIn: parent
+                                            role: "caption"
+                                            text: String(modelData.badge)
+                                            colorOverride: root.activeTab === modelData.id ? StyleTokens.textOnAccent : StyleTokens.textSecondary
+                                            widgetContext: root.widgetContext
+                                        }
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: tabMouseArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.activeTab = modelData.id;
+                                        TodoistBackend.setCurrentFilter(modelData.id);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Header Right Controls
+            Row {
+                id: headerRightControls
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+
+                // Refresh Button
+                WidgetActionButton {
+                    variant: "icon"
+                    icon: "󰑐"
+                    buttonStyle: "ghost"
+                    widgetContext: root.widgetContext
+                    onClicked: TodoistBackend.refresh()
+                }
+
+                // Quick Add Toggle
+                WidgetActionButton {
+                    variant: "capsule"
+                    icon: root.quickAddExpanded ? "󰅖" : "󰐕"
+                    label: root.quickAddExpanded ? "Close" : "Task"
+                    buttonStyle: root.quickAddExpanded ? "secondary" : "primary"
+                    widgetContext: root.widgetContext
+                    onClicked: root.quickAddExpanded = !root.quickAddExpanded
+                }
+            }
+        }
+
+        // ── Search & Priority Filter Row ──────────────────────────────────────
+        Row {
+            id: searchRow
+            width: parent.width
+            height: 30
+            spacing: 8
+            visible: root.activeTab !== "stats" && root.activeTab !== "projects"
+
+            // Search Bar
+            WidgetSearchInput {
+                width: Math.max(140, parent.width - 190)
+                inputHeight: 30
+                placeholder: "Filter tasks..."
+                widgetContext: root.widgetContext
+                onTextEdited: function(query) { root.searchQuery = query; }
+                onCleared: root.searchQuery = ""
+            }
+
+            // Priority Filter Chips
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+
+                Repeater {
+                    model: [
+                        { p: 0, label: "All", color: StyleTokens.track },
+                        { p: 4, label: "P1", color: "#de4c4a" },
+                        { p: 3, label: "P2", color: "#f2994a" },
+                        { p: 2, label: "P3", color: "#4073d6" },
+                        { p: 1, label: "P4", color: "#808080" }
+                    ]
+
+                    Rectangle {
+                        height: 22
+                        width: 30
+                        radius: 6
+                        color: root.selectedPriorityFilter === modelData.p ? modelData.color : StyleTokens.input
+                        border.width: 1
+                        border.color: root.selectedPriorityFilter === modelData.p ? modelData.color : StyleTokens.inputBorder
+
+                        WidgetTextView {
+                            anchors.centerIn: parent
+                            role: "caption"
+                            text: modelData.label
+                            colorOverride: root.selectedPriorityFilter === modelData.p ? StyleTokens.textOnAccent : StyleTokens.textSecondary
+                            widgetContext: root.widgetContext
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.selectedPriorityFilter = modelData.p
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Inline Quick Add Bar (When Expanded) ──────────────────────────────
+        Rectangle {
+            id: quickAddBar
+            width: parent.width
+            height: root.quickAddExpanded ? 34 : 0
+            radius: StyleTokens.radiusPrompt
+            color: StyleTokens.input
+            border.width: 1.0
+            border.color: quickAddTextInput.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
+            visible: root.quickAddExpanded
+            clip: true
+
+            Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 6
+                spacing: 8
+
+                WidgetIconGlyph {
+                    anchors.verticalCenter: parent.verticalCenter
+                    glyph: "󰐕"
+                    size: 14
+                    color: StyleTokens.accent
+                    widgetContext: root.widgetContext
+                }
+
+                TextInput {
+                    id: quickAddTextInput
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 120
+                    font.family: root.textFontFamily
+                    font.pixelSize: Math.round(13 * root.bodyFontSize / 16.0)
+                    color: StyleTokens.textPrimary
+                    text: root.quickAddInput
+                    onTextChanged: root.quickAddInput = text
+                    onAccepted: quickSubmitBtn.clicked()
+
+                    WidgetTextView {
+                        anchors.fill: parent
+                        role: "caption"
+                        text: "Add task (e.g. 'Review PR tomorrow p1 #Dev @GCal')"
+                        colorOverride: StyleTokens.textTertiary
+                        visible: quickAddTextInput.text.length === 0
+                        widgetContext: root.widgetContext
+                    }
+                }
+
+                WidgetActionButton {
+                    id: quickSubmitBtn
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "capsule"
+                    icon: "󰄬"
+                    label: "Add"
+                    buttonStyle: "primary"
+                    widgetContext: root.widgetContext
+                    onClicked: {
+                        if (root.quickAddInput.trim().length > 0) {
+                            TodoistBackend.quickAdd(root.quickAddInput.trim());
+                            root.quickAddInput = "";
+                            root.quickAddExpanded = false;
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Main Content Container ────────────────────────────────────────────
+        Item {
+            id: contentContainer
+            width: parent.width
+            height: Math.max(60, root.height - 16 - headerContainer.height - 6 - (searchRow.visible ? searchRow.height + 6 : 0) - (quickAddBar.visible ? quickAddBar.height + 6 : 0))
+            clip: true
+
+            // ── 1. Stats View ─────────────────────────────────────────────────
+            StatsView {
+                anchors.fill: parent
+                visible: root.activeTab === "stats"
+                statsData: TodoistBackend.stats
+                widgetContext: root.widgetContext
+            }
+
+            // ── 2. Projects Grid View ─────────────────────────────────────────
+            GridView {
+                id: projectsGrid
+                anchors.fill: parent
+                visible: root.activeTab === "projects"
+                cellWidth: Math.max(160, parent.width / 3)
+                cellHeight: 54
+                model: TodoistBackend.projects
+                clip: true
+
+                delegate: Rectangle {
+                    width: projectsGrid.cellWidth - 8
+                    height: 46
+                    radius: StyleTokens.radiusPrompt
+                    color: projectMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input
+                    border.width: 1
+                    border.color: StyleTokens.inputBorder
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 8
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 10
+                            height: 10
+                            radius: 5
+                            color: modelData.colorHex || "#808080"
+                        }
+
+                        WidgetTextView {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 30
+                            role: "body"
+                            text: modelData.name || ""
+                            overflowMode: "elide"
+                            widgetContext: root.widgetContext
+                        }
+                    }
+
+                    MouseArea {
+                        id: projectMouseArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.activeTab = "project";
+                            TodoistBackend.setCurrentFilter("project:" + modelData.id);
+                        }
+                    }
+                }
+            }
+
+            // ── 3. Task List View ─────────────────────────────────────────────
+            ListView {
+                id: taskListView
+                anchors.fill: parent
+                visible: root.activeTab !== "stats" && root.activeTab !== "projects"
+                model: root.filteredTasks
+                spacing: 4
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                WheelHandler {
+                    target: taskListView
+                    onWheel: (event) => {
+                        const delta = event.angleDelta.y;
+                        if (delta > 0) {
+                            taskListView.flick(0, 300);
+                        } else if (delta < 0) {
+                            taskListView.flick(0, -300);
+                        }
+                    }
+                }
+                delegate: TaskRow {
+                    width: taskListView.width
+                    taskData: modelData
+                    widgetContext: root.widgetContext
+
+                    onTaskClicked: function(taskId) {
+                        TodoistBackend.inspectTask(taskId);
+                    }
+                    onCompleteClicked: function(taskId) {
+                        TodoistBackend.completeTask(taskId);
+                    }
+                    onRescheduleClicked: function(taskId) {
+                        TodoistBackend.rescheduleTask(taskId, "tomorrow");
+                    }
+                    onDeleteClicked: function(taskId) {
+                        TodoistBackend.deleteTask(taskId);
+                    }
+                }
+
+                // Empty Zero-State
+                Item {
+                    anchors.centerIn: parent
+                    width: 240
+                    height: 90
+                    visible: root.filteredTasks.length === 0 && !TodoistBackend.loading
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        WidgetIconGlyph {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            glyph: "󰄬"
+                            size: 26
+                            color: StyleTokens.success
+                            widgetContext: root.widgetContext
+                        }
+
+                        WidgetTextView {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            role: "title"
+                            text: root.activeTab === "completed" ? "No completed tasks yet" : "All Clear!"
+                            colorOverride: StyleTokens.textPrimary
+                            widgetContext: root.widgetContext
+                        }
+
+                        WidgetTextView {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            role: "caption"
+                            text: root.activeTab === "completed" ? "Tasks you complete will appear here" : "No tasks due. Enjoy your time!"
+                            colorOverride: StyleTokens.textSecondary
+                            widgetContext: root.widgetContext
+                        }
+                    }
+                }
+            }
+
+            // ── 4. Task Inspection Drawer Overlay ─────────────────────────────
+            TaskDetailDrawer {
+                id: detailDrawer
+                anchors.fill: parent
+                visible: root.inspectionOpen
+                taskData: TodoistBackend.inspectedTask
+                comments: TodoistBackend.inspectedComments
+                widgetContext: root.widgetContext
+
+                onCloseRequested: TodoistBackend.closeInspection()
+                onUpdateRequested: function(taskId, content, due, prio, desc) {
+                    TodoistBackend.updateTask(taskId, content, due, prio, desc);
+                    TodoistBackend.closeInspection();
+                }
+                onRescheduleRequested: function(taskId, date) {
+                    TodoistBackend.rescheduleTask(taskId, date);
+                }
+                onDeleteRequested: function(taskId) {
+                    TodoistBackend.deleteTask(taskId);
+                }
+                onAddCommentRequested: function(taskId, text) {
+                    TodoistBackend.addComment(taskId, text);
+                }
+                onOpenBrowserRequested: function(taskId) {
+                    TodoistBackend.openInBrowser(taskId);
+                }
+            }
+        }
+    }
+
+    // ── Floating Undo Toast Banner ────────────────────────────────────────────
+    Rectangle {
+        id: undoToast
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottomMargin: 10
+        height: 32
+        width: toastRow.implicitWidth + 24
+        radius: StyleTokens.radiusPrompt
+        color: StyleTokens.panel
+        border.width: 1.0
+        border.color: StyleTokens.inputBorder
+        visible: root.showUndoToast
+        z: 100
+
+        Row {
+            id: toastRow
+            anchors.centerIn: parent
+            spacing: 8
+
+            WidgetIconGlyph {
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "󰄬"
+                size: 13
+                color: StyleTokens.success
+                widgetContext: root.widgetContext
+            }
+
+            WidgetTextView {
+                anchors.verticalCenter: parent.verticalCenter
+                role: "body"
+                text: "Completed '" + root.lastCompletedTaskTitle + "'"
+                colorOverride: StyleTokens.textPrimary
+                widgetContext: root.widgetContext
+            }
+
+            WidgetActionButton {
+                anchors.verticalCenter: parent.verticalCenter
+                variant: "capsule"
+                label: "Undo"
+                buttonStyle: "secondary"
+                widgetContext: root.widgetContext
+                onClicked: {
+                    if (root.lastCompletedTaskId.length > 0) {
+                        TodoistBackend.uncompleteTask(root.lastCompletedTaskId);
+                        root.showUndoToast = false;
+                    }
+                }
+            }
+        }
+    }
+}

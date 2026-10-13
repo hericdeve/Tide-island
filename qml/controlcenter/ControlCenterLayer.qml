@@ -1071,7 +1071,7 @@ Item {
 
     Process {
         id: focusStateProcess
-        command: ["swaync-client", "--get-dnd"]
+        command: ["sh", "-c", "command -v swaync-client >/dev/null && swaync-client --get-dnd"]
         running: false
 
         stdout: SplitParser {
@@ -1161,7 +1161,7 @@ Item {
 
     Process {
         id: focusEnableProcess
-        command: ["swaync-client", "-dn"]
+        command: ["sh", "-c", "command -v swaync-client >/dev/null && swaync-client -dn"]
         running: false
 
         onExited: function(exitCode) {
@@ -1175,7 +1175,7 @@ Item {
 
     Process {
         id: focusDisableProcess
-        command: ["swaync-client", "-df"]
+        command: ["sh", "-c", "command -v swaync-client >/dev/null && swaync-client -df"]
         running: false
 
         onExited: function(exitCode) {

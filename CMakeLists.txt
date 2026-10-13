@@ -221,6 +221,27 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/compositor_backend_tests.cpp")
     add_test(NAME compositor_backend COMMAND compositor_backend_tests)
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/todoist_backend_tests.cpp")
+    add_executable(todoist_backend_tests
+        tests/todoist_backend_tests.cpp
+        backend/TodoistBackend.h
+        backend/TodoistBackend.cpp
+    )
+
+    target_include_directories(todoist_backend_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/backend
+    )
+
+    target_link_libraries(todoist_backend_tests PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Qml
+        Qt6::Test
+    )
+
+    add_test(NAME todoist_backend COMMAND todoist_backend_tests)
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/lyricsmpris_runtime_tests.cpp")
     add_executable(lyricsmpris_runtime_tests
         tests/lyricsmpris_runtime_tests.cpp
@@ -360,6 +381,8 @@ qt_add_qml_module(IslandBackend
         backend/PomotroidBackend.cpp
         backend/SpringPhysicsEngine.h
         backend/SpringPhysicsEngine.cpp
+        backend/TodoistBackend.h
+        backend/TodoistBackend.cpp
 )
 
 # The QML plugin is installed below lib/qt6/qml/IslandBackend while its backing

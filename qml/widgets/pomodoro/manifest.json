@@ -13,5 +13,7 @@
     "text_view",
     "icon_glyph"
   ],
-  "capabilities": []
+  "capabilities": [
+    "dynamic_resize"
+  ]
 }

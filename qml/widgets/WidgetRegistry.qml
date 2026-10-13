@@ -116,6 +116,17 @@ QtObject {
             fullComponent: Qt.resolvedUrl("pixel_pet/Full.qml"),
             minimumComponent: Qt.resolvedUrl("pixel_pet/Minimum.qml"),
             circleComponent: Qt.resolvedUrl("pixel_pet/Circle.qml")
+        },
+        {
+            id: "todoist",
+            name: "Todoist",
+            description: "Full-featured Todoist client with natural language quick add, priority filters, project views, comments, and karma stats",
+            icon: "󰄲",
+            supportedSizes: ["full", "minimum", "circle"],
+            defaultSlotSpan: 2,
+            fullComponent: Qt.resolvedUrl("todoist/Full.qml"),
+            minimumComponent: Qt.resolvedUrl("todoist/Minimum.qml"),
+            circleComponent: Qt.resolvedUrl("todoist/Circle.qml")
         }
     ]
 
