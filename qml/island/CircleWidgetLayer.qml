@@ -167,19 +167,24 @@ Item {
     }
 
     // Gesture navigation
-    readonly property real swipeDistanceThreshold: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.circleSwipeDistanceThreshold > 0)
-        ? UserConfig.circleSwipeDistanceThreshold
-        : 95
+    readonly property real swipeDistanceThreshold: {
+        const dist = (userConfig && userConfig.circleSwipeDistanceThreshold > 0)
+            ? userConfig.circleSwipeDistanceThreshold : 95;
+        const sidePct = (userConfig && userConfig.notchSideSwipeThreshold > 0)
+            ? userConfig.notchSideSwipeThreshold : 28;
+        const vel = (userConfig && userConfig.pageSwipeVelocity > 0)
+            ? userConfig.pageSwipeVelocity : 0.35;
+        return Math.max(8, Math.round(dist * 0.23 * (sidePct / 28.0) * (0.65 + vel)));
+    }
 
     Timer {
         id: wheelResetTimer
-        interval: 120
+        interval: 90
         repeat: false
         onTriggered: {
             circleWheelHandler.accumulated = 0;
             circleWheelHandler.gestureLocked = false;
             circleWheelHandler.lockedDir = 0;
-            circleWheelHandler.minAbsDeltaAfterCommit = 9999;
         }
     }
 
@@ -191,21 +196,20 @@ Item {
         property real accumulated: 0
         property bool gestureLocked: false
         property int lockedDir: 0
-        property double commitTime: 0
-        property double lastEventTime: 0
-        property real minAbsDeltaAfterCommit: 9999
 
         onWheel: function(event) {
-            if (event.phase === Qt.ScrollMomentum) {
+            if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
+                circleWheelHandler.accumulated = 0;
+                if (circleWheelHandler.gestureLocked)
+                    wheelResetTimer.restart();
                 event.accepted = true;
                 return;
             }
-            if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd) {
+            if (event.phase === Qt.ScrollBegin) {
                 wheelResetTimer.stop();
                 circleWheelHandler.accumulated = 0;
                 circleWheelHandler.gestureLocked = false;
                 circleWheelHandler.lockedDir = 0;
-                circleWheelHandler.minAbsDeltaAfterCommit = 9999;
                 event.accepted = true;
                 return;
             }
@@ -216,68 +220,45 @@ Item {
             const py = (event.pixelDelta && event.pixelDelta.y !== undefined) ? event.pixelDelta.y : 0;
             const ax = rawAx / 8.0;
             const ay = rawAy / 8.0;
-
-            const hasPixelDelta = (Math.abs(px) > 0.001 || Math.abs(py) > 0.001);
-            const isDiscreteWheel = !hasPixelDelta &&
-                                    ((rawAx !== 0 && Math.abs(rawAx) % 120 === 0) || (rawAy !== 0 && Math.abs(rawAy) % 120 === 0));
-            const threshold = isDiscreteWheel ? 12 : Math.max(8, Math.min(18, root.swipeDistanceThreshold * 0.16));
-
             const dx = Math.abs(px) > 0.001 ? px : ax;
             const dy = Math.abs(py) > 0.001 ? py : ay;
             const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
 
-            const now = Date.now();
-            const idleGapMs = now - circleWheelHandler.lastEventTime;
-            circleWheelHandler.lastEventTime = now;
-
-            if (idleGapMs > 80) {
-                circleWheelHandler.accumulated = 0;
-                circleWheelHandler.gestureLocked = false;
-                circleWheelHandler.lockedDir = 0;
-                circleWheelHandler.minAbsDeltaAfterCommit = 9999;
-            }
+            if (Math.abs(delta) < 0.1) return;
 
             if (circleWheelHandler.gestureLocked) {
-                const reversed = (circleWheelHandler.lockedDir < 0 && delta > 0.8) || (circleWheelHandler.lockedDir > 0 && delta < -0.8);
-                const reaccelerated = (now - circleWheelHandler.commitTime > 85)
-                    && (Math.abs(delta) > Math.max(6.0, circleWheelHandler.minAbsDeltaAfterCommit * 2.2));
-                if (reversed || reaccelerated) {
+                const reversed = (circleWheelHandler.lockedDir < 0 && delta > 1.5) || (circleWheelHandler.lockedDir > 0 && delta < -1.5);
+                if (reversed) {
                     circleWheelHandler.gestureLocked = false;
                     circleWheelHandler.lockedDir = 0;
-                    circleWheelHandler.minAbsDeltaAfterCommit = 9999;
                     circleWheelHandler.accumulated = 0;
                 } else {
-                    if (Math.abs(delta) > 0.01)
-                        circleWheelHandler.minAbsDeltaAfterCommit = Math.min(circleWheelHandler.minAbsDeltaAfterCommit, Math.abs(delta));
                     wheelResetTimer.restart();
                     event.accepted = true;
                     return;
                 }
             }
 
-            if (Math.abs(delta) < 0.05) return;
+            if ((circleWheelHandler.accumulated < 0 && delta > 0.5) || (circleWheelHandler.accumulated > 0 && delta < -0.5)) {
+                circleWheelHandler.accumulated = 0;
+            }
 
             root.dotsVisible = true;
             dotsFadeTimer.restart();
-
             wheelResetTimer.restart();
             accumulated += delta;
 
-            if (accumulated < -threshold) {
+            if (accumulated <= -root.swipeDistanceThreshold) {
                 root.currentPageIndex = Math.min(root.pageCount - 1, root.currentPageIndex + 1);
                 accumulated = 0;
                 gestureLocked = true;
                 lockedDir = -1;
-                commitTime = now;
-                minAbsDeltaAfterCommit = Math.abs(delta);
                 event.accepted = true;
-            } else if (accumulated > threshold) {
+            } else if (accumulated >= root.swipeDistanceThreshold) {
                 root.currentPageIndex = Math.max(0, root.currentPageIndex - 1);
                 accumulated = 0;
                 gestureLocked = true;
                 lockedDir = 1;
-                commitTime = now;
-                minAbsDeltaAfterCommit = Math.abs(delta);
                 event.accepted = true;
             }
         }

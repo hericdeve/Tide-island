@@ -254,30 +254,35 @@ Item {
     Keys.onEscapePressed: root.closeRequested()
 
     // Horizontal wheel navigation between widgets
+    readonly property real trackpadSwipeDistance: {
+        const dist = (userConfig && userConfig.circleSwipeDistanceThreshold > 0)
+            ? userConfig.circleSwipeDistanceThreshold : 95;
+        const sidePct = (userConfig && userConfig.notchSideSwipeThreshold > 0)
+            ? userConfig.notchSideSwipeThreshold : 28;
+        const vel = (userConfig && userConfig.pageSwipeVelocity > 0)
+            ? userConfig.pageSwipeVelocity : 0.35;
+        return Math.max(8, Math.round(dist * 0.23 * (sidePct / 28.0) * (0.65 + vel)));
+    }
+
     Timer {
         id: libWheelResetTimer
-        interval: 110
+        interval: 90
         repeat: false
         onTriggered: {
-            wheelOverlay.accumulatedX = 0;
-            wheelOverlay.gestureLocked = false;
-            wheelOverlay.lockedDir = 0;
-            wheelOverlay.minAbsDxAfterCommit = 9999;
+            libWheelHandler.accumulatedX = 0;
+            libWheelHandler.gestureLocked = false;
+            libWheelHandler.lockedDir = 0;
         }
     }
 
-    MouseArea {
-        id: wheelOverlay
-        anchors.fill: parent
-        z: 1000
-        acceptedButtons: Qt.NoButton
-        hoverEnabled: false
+    WheelHandler {
+        id: libWheelHandler
+        target: null
+        orientation: Qt.Horizontal | Qt.Vertical
+        acceptedDevices: PointerDevice.AllDevices
         property real accumulatedX: 0
         property bool gestureLocked: false
         property int lockedDir: 0
-        property double commitTime: 0
-        property double lastEventTime: 0
-        property real minAbsDxAfterCommit: 9999
 
         onWheel: function(event) {
             const rawAx = (event.angleDelta && event.angleDelta.x !== undefined) ? event.angleDelta.x : 0;
@@ -286,90 +291,71 @@ Item {
             const py = (event.pixelDelta && event.pixelDelta.y !== undefined) ? event.pixelDelta.y : 0;
             const ax = rawAx / 8.0;
             const ay = rawAy / 8.0;
-
             const dx = Math.abs(px) > 0.001 ? px : ax;
             const dy = Math.abs(py) > 0.001 ? py : ay;
 
-            if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd) {
-                libWheelResetTimer.stop();
-                wheelOverlay.accumulatedX = 0;
-                wheelOverlay.gestureLocked = false;
-                wheelOverlay.lockedDir = 0;
-                wheelOverlay.minAbsDxAfterCommit = 9999;
-                if (Math.abs(dy) > Math.abs(dx) * 1.15) {
-                    event.accepted = false;
-                    return;
-                }
+            if (switchSequence.running || enterAnim.running) {
+                if (Math.abs(dx) >= Math.abs(dy))
+                    libWheelResetTimer.restart();
                 event.accepted = true;
                 return;
             }
 
-            if (event.phase === Qt.ScrollMomentum) {
-                if (wheelOverlay.gestureLocked) {
-                    event.accepted = true;
-                    return;
-                }
+            if (event.phase === Qt.ScrollBegin) {
+                libWheelResetTimer.stop();
+                libWheelHandler.accumulatedX = 0;
+                libWheelHandler.gestureLocked = false;
+                libWheelHandler.lockedDir = 0;
+                event.accepted = Math.abs(dx) >= Math.abs(dy);
+                return;
+            }
+
+            if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
+                libWheelHandler.accumulatedX = 0;
+                if (libWheelHandler.gestureLocked)
+                    libWheelResetTimer.restart();
+                event.accepted = libWheelHandler.gestureLocked;
+                return;
+            }
+
+            if (Math.abs(dy) > Math.abs(dx) * 1.2) {
                 event.accepted = false;
                 return;
             }
 
-            const now = Date.now();
-            const idleGapMs = now - wheelOverlay.lastEventTime;
-            wheelOverlay.lastEventTime = now;
+            if (Math.abs(dx) < 0.1) return;
 
-            if (idleGapMs > 75) {
-                wheelOverlay.accumulatedX = 0;
-                wheelOverlay.gestureLocked = false;
-                wheelOverlay.lockedDir = 0;
-                wheelOverlay.minAbsDxAfterCommit = 9999;
-            }
-
-            if (!wheelOverlay.gestureLocked && Math.abs(dy) > Math.abs(dx) * 1.15) {
-                event.accepted = false;
-                return;
-            }
-
-            if (wheelOverlay.gestureLocked) {
-                const reversed = (wheelOverlay.lockedDir < 0 && dx > 0.8) || (wheelOverlay.lockedDir > 0 && dx < -0.8);
-                const reaccelerated = (now - wheelOverlay.commitTime > 85)
-                    && (Math.abs(dx) > Math.max(6.0, wheelOverlay.minAbsDxAfterCommit * 2.2));
-                if (reversed || reaccelerated) {
-                    wheelOverlay.gestureLocked = false;
-                    wheelOverlay.lockedDir = 0;
-                    wheelOverlay.minAbsDxAfterCommit = 9999;
-                    wheelOverlay.accumulatedX = 0;
+            if (libWheelHandler.gestureLocked) {
+                const reversed = (libWheelHandler.lockedDir < 0 && dx > 1.5) || (libWheelHandler.lockedDir > 0 && dx < -1.5);
+                if (reversed) {
+                    libWheelHandler.gestureLocked = false;
+                    libWheelHandler.lockedDir = 0;
+                    libWheelHandler.accumulatedX = 0;
                 } else {
-                    if (Math.abs(dx) > 0.01)
-                        wheelOverlay.minAbsDxAfterCommit = Math.min(wheelOverlay.minAbsDxAfterCommit, Math.abs(dx));
                     libWheelResetTimer.restart();
                     event.accepted = true;
                     return;
                 }
             }
 
-            if (Math.abs(dx) < 0.05) {
-                event.accepted = false;
-                return;
+            if ((libWheelHandler.accumulatedX < 0 && dx > 0.5) || (libWheelHandler.accumulatedX > 0 && dx < -0.5)) {
+                libWheelHandler.accumulatedX = 0;
             }
 
             libWheelResetTimer.restart();
-            wheelOverlay.accumulatedX += dx;
+            libWheelHandler.accumulatedX += dx;
 
-            if (wheelOverlay.accumulatedX < -8) {
+            if (libWheelHandler.accumulatedX <= -root.trackpadSwipeDistance) {
                 root.nextWidget();
-                wheelOverlay.accumulatedX = 0;
-                wheelOverlay.gestureLocked = true;
-                wheelOverlay.lockedDir = -1;
-                wheelOverlay.commitTime = now;
-                wheelOverlay.minAbsDxAfterCommit = Math.abs(dx);
+                libWheelHandler.accumulatedX = 0;
+                libWheelHandler.gestureLocked = true;
+                libWheelHandler.lockedDir = -1;
                 event.accepted = true;
-            } else if (wheelOverlay.accumulatedX > 8) {
+            } else if (libWheelHandler.accumulatedX >= root.trackpadSwipeDistance) {
                 root.prevWidget();
-                wheelOverlay.accumulatedX = 0;
-                wheelOverlay.gestureLocked = true;
-                wheelOverlay.lockedDir = 1;
-                wheelOverlay.commitTime = now;
-                wheelOverlay.minAbsDxAfterCommit = Math.abs(dx);
+                libWheelHandler.accumulatedX = 0;
+                libWheelHandler.gestureLocked = true;
+                libWheelHandler.lockedDir = 1;
                 event.accepted = true;
             } else {
                 event.accepted = true;

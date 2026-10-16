@@ -94,7 +94,7 @@ PagePanel {
                     spacing: 16
 
                     Text {
-                        text: "A horizontal drag or two-finger gesture switches exactly one widget page."
+                        text: "A horizontal drag or two-finger touchpad swipe switches one widget page per stroke."
                         width: parent.width
                         color: Theme.secondaryTextColor
                         font.family: Theme.bodyFontFamily
@@ -102,6 +102,33 @@ PagePanel {
                         wrapMode: Text.WordWrap
                     }
 
+                    SplitLine { width: parent.width }
+
+                    SettingsSliderRow {
+                        title: "Two-Finger Swipe Distance"
+                        description: "Touchpad two-finger travel required to switch pages across Expanded, Closed, Circle, and Library views"
+                        keyName: "circleSwipeDistanceThreshold"
+                        fallbackValue: 95
+                        minimumValue: 30
+                        maximumValue: 250
+                        stepSize: 5
+                        suffix: " px"
+                        width: parent.width
+                    }
+
+                    SplitLine { width: parent.width }
+
+                    SettingsSliderRow {
+                        title: "Swipe Flick Velocity"
+                        description: "Minimum flick speed required for fast page switches and island side-swipe actions (higher = less sensitive)"
+                        keyName: "pageSwipeVelocity"
+                        fallbackValue: 0.35
+                        minimumValue: 0.10
+                        maximumValue: 1.00
+                        stepSize: 0.05
+                        decimals: 2
+                        width: parent.width
+                    }
                 }
             }
 
@@ -153,34 +180,6 @@ PagePanel {
                         maximumValue: 60
                         stepSize: 1
                         suffix: "%"
-                        width: parent.width
-                    }
-
-                    SplitLine { width: parent.width }
-
-                    SettingsSliderRow {
-                        title: "Side-Swipe Flick Velocity"
-                        description: "Minimum flick velocity required to activate a Dynamic Island side-swipe action"
-                        keyName: "pageSwipeVelocity"
-                        fallbackValue: 0.35
-                        minimumValue: 0.10
-                        maximumValue: 1.00
-                        stepSize: 0.05
-                        decimals: 2
-                        width: parent.width
-                    }
-
-                    SplitLine { width: parent.width }
-
-                    SettingsSpinBoxRow {
-                        title: "Circle Mode Swipe Distance"
-                        description: "Swipe distance threshold required to cycle pages in Circle notch mode"
-                        keyName: "circleSwipeDistanceThreshold"
-                        fallbackValue: 95
-                        minimumValue: 30
-                        maximumValue: 250
-                        stepSize: 5
-                        suffix: " px"
                         width: parent.width
                     }
                 }
