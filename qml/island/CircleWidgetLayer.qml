@@ -179,7 +179,7 @@ Item {
 
     Timer {
         id: wheelResetTimer
-        interval: 90
+        interval: 55
         repeat: false
         onTriggered: {
             circleWheelHandler.accumulated = 0;
@@ -196,22 +196,29 @@ Item {
         property real accumulated: 0
         property bool gestureLocked: false
         property int lockedDir: 0
+        property double lastEventTime: 0
 
         onWheel: function(event) {
-            if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
-                circleWheelHandler.accumulated = 0;
-                if (circleWheelHandler.gestureLocked)
-                    wheelResetTimer.restart();
-                event.accepted = true;
-                return;
-            }
-            if (event.phase === Qt.ScrollBegin) {
+            if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd) {
                 wheelResetTimer.stop();
                 circleWheelHandler.accumulated = 0;
                 circleWheelHandler.gestureLocked = false;
                 circleWheelHandler.lockedDir = 0;
                 event.accepted = true;
                 return;
+            }
+            if (event.phase === Qt.ScrollMomentum) {
+                event.accepted = true;
+                return;
+            }
+
+            const now = Date.now();
+            const idleGapMs = now - circleWheelHandler.lastEventTime;
+            circleWheelHandler.lastEventTime = now;
+            if (idleGapMs > 55) {
+                circleWheelHandler.accumulated = 0;
+                circleWheelHandler.gestureLocked = false;
+                circleWheelHandler.lockedDir = 0;
             }
 
             const rawAx = (event.angleDelta && event.angleDelta.x !== undefined) ? event.angleDelta.x : 0;

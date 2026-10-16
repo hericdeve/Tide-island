@@ -260,11 +260,12 @@ Item {
     property bool trackpadActive: false
     property bool trackpadGestureCommitted: false
     property int trackpadCommittedDir: 0
+    property double trackpadLastEventTime: 0
     property real trackpadCumulativeDeltaX: 0
 
     Timer {
         id: trackpadCooldownTimer
-        interval: 90
+        interval: 55
         repeat: false
         onTriggered: {
             root.trackpadActive = false;
@@ -289,14 +290,9 @@ Item {
         const dx = Math.abs(px) > 0.001 ? px : ax;
         const dy = Math.abs(py) > 0.001 ? py : ay;
 
-        if (root.isSettling) {
-            if (Math.abs(dx) >= Math.abs(dy))
-                trackpadCooldownTimer.restart();
-            event.accepted = true;
-            return;
-        }
-
-        if (event.phase === Qt.ScrollBegin) {
+        // Always process finger-down / finger-lift phase transitions first,
+        // even while settleAnimation is running, so a second swipe is never locked out.
+        if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd) {
             trackpadCooldownTimer.stop();
             trackpadActive = false;
             trackpadGestureCommitted = false;
@@ -306,13 +302,19 @@ Item {
             return;
         }
 
-        if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
-            trackpadActive = false;
-            trackpadCumulativeDeltaX = 0;
-            if (trackpadGestureCommitted)
-                trackpadCooldownTimer.restart();
-            event.accepted = trackpadGestureCommitted;
+        if (event.phase === Qt.ScrollMomentum) {
+            event.accepted = true;
             return;
+        }
+
+        const now = Date.now();
+        const idleGapMs = now - trackpadLastEventTime;
+        trackpadLastEventTime = now;
+        if (idleGapMs > 55) {
+            trackpadActive = false;
+            trackpadGestureCommitted = false;
+            trackpadCommittedDir = 0;
+            trackpadCumulativeDeltaX = 0;
         }
 
         // Pass vertical scrolling straight through to child ListViews/Flickables
@@ -349,6 +351,13 @@ Item {
 
         trackpadCumulativeDeltaX += dx;
         trackpadCooldownTimer.restart();
+
+        // Keep accumulating during the first 65% of an in-flight slide (~65ms),
+        // then allow the next switch as soon as the threshold is reached.
+        if (root.isSettling && Math.abs(root.pageProgress - root.currentPage) > 0.35) {
+            event.accepted = true;
+            return;
+        }
 
         if (root.switchForHorizontalDelta(trackpadCumulativeDeltaX)) {
             trackpadActive = false;

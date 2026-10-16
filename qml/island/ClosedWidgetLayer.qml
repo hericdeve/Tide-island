@@ -476,11 +476,12 @@ Item {
     property bool trackpadActive: false
     property bool trackpadGestureCommitted: false
     property int trackpadCommittedDir: 0
+    property double trackpadLastEventTime: 0
     property real trackpadCumulativeDeltaX: 0
 
     Timer {
         id: closedTrackpadCooldownTimer
-        interval: 90
+        interval: 55
         repeat: false
         onTriggered: {
             root.trackpadActive = false;
@@ -508,14 +509,7 @@ Item {
             const dx = Math.abs(px) > 0.001 ? px : ax;
             const dy = Math.abs(py) > 0.001 ? py : ay;
 
-            if (root.isSettling) {
-                if (Math.abs(dx) >= Math.abs(dy))
-                    closedTrackpadCooldownTimer.restart();
-                event.accepted = true;
-                return;
-            }
-
-            if (event.phase === Qt.ScrollBegin) {
+            if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd) {
                 closedTrackpadCooldownTimer.stop();
                 root.trackpadActive = false;
                 root.trackpadGestureCommitted = false;
@@ -525,13 +519,19 @@ Item {
                 return;
             }
 
-            if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
-                root.trackpadActive = false;
-                root.trackpadCumulativeDeltaX = 0;
-                if (root.trackpadGestureCommitted)
-                    closedTrackpadCooldownTimer.restart();
+            if (event.phase === Qt.ScrollMomentum) {
                 event.accepted = true;
                 return;
+            }
+
+            const now = Date.now();
+            const idleGapMs = now - root.trackpadLastEventTime;
+            root.trackpadLastEventTime = now;
+            if (idleGapMs > 55) {
+                root.trackpadActive = false;
+                root.trackpadGestureCommitted = false;
+                root.trackpadCommittedDir = 0;
+                root.trackpadCumulativeDeltaX = 0;
             }
 
             if (!root.trackpadActive && Math.abs(dy) > Math.abs(dx) * 1.2) {
@@ -563,6 +563,11 @@ Item {
 
             root.trackpadCumulativeDeltaX += dx;
             closedTrackpadCooldownTimer.restart();
+
+            if (root.isSettling && Math.abs(root.pageProgress - root.currentPage) > 0.35) {
+                event.accepted = true;
+                return;
+            }
 
             if (root.switchForHorizontalDelta(root.trackpadCumulativeDeltaX)) {
                 root.trackpadActive = false;

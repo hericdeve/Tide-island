@@ -266,7 +266,7 @@ Item {
 
     Timer {
         id: libWheelResetTimer
-        interval: 90
+        interval: 55
         repeat: false
         onTriggered: {
             libWheelHandler.accumulatedX = 0;
@@ -283,6 +283,7 @@ Item {
         property real accumulatedX: 0
         property bool gestureLocked: false
         property int lockedDir: 0
+        property double lastEventTime: 0
 
         onWheel: function(event) {
             const rawAx = (event.angleDelta && event.angleDelta.x !== undefined) ? event.angleDelta.x : 0;
@@ -294,14 +295,7 @@ Item {
             const dx = Math.abs(px) > 0.001 ? px : ax;
             const dy = Math.abs(py) > 0.001 ? py : ay;
 
-            if (switchSequence.running || enterAnim.running) {
-                if (Math.abs(dx) >= Math.abs(dy))
-                    libWheelResetTimer.restart();
-                event.accepted = true;
-                return;
-            }
-
-            if (event.phase === Qt.ScrollBegin) {
+            if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd) {
                 libWheelResetTimer.stop();
                 libWheelHandler.accumulatedX = 0;
                 libWheelHandler.gestureLocked = false;
@@ -310,12 +304,18 @@ Item {
                 return;
             }
 
-            if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
-                libWheelHandler.accumulatedX = 0;
-                if (libWheelHandler.gestureLocked)
-                    libWheelResetTimer.restart();
-                event.accepted = libWheelHandler.gestureLocked;
+            if (event.phase === Qt.ScrollMomentum) {
+                event.accepted = true;
                 return;
+            }
+
+            const now = Date.now();
+            const idleGapMs = now - libWheelHandler.lastEventTime;
+            libWheelHandler.lastEventTime = now;
+            if (idleGapMs > 55) {
+                libWheelHandler.accumulatedX = 0;
+                libWheelHandler.gestureLocked = false;
+                libWheelHandler.lockedDir = 0;
             }
 
             if (Math.abs(dy) > Math.abs(dx) * 1.2) {
@@ -337,7 +337,6 @@ Item {
                     return;
                 }
             }
-
             if ((libWheelHandler.accumulatedX < 0 && dx > 0.5) || (libWheelHandler.accumulatedX > 0 && dx < -0.5)) {
                 libWheelHandler.accumulatedX = 0;
             }
