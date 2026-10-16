@@ -254,24 +254,18 @@ Item {
     Keys.onEscapePressed: root.closeRequested()
 
     // Horizontal wheel navigation between widgets
-    readonly property real trackpadSwipeDistance: {
-        const dist = (userConfig && userConfig.circleSwipeDistanceThreshold > 0)
-            ? userConfig.circleSwipeDistanceThreshold : 95;
-        const sidePct = (userConfig && userConfig.notchSideSwipeThreshold > 0)
-            ? userConfig.notchSideSwipeThreshold : 28;
-        const vel = (userConfig && userConfig.pageSwipeVelocity > 0)
-            ? userConfig.pageSwipeVelocity : 0.35;
-        return Math.max(8, Math.round(dist * 0.23 * (sidePct / 28.0) * (0.65 + vel)));
-    }
+    readonly property real trackpadSwipeDistance: 12
 
     Timer {
         id: libWheelResetTimer
-        interval: 55
+        interval: 160
         repeat: false
         onTriggered: {
             libWheelHandler.accumulatedX = 0;
             libWheelHandler.gestureLocked = false;
+            libWheelHandler.scrollEndSeen = false;
             libWheelHandler.lockedDir = 0;
+            libWheelHandler.minAbsDx = 9999;
         }
     }
 
@@ -282,8 +276,11 @@ Item {
         acceptedDevices: PointerDevice.AllDevices
         property real accumulatedX: 0
         property bool gestureLocked: false
+        property bool scrollEndSeen: false
         property int lockedDir: 0
+        property double commitTime: 0
         property double lastEventTime: 0
+        property real minAbsDx: 9999
 
         onWheel: function(event) {
             const rawAx = (event.angleDelta && event.angleDelta.x !== undefined) ? event.angleDelta.x : 0;
@@ -294,31 +291,48 @@ Item {
             const ay = rawAy / 8.0;
             const dx = Math.abs(px) > 0.001 ? px : ax;
             const dy = Math.abs(py) > 0.001 ? py : ay;
+            const now = Date.now();
 
-            if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd) {
-                libWheelResetTimer.stop();
+            if (event.phase === Qt.ScrollEnd) {
                 libWheelHandler.accumulatedX = 0;
-                libWheelHandler.gestureLocked = false;
-                libWheelHandler.lockedDir = 0;
-                event.accepted = Math.abs(dx) >= Math.abs(dy);
+                libWheelHandler.scrollEndSeen = true;
+                if (libWheelHandler.gestureLocked)
+                    libWheelResetTimer.restart();
+                event.accepted = libWheelHandler.gestureLocked;
                 return;
             }
 
             if (event.phase === Qt.ScrollMomentum) {
+                if (libWheelHandler.gestureLocked)
+                    libWheelResetTimer.restart();
                 event.accepted = true;
                 return;
             }
 
-            const now = Date.now();
-            const idleGapMs = now - libWheelHandler.lastEventTime;
-            libWheelHandler.lastEventTime = now;
-            if (idleGapMs > 55) {
-                libWheelHandler.accumulatedX = 0;
-                libWheelHandler.gestureLocked = false;
-                libWheelHandler.lockedDir = 0;
+            if (event.phase === Qt.ScrollBegin) {
+                if (!libWheelHandler.gestureLocked || libWheelHandler.scrollEndSeen || (now - libWheelHandler.commitTime > 120)) {
+                    libWheelResetTimer.stop();
+                    libWheelHandler.accumulatedX = 0;
+                    libWheelHandler.gestureLocked = false;
+                    libWheelHandler.scrollEndSeen = false;
+                    libWheelHandler.lockedDir = 0;
+                    libWheelHandler.minAbsDx = 9999;
+                }
+                event.accepted = Math.abs(dx) >= Math.abs(dy);
+                return;
             }
 
-            if (Math.abs(dy) > Math.abs(dx) * 1.2) {
+            const idleGapMs = now - libWheelHandler.lastEventTime;
+            libWheelHandler.lastEventTime = now;
+            if (idleGapMs > 160) {
+                libWheelHandler.accumulatedX = 0;
+                libWheelHandler.gestureLocked = false;
+                libWheelHandler.scrollEndSeen = false;
+                libWheelHandler.lockedDir = 0;
+                libWheelHandler.minAbsDx = 9999;
+            }
+
+            if (!libWheelHandler.gestureLocked && Math.abs(dy) > Math.abs(dx) * 1.2) {
                 event.accepted = false;
                 return;
             }
@@ -326,17 +340,24 @@ Item {
             if (Math.abs(dx) < 0.1) return;
 
             if (libWheelHandler.gestureLocked) {
-                const reversed = (libWheelHandler.lockedDir < 0 && dx > 1.5) || (libWheelHandler.lockedDir > 0 && dx < -1.5);
-                if (reversed) {
+                const reversed = (libWheelHandler.lockedDir < 0 && dx > 2.0) || (libWheelHandler.lockedDir > 0 && dx < -2.0);
+                const newFlickAfterDecay = (now - libWheelHandler.commitTime > 140)
+                    && (libWheelHandler.minAbsDx < 2.5)
+                    && (Math.abs(dx) > Math.max(8.0, libWheelHandler.minAbsDx * 3.5));
+                if (reversed || newFlickAfterDecay) {
                     libWheelHandler.gestureLocked = false;
+                    libWheelHandler.scrollEndSeen = false;
                     libWheelHandler.lockedDir = 0;
+                    libWheelHandler.minAbsDx = 9999;
                     libWheelHandler.accumulatedX = 0;
                 } else {
+                    libWheelHandler.minAbsDx = Math.min(libWheelHandler.minAbsDx, Math.abs(dx));
                     libWheelResetTimer.restart();
                     event.accepted = true;
                     return;
                 }
             }
+
             if ((libWheelHandler.accumulatedX < 0 && dx > 0.5) || (libWheelHandler.accumulatedX > 0 && dx < -0.5)) {
                 libWheelHandler.accumulatedX = 0;
             }
@@ -348,13 +369,19 @@ Item {
                 root.nextWidget();
                 libWheelHandler.accumulatedX = 0;
                 libWheelHandler.gestureLocked = true;
+                libWheelHandler.scrollEndSeen = false;
                 libWheelHandler.lockedDir = -1;
+                libWheelHandler.commitTime = now;
+                libWheelHandler.minAbsDx = Math.abs(dx);
                 event.accepted = true;
             } else if (libWheelHandler.accumulatedX >= root.trackpadSwipeDistance) {
                 root.prevWidget();
                 libWheelHandler.accumulatedX = 0;
                 libWheelHandler.gestureLocked = true;
+                libWheelHandler.scrollEndSeen = false;
                 libWheelHandler.lockedDir = 1;
+                libWheelHandler.commitTime = now;
+                libWheelHandler.minAbsDx = Math.abs(dx);
                 event.accepted = true;
             } else {
                 event.accepted = true;

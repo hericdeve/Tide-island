@@ -167,24 +167,18 @@ Item {
     }
 
     // Gesture navigation
-    readonly property real swipeDistanceThreshold: {
-        const dist = (userConfig && userConfig.circleSwipeDistanceThreshold > 0)
-            ? userConfig.circleSwipeDistanceThreshold : 95;
-        const sidePct = (userConfig && userConfig.notchSideSwipeThreshold > 0)
-            ? userConfig.notchSideSwipeThreshold : 28;
-        const vel = (userConfig && userConfig.pageSwipeVelocity > 0)
-            ? userConfig.pageSwipeVelocity : 0.35;
-        return Math.max(8, Math.round(dist * 0.23 * (sidePct / 28.0) * (0.65 + vel)));
-    }
+    readonly property real swipeDistanceThreshold: 12
 
     Timer {
         id: wheelResetTimer
-        interval: 55
+        interval: 160
         repeat: false
         onTriggered: {
             circleWheelHandler.accumulated = 0;
             circleWheelHandler.gestureLocked = false;
+            circleWheelHandler.scrollEndSeen = false;
             circleWheelHandler.lockedDir = 0;
+            circleWheelHandler.minAbsDelta = 9999;
         }
     }
 
@@ -195,30 +189,49 @@ Item {
         acceptedDevices: PointerDevice.AllDevices
         property real accumulated: 0
         property bool gestureLocked: false
+        property bool scrollEndSeen: false
         property int lockedDir: 0
+        property double commitTime: 0
         property double lastEventTime: 0
+        property real minAbsDelta: 9999
 
         onWheel: function(event) {
-            if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd) {
-                wheelResetTimer.stop();
+            const now = Date.now();
+            if (event.phase === Qt.ScrollEnd) {
                 circleWheelHandler.accumulated = 0;
-                circleWheelHandler.gestureLocked = false;
-                circleWheelHandler.lockedDir = 0;
+                circleWheelHandler.scrollEndSeen = true;
+                if (circleWheelHandler.gestureLocked)
+                    wheelResetTimer.restart();
                 event.accepted = true;
                 return;
             }
             if (event.phase === Qt.ScrollMomentum) {
+                if (circleWheelHandler.gestureLocked)
+                    wheelResetTimer.restart();
+                event.accepted = true;
+                return;
+            }
+            if (event.phase === Qt.ScrollBegin) {
+                if (!circleWheelHandler.gestureLocked || circleWheelHandler.scrollEndSeen || (now - circleWheelHandler.commitTime > 120)) {
+                    wheelResetTimer.stop();
+                    circleWheelHandler.accumulated = 0;
+                    circleWheelHandler.gestureLocked = false;
+                    circleWheelHandler.scrollEndSeen = false;
+                    circleWheelHandler.lockedDir = 0;
+                    circleWheelHandler.minAbsDelta = 9999;
+                }
                 event.accepted = true;
                 return;
             }
 
-            const now = Date.now();
             const idleGapMs = now - circleWheelHandler.lastEventTime;
             circleWheelHandler.lastEventTime = now;
-            if (idleGapMs > 55) {
+            if (idleGapMs > 160) {
                 circleWheelHandler.accumulated = 0;
                 circleWheelHandler.gestureLocked = false;
+                circleWheelHandler.scrollEndSeen = false;
                 circleWheelHandler.lockedDir = 0;
+                circleWheelHandler.minAbsDelta = 9999;
             }
 
             const rawAx = (event.angleDelta && event.angleDelta.x !== undefined) ? event.angleDelta.x : 0;
@@ -234,12 +247,18 @@ Item {
             if (Math.abs(delta) < 0.1) return;
 
             if (circleWheelHandler.gestureLocked) {
-                const reversed = (circleWheelHandler.lockedDir < 0 && delta > 1.5) || (circleWheelHandler.lockedDir > 0 && delta < -1.5);
-                if (reversed) {
+                const reversed = (circleWheelHandler.lockedDir < 0 && delta > 2.0) || (circleWheelHandler.lockedDir > 0 && delta < -2.0);
+                const newFlickAfterDecay = (now - circleWheelHandler.commitTime > 140)
+                    && (circleWheelHandler.minAbsDelta < 2.5)
+                    && (Math.abs(delta) > Math.max(8.0, circleWheelHandler.minAbsDelta * 3.5));
+                if (reversed || newFlickAfterDecay) {
                     circleWheelHandler.gestureLocked = false;
+                    circleWheelHandler.scrollEndSeen = false;
                     circleWheelHandler.lockedDir = 0;
+                    circleWheelHandler.minAbsDelta = 9999;
                     circleWheelHandler.accumulated = 0;
                 } else {
+                    circleWheelHandler.minAbsDelta = Math.min(circleWheelHandler.minAbsDelta, Math.abs(delta));
                     wheelResetTimer.restart();
                     event.accepted = true;
                     return;
@@ -259,13 +278,19 @@ Item {
                 root.currentPageIndex = Math.min(root.pageCount - 1, root.currentPageIndex + 1);
                 accumulated = 0;
                 gestureLocked = true;
+                scrollEndSeen = false;
                 lockedDir = -1;
+                commitTime = now;
+                minAbsDelta = Math.abs(delta);
                 event.accepted = true;
             } else if (accumulated >= root.swipeDistanceThreshold) {
                 root.currentPageIndex = Math.max(0, root.currentPageIndex - 1);
                 accumulated = 0;
                 gestureLocked = true;
+                scrollEndSeen = false;
                 lockedDir = 1;
+                commitTime = now;
+                minAbsDelta = Math.abs(delta);
                 event.accepted = true;
             }
         }

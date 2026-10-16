@@ -124,15 +124,7 @@ Item {
     // Navigation is deliberately discrete: input never moves the page track.
     // Only an accepted one-page switch animates pageProgress.
     readonly property int settleDuration: userConfig ? userConfig.swipeAnimationDuration : 220
-    readonly property real pageSwipeActivationDistance: {
-        const dist = (userConfig && userConfig.circleSwipeDistanceThreshold > 0)
-            ? userConfig.circleSwipeDistanceThreshold : 95;
-        const sidePct = (userConfig && userConfig.notchSideSwipeThreshold > 0)
-            ? userConfig.notchSideSwipeThreshold : 28;
-        const vel = (userConfig && userConfig.pageSwipeVelocity > 0)
-            ? userConfig.pageSwipeVelocity : 0.35;
-        return Math.max(8, Math.round(dist * 0.23 * (sidePct / 28.0) * (0.65 + vel)));
-    }
+    readonly property real pageSwipeActivationDistance: 12
     property bool isSettling: false
     // Per-instance PerfProbe span id (several islands may slide at once).
     readonly property string perfSpanId: "page:closed#" + Math.random().toString(36).slice(2, 7)
@@ -455,7 +447,7 @@ Item {
     MultiPointTouchArea {
         id: twoFingerTouchStrip
         anchors.fill: parent
-        enabled: root.pageCount > 1 && !root.isSettling && !root.isDropTargetActive
+        enabled: root.pageCount > 1 && !root.isDropTargetActive
         mouseEnabled: false
         minimumTouchPoints: 2
         maximumTouchPoints: 2
@@ -475,20 +467,35 @@ Item {
     // 3. Wheel handler for discrete touchpad / mouse-wheel page navigation
     property bool trackpadActive: false
     property bool trackpadGestureCommitted: false
+    property bool trackpadScrollEndSeen: false
     property int trackpadCommittedDir: 0
+    property double trackpadCommitTime: 0
     property double trackpadLastEventTime: 0
+    property real trackpadMinAbsDx: 9999
     property real trackpadCumulativeDeltaX: 0
 
     Timer {
         id: closedTrackpadCooldownTimer
-        interval: 55
+        interval: 160
         repeat: false
         onTriggered: {
             root.trackpadActive = false;
             root.trackpadGestureCommitted = false;
+            root.trackpadScrollEndSeen = false;
             root.trackpadCommittedDir = 0;
+            root.trackpadMinAbsDx = 9999;
             root.trackpadCumulativeDeltaX = 0;
         }
+    }
+
+    function resetClosedTrackpadState() {
+        closedTrackpadCooldownTimer.stop();
+        trackpadActive = false;
+        trackpadGestureCommitted = false;
+        trackpadScrollEndSeen = false;
+        trackpadCommittedDir = 0;
+        trackpadMinAbsDx = 9999;
+        trackpadCumulativeDeltaX = 0;
     }
 
     WheelHandler {
@@ -508,46 +515,59 @@ Item {
             const ay = rawAy / 8.0;
             const dx = Math.abs(px) > 0.001 ? px : ax;
             const dy = Math.abs(py) > 0.001 ? py : ay;
+            const now = Date.now();
 
-            if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd) {
-                closedTrackpadCooldownTimer.stop();
+            if (event.phase === Qt.ScrollEnd) {
                 root.trackpadActive = false;
-                root.trackpadGestureCommitted = false;
-                root.trackpadCommittedDir = 0;
                 root.trackpadCumulativeDeltaX = 0;
+                root.trackpadScrollEndSeen = true;
+                if (root.trackpadGestureCommitted)
+                    closedTrackpadCooldownTimer.restart();
                 event.accepted = true;
                 return;
             }
 
             if (event.phase === Qt.ScrollMomentum) {
+                if (root.trackpadGestureCommitted)
+                    closedTrackpadCooldownTimer.restart();
                 event.accepted = true;
                 return;
             }
 
-            const now = Date.now();
-            const idleGapMs = now - root.trackpadLastEventTime;
-            root.trackpadLastEventTime = now;
-            if (idleGapMs > 55) {
-                root.trackpadActive = false;
-                root.trackpadGestureCommitted = false;
-                root.trackpadCommittedDir = 0;
-                root.trackpadCumulativeDeltaX = 0;
+            if (event.phase === Qt.ScrollBegin) {
+                if (!root.trackpadGestureCommitted || root.trackpadScrollEndSeen || (now - root.trackpadCommitTime > 120)) {
+                    root.resetClosedTrackpadState();
+                }
+                event.accepted = true;
+                return;
             }
 
-            if (!root.trackpadActive && Math.abs(dy) > Math.abs(dx) * 1.2) {
+            const idleGapMs = now - root.trackpadLastEventTime;
+            root.trackpadLastEventTime = now;
+            if (idleGapMs > 160) {
+                root.resetClosedTrackpadState();
+            }
+
+            if (!root.trackpadActive && !root.trackpadGestureCommitted && Math.abs(dy) > Math.abs(dx) * 1.2) {
                 return;
             }
 
             if (Math.abs(dx) < 0.1) return;
 
             if (root.trackpadGestureCommitted) {
-                const reversed = (root.trackpadCommittedDir < 0 && dx > 1.5) || (root.trackpadCommittedDir > 0 && dx < -1.5);
-                if (reversed) {
+                const reversed = (root.trackpadCommittedDir < 0 && dx > 2.0) || (root.trackpadCommittedDir > 0 && dx < -2.0);
+                const newFlickAfterDecay = (now - root.trackpadCommitTime > 140)
+                    && (root.trackpadMinAbsDx < 2.5)
+                    && (Math.abs(dx) > Math.max(8.0, root.trackpadMinAbsDx * 3.5));
+                if (reversed || newFlickAfterDecay) {
                     root.trackpadGestureCommitted = false;
+                    root.trackpadScrollEndSeen = false;
                     root.trackpadCommittedDir = 0;
+                    root.trackpadMinAbsDx = 9999;
                     root.trackpadActive = true;
                     root.trackpadCumulativeDeltaX = 0;
                 } else {
+                    root.trackpadMinAbsDx = Math.min(root.trackpadMinAbsDx, Math.abs(dx));
                     closedTrackpadCooldownTimer.restart();
                     event.accepted = true;
                     return;
@@ -564,15 +584,13 @@ Item {
             root.trackpadCumulativeDeltaX += dx;
             closedTrackpadCooldownTimer.restart();
 
-            if (root.isSettling && Math.abs(root.pageProgress - root.currentPage) > 0.35) {
-                event.accepted = true;
-                return;
-            }
-
             if (root.switchForHorizontalDelta(root.trackpadCumulativeDeltaX)) {
                 root.trackpadActive = false;
                 root.trackpadGestureCommitted = true;
+                root.trackpadScrollEndSeen = false;
                 root.trackpadCommittedDir = root.trackpadCumulativeDeltaX < 0 ? -1 : 1;
+                root.trackpadCommitTime = now;
+                root.trackpadMinAbsDx = Math.abs(dx);
                 root.trackpadCumulativeDeltaX = 0;
             }
             event.accepted = true;
