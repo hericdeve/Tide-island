@@ -62,9 +62,8 @@ Item {
     readonly property int pageCount: 1 + widgetPageCount
     readonly property real clampedPageProgress: Math.max(0, Math.min(pageCount - 1, pageProgress))
     readonly property real pageSlideDistance: pagesContainer
-        ? (pagesContainer.fixedPageWidth + pagesContainer.maxExtraPageWidth)
+        ? Math.max(pagesContainer.fixedPageWidth, pagesContainer.width)
         : Math.max(1, width)
-    property int outgoingPage: -1
 
     readonly property bool isReorderingShelf: fileShelfItem && fileShelfItem.reorderActive
     readonly property int shelfExtraHeight: fileShelfItem ? fileShelfItem.extraHeight : 0
@@ -89,7 +88,10 @@ Item {
             return;
         }
         const curWrapper = pagesRepeater.itemAt(root.currentPage - 1);
-        if (curWrapper && curWrapper.gridItem && curWrapper.gridItem.recalculateRequestedSizes) {
+        if (curWrapper && curWrapper.gridItem
+                && curWrapper.gridItem.requestedContentWidth === 0
+                && curWrapper.gridItem.requestedContentHeight === 0
+                && curWrapper.gridItem.recalculateRequestedSizes) {
             curWrapper.gridItem.recalculateRequestedSizes();
         }
         root.requestedContentWidth = (curWrapper && curWrapper.gridItem)
@@ -106,8 +108,9 @@ Item {
     readonly property int settleDuration: userConfig ? userConfig.swipeAnimationDuration : 220
     // This only disambiguates a swipe from a click; it is not a completion
     // threshold, so a short intentional gesture can never snap back.
-    readonly property real pageSwipeActivationDistance: 8
+    readonly property real pageSwipeActivationDistance: 6
     property bool isSettling: false
+    property int activeSettleDuration: settleDuration
     // Per-instance PerfProbe span id (several islands may slide at once).
     readonly property string perfSpanId: "page:expanded#" + Math.random().toString(36).slice(2, 7)
     onIsSettlingChanged: {
@@ -118,21 +121,25 @@ Item {
     }
     Component.onDestruction: PerfProbe.end(perfSpanId, "destroyed")
 
-    function settlePage(target) {
+    function settlePage(target, velocityHint) {
         const clampedTarget = Math.max(0, Math.min(pageCount - 1, target));
         if (settleAnimation.running) {
             settleAnimation.stop();
         }
 
-        if (clampedTarget === currentPage) {
-            outgoingPage = -1;
+        if (clampedTarget === currentPage && !settleAnimation.running && Math.abs(pageProgress - clampedTarget) < 0.001) {
             isSettling = false;
             pageProgress = clampedTarget;
             updateActivePageRequestedSizes();
             return;
         }
 
-        outgoingPage = currentPage;
+        const travel = Math.max(0.25, Math.min(1.5, Math.abs(clampedTarget - root.pageProgress)));
+        const speedBoost = (velocityHint !== undefined && velocityHint > 0)
+            ? Math.max(0.65, Math.min(1.0, 14.0 / Math.max(14.0, velocityHint)))
+            : 1.0;
+        activeSettleDuration = Math.max(135, Math.round(root.settleDuration * Math.min(1.0, travel) * speedBoost));
+
         isSettling = true;
         root.currentPage = clampedTarget;
 
@@ -141,9 +148,9 @@ Item {
         settleAnimation.start();
     }
 
-    function switchForHorizontalDelta(deltaX) {
+    function switchForHorizontalDelta(deltaX, velocityHint) {
         if (Math.abs(deltaX) < pageSwipeActivationDistance) return false;
-        settlePage(currentPage + (deltaX < 0 ? 1 : -1));
+        settlePage(currentPage + (deltaX < 0 ? 1 : -1), velocityHint);
         return true;
     }
 
@@ -156,7 +163,6 @@ Item {
         if (settleAnimation.running) {
             settleAnimation.stop();
         }
-        outgoingPage = -1;
         isSettling = false;
         const changed = (currentPage !== clamped);
         currentPage = clamped;
@@ -170,15 +176,13 @@ Item {
         id: settleAnimation
         target: root
         property: "pageProgress"
-        duration: root.settleDuration
+        duration: root.activeSettleDuration
         easing.type: Easing.OutCubic
 
         onFinished: {
-            root.outgoingPage = -1;
             root.isSettling = false;
             root.pageProgress = to;
             root.currentPage = Math.round(to);
-            root.updateActivePageRequestedSizes();
         }
     }
 
@@ -197,8 +201,8 @@ Item {
         if (!isSettling && !settleAnimation.running) {
             pageProgress = currentPage;
         }
-        root.pageChanged(currentPage);
         root.updateActivePageRequestedSizes();
+        root.pageChanged(currentPage);
     }
 
     onInitialPageChanged: {
@@ -233,7 +237,7 @@ Item {
     MultiPointTouchArea {
         id: twoFingerTouchStrip
         anchors.fill: parent
-        enabled: !root.isSettling && !root.isDraggingWidget && !root.isReorderingShelf
+        enabled: !root.isDraggingWidget && !root.isReorderingShelf
         mouseEnabled: false
         minimumTouchPoints: 2
         maximumTouchPoints: 2
@@ -253,78 +257,161 @@ Item {
     // Two-finger trackpad navigation accumulates intent, then switches once.
     // It never previews a fractional page position or waits for an idle timer.
     property bool trackpadActive: false
+    property bool trackpadGestureCommitted: false
+    property int trackpadCommittedDir: 0
+    property double trackpadCommitTime: 0
+    property double trackpadLastEventTime: 0
+    property real trackpadMinAbsDxAfterCommit: 9999
     property real trackpadCumulativeDeltaX: 0
 
+    Timer {
+        id: trackpadCommitResetTimer
+        interval: 110
+        repeat: false
+        onTriggered: {
+            root.trackpadActive = false;
+            root.trackpadGestureCommitted = false;
+            root.trackpadCommittedDir = 0;
+            root.trackpadMinAbsDxAfterCommit = 9999;
+            root.trackpadCumulativeDeltaX = 0;
+        }
+    }
+
+    function resetTrackpadGestureState() {
+        trackpadCommitResetTimer.stop();
+        trackpadActive = false;
+        trackpadGestureCommitted = false;
+        trackpadCommittedDir = 0;
+        trackpadMinAbsDxAfterCommit = 9999;
+        trackpadCumulativeDeltaX = 0;
+    }
+
     function handleTrackpadWheel(event) {
-        if (root.pageCount <= 1 || root.isDraggingWidget || root.isReorderingShelf) return;
-        if (root.isSettling) {
-            event.accepted = true;
+        if (root.pageCount <= 1 || root.isDraggingWidget || root.isReorderingShelf) {
+            event.accepted = false;
             return;
         }
 
+        const rawAx = (event.angleDelta && event.angleDelta.x !== undefined) ? event.angleDelta.x : 0;
+        const rawAy = (event.angleDelta && event.angleDelta.y !== undefined) ? event.angleDelta.y : 0;
         const px = (event.pixelDelta && event.pixelDelta.x !== undefined) ? event.pixelDelta.x : 0;
         const py = (event.pixelDelta && event.pixelDelta.y !== undefined) ? event.pixelDelta.y : 0;
-        const ax = (event.angleDelta && event.angleDelta.x !== undefined) ? (event.angleDelta.x / 8) : 0;
-        const ay = (event.angleDelta && event.angleDelta.y !== undefined) ? (event.angleDelta.y / 8) : 0;
+        const ax = rawAx / 8.0;
+        const ay = rawAy / 8.0;
 
         const hasPixelDelta = (Math.abs(px) > 0.001 || Math.abs(py) > 0.001);
-        const isDiscreteWheel = !hasPixelDelta && event.phase === Qt.NoScrollPhase && (Math.abs(ax) >= 10 || Math.abs(ay) >= 10);
-
-        // Discrete notched mouse wheel: step cleanly 1 page per notch
-        if (isDiscreteWheel) {
-            const wheelDelta = Math.abs(ax) > Math.abs(ay) ? ax : -ay;
-            if (wheelDelta < -5) {
-                root.settlePage(root.currentPage + 1);
-                event.accepted = true;
-            } else if (wheelDelta > 5) {
-                root.settlePage(root.currentPage - 1);
-                event.accepted = true;
-            }
-            return;
-        }
+        const isDiscreteWheel = !hasPixelDelta
+            && event.phase === Qt.NoScrollPhase
+            && ((rawAx !== 0 && Math.abs(rawAx) % 120 === 0) || (rawAy !== 0 && Math.abs(rawAy) % 120 === 0));
 
         const dx = Math.abs(px) > 0.001 ? px : ax;
         const dy = Math.abs(py) > 0.001 ? py : ay;
 
         if (event.phase === Qt.ScrollBegin) {
-            trackpadActive = false;
-            trackpadCumulativeDeltaX = 0;
+            resetTrackpadGestureState();
+            if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+                event.accepted = false;
+                return;
+            }
             event.accepted = true;
             return;
         }
 
-        if (event.phase === Qt.ScrollMomentum || event.phase === Qt.ScrollEnd) {
-            trackpadActive = false;
-            trackpadCumulativeDeltaX = 0;
+        if (event.phase === Qt.ScrollEnd) {
+            resetTrackpadGestureState();
             event.accepted = true;
             return;
         }
 
-        // Avoid capturing dominant vertical scrolling intended for child items.
-        if (!trackpadActive && Math.abs(dy) > Math.abs(dx) * 1.25) {
+        // Discrete notched mouse wheel: only switch pages on horizontal wheel
+        if (isDiscreteWheel) {
+            if (Math.abs(rawAx) >= 120) {
+                root.settlePage(root.currentPage + (rawAx < 0 ? 1 : -1), 24);
+                event.accepted = true;
+                return;
+            }
+            event.accepted = false;
             return;
         }
 
-        if (Math.abs(dx) < 0.2) return;
+        if (event.phase === Qt.ScrollMomentum) {
+            if (trackpadGestureCommitted || trackpadActive) {
+                event.accepted = true;
+                return;
+            }
+            event.accepted = false;
+            return;
+        }
+
+        const now = Date.now();
+        const idleGapMs = now - trackpadLastEventTime;
+        trackpadLastEventTime = now;
+
+        if (idleGapMs > 75) {
+            trackpadActive = false;
+            trackpadGestureCommitted = false;
+            trackpadCommittedDir = 0;
+            trackpadMinAbsDxAfterCommit = 9999;
+            trackpadCumulativeDeltaX = 0;
+        }
+
+        // Pass predominantly vertical two-finger scroll down to child ListViews/Flickables
+        if (!trackpadActive && !trackpadGestureCommitted && Math.abs(dy) > Math.abs(dx) * 1.15) {
+            event.accepted = false;
+            return;
+        }
+
+        if (trackpadGestureCommitted) {
+            const reversed = (trackpadCommittedDir < 0 && dx > 0.8) || (trackpadCommittedDir > 0 && dx < -0.8);
+            const reaccelerated = (now - trackpadCommitTime > 85)
+                && (Math.abs(dx) > Math.max(6.0, trackpadMinAbsDxAfterCommit * 2.2));
+            if (reversed || reaccelerated) {
+                trackpadGestureCommitted = false;
+                trackpadCommittedDir = 0;
+                trackpadMinAbsDxAfterCommit = 9999;
+                trackpadActive = true;
+                trackpadCumulativeDeltaX = 0;
+            } else {
+                if (Math.abs(dx) > 0.01)
+                    trackpadMinAbsDxAfterCommit = Math.min(trackpadMinAbsDxAfterCommit, Math.abs(dx));
+                trackpadCommitResetTimer.restart();
+                event.accepted = true;
+                return;
+            }
+        }
+
+        if (Math.abs(dx) < 0.05) {
+            event.accepted = trackpadActive;
+            return;
+        }
 
         if (!trackpadActive) {
             trackpadActive = true;
             trackpadCumulativeDeltaX = 0;
         }
         trackpadCumulativeDeltaX += dx;
-        if (root.switchForHorizontalDelta(trackpadCumulativeDeltaX)) {
+        trackpadCommitResetTimer.restart();
+
+        if (root.switchForHorizontalDelta(trackpadCumulativeDeltaX, Math.abs(dx))) {
             trackpadActive = false;
+            trackpadGestureCommitted = true;
+            trackpadCommittedDir = trackpadCumulativeDeltaX < 0 ? -1 : 1;
+            trackpadCommitTime = now;
+            trackpadMinAbsDxAfterCommit = Math.abs(dx);
             trackpadCumulativeDeltaX = 0;
         }
         event.accepted = true;
     }
 
-    WheelHandler {
-        id: stripWheelHandler
-        target: null
-        orientation: Qt.Horizontal | Qt.Vertical
-        acceptedDevices: PointerDevice.AllDevices
-        onWheel: (event) => root.handleTrackpadWheel(event)
+    // High-z wheel interceptor: receives touchpad 2-finger swipes before child ListViews/Flickables,
+    // handling horizontal page swipes while passing vertical scroll events through (event.accepted = false).
+    MouseArea {
+        id: stripWheelOverlay
+        anchors.fill: parent
+        z: 1000
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: false
+        onWheel: (wheel) => root.handleTrackpadWheel(wheel)
     }
 
     // Static Edit Controls Header (pinned at top, stays completely static while pages slide)
@@ -462,7 +549,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        enabled: root.pageCount > 1 && !root.isSettling && !root.isDraggingWidget && !root.isReorderingShelf
+        enabled: root.pageCount > 1 && !root.isDraggingWidget && !root.isReorderingShelf
         drag.target: pageDragProxy
         drag.axis: Drag.XAxis
         drag.filterChildren: true
@@ -484,10 +571,7 @@ Item {
 
         Item {
             id: pagesContainer
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: root.pageSlideDistance
+            anchors.fill: parent
         // Stabilized Fixed Page Slot Sizing:
         // Keep page container fixed to open notch bounds during horizontal switch
         // so content never warps, stretches, or reflows while sliding.
@@ -551,12 +635,9 @@ Item {
 
                 width: pagesContainer.fixedPageWidth
                 height: pagesContainer.fixedPageHeight + root.shelfExtraHeight
-                x: Math.round((root.pageSlideDistance - width) / 2)
-                opacity: Math.max(0.0, 1.0 - Math.min(1.0, Math.abs(0 - root.pageProgress)) * 0.65)
-                visible: root.currentPage === 0 || (root.isSettling && root.outgoingPage === 0)
-                enabled: root.currentPage === 0 && !root.isSettling
-                layer.enabled: visible && root.isSettling
-                layer.smooth: true
+                x: 0
+                visible: true
+                enabled: root.currentPage === 0
                 FileShelfLayer {
                     id: fileShelfItem
                     anchors.fill: parent
@@ -592,12 +673,9 @@ Item {
 
                     width: pagesContainer.clampedPageWidth(slotGrid.requestedContentWidth)
                     height: pagesContainer.clampedPageHeight(slotGrid.requestedContentHeight)
-                    x: pIdx * root.pageSlideDistance + Math.round((root.pageSlideDistance - width) / 2)
-                    opacity: Math.max(0.0, 1.0 - Math.min(1.0, Math.abs(pIdx - root.pageProgress)) * 0.65)
-                    visible: pIdx === root.currentPage || (root.isSettling && pIdx === root.outgoingPage)
-                    enabled: pIdx === root.currentPage && !root.isSettling
-                    layer.enabled: visible && root.isSettling
-                    layer.smooth: true
+                    x: pIdx * root.pageSlideDistance
+                    visible: true
+                    enabled: pIdx === root.currentPage
                     WidgetSlotGrid {
                         id: slotGrid
                     anchors.fill: parent

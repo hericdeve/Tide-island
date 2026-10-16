@@ -4267,7 +4267,7 @@ PanelWindow {
                     && (warm || (islandContainer.islandState === "normal" || islandContainer.islandState === "notification"))
                 asynchronous: false
                 visible: opacity > 0.001
-                layer.enabled: visible && mainCapsule.isMorphing && !(item && item.isSettling)
+                layer.enabled: visible && mainCapsule.isMorphing && (islandContainer.closedOutgoingState !== "" || islandContainer.collapseInFlight || islandContainer.outgoingContentState !== "")
                 layer.smooth: true
                 enabled: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") && islandContainer.closedContentRevealed && opacity > 0.001
                 opacity: islandContainer.closedLayerOpacity(
@@ -4384,7 +4384,7 @@ PanelWindow {
                         && (islandContainer.islandState !== "widget_library" || islandContainer.isDraggingWidgetFromLibrary)))
                 asynchronous: false
                 visible: opacity > 0.001 && islandContainer.islandState !== "notification"
-                layer.enabled: visible && mainCapsule.isMorphing
+                layer.enabled: visible && mainCapsule.isMorphing && (islandContainer.closedOutgoingState !== "" || islandContainer.collapseInFlight || islandContainer.outgoingContentState !== "")
                 layer.smooth: true
                 enabled: islandContainer.islandState === "normal" && islandContainer.closedContentRevealed && opacity > 0.001
                 opacity: islandContainer.closedLayerOpacity(
@@ -4562,7 +4562,7 @@ PanelWindow {
                 active: islandContainer.expandedLayerVisible || warm
                 asynchronous: false
                 visible: opacity > 0.001
-                layer.enabled: visible && mainCapsule.isMorphing && !(item && item.isPageSettling)
+                layer.enabled: visible && mainCapsule.isMorphing && (islandContainer.closedOutgoingState !== "" || islandContainer.collapseInFlight || islandContainer.outgoingContentState !== "")
                 layer.smooth: true
                 enabled: islandContainer.expandedLayerVisible && islandContainer.contentRevealed && opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.expandedLayerVisible, "expanded")
@@ -4625,7 +4625,6 @@ PanelWindow {
                 sourceComponent: Component {
                     ExpandedPlayerLayer {
                         initialPage: islandContainer.targetExpandedPage
-                        targetPanelWidth: expandedPlayerLoader.targetLoaderWidth
                         onPageChanged: function(page) {
                             islandContainer.targetExpandedPage = page;
                             if (userConfig && userConfig.playerRememberLastPane) {

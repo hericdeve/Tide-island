@@ -30,7 +30,6 @@ Item {
     property int hoveredSlotIndex: -1
     property bool isDraggingWidget: false
 
-    property real targetPanelWidth: userConfig ? userConfig.notchOpenWidth : 640
     // Page 0 is always the file shelf; widget pages start at index 1
     readonly property bool onShelfPage: currentPage === 0
     readonly property int currentPage: expandedPageStrip ? expandedPageStrip.currentPage : internalCurrentPage
@@ -187,12 +186,9 @@ Item {
             // 1. Persistent Top Status Bar
             NotchStatusBar {
                 id: statusBar
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.max(100, root.targetPanelWidth - 2 * ((userConfig && userConfig.notchExpandedPaddingHorizontal !== undefined) ? userConfig.notchExpandedPaddingHorizontal : 8))
-                Behavior on width {
-                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-                }
-                currentPage: root.internalCurrentPage
+                width: parent.width
+                pages: (userConfig && userConfig.widgetLayouts && userConfig.widgetLayouts.expanded) ? userConfig.widgetLayouts.expanded.pages : []
+                currentPage: root.currentPage
                 isEditMode: root.isEditMode
                 cameraMirrorActive: root.cameraMirrorActive
                 dynamicResizeToastActive: root.dynamicResizeToastOpen
