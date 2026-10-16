@@ -1451,9 +1451,6 @@ PanelWindow {
             if (isExpandedState) {
                 contentRevealed = true;
                 closedContentRevealed = false;
-                if (expandedLayerVisible && expandedPlayerLoader.item) {
-                    expandedPlayerLoader.syncExpandedState();
-                }
             } else if (isClosedState) {
                 contentRevealed = false;
                 closedContentRevealed = true;
@@ -4270,7 +4267,7 @@ PanelWindow {
                     && (warm || (islandContainer.islandState === "normal" || islandContainer.islandState === "notification"))
                 asynchronous: false
                 visible: opacity > 0.001
-                layer.enabled: visible && mainCapsule.isMorphing
+                layer.enabled: visible && mainCapsule.isMorphing && !(item && item.isSettling)
                 layer.smooth: true
                 enabled: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") && islandContainer.closedContentRevealed && opacity > 0.001
                 opacity: islandContainer.closedLayerOpacity(
@@ -4565,7 +4562,7 @@ PanelWindow {
                 active: islandContainer.expandedLayerVisible || warm
                 asynchronous: false
                 visible: opacity > 0.001
-                layer.enabled: visible && mainCapsule.isMorphing
+                layer.enabled: visible && mainCapsule.isMorphing && !(item && item.isPageSettling)
                 layer.smooth: true
                 enabled: islandContainer.expandedLayerVisible && islandContainer.contentRevealed && opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.expandedLayerVisible, "expanded")
@@ -4628,11 +4625,18 @@ PanelWindow {
                 sourceComponent: Component {
                     ExpandedPlayerLayer {
                         initialPage: islandContainer.targetExpandedPage
+                        targetPanelWidth: expandedPlayerLoader.targetLoaderWidth
                         onPageChanged: function(page) {
                             islandContainer.targetExpandedPage = page;
                             if (userConfig && userConfig.playerRememberLastPane) {
                                 islandContainer.rememberedPlayerPage = page;
-                                userConfig.setActivePage("expanded", page);
+                                if (!expandedPlayerLoader.item || !expandedPlayerLoader.item.isPageSettling)
+                                    userConfig.setActivePage("expanded", page);
+                            }
+                        }
+                        onIsPageSettlingChanged: {
+                            if (!isPageSettling && userConfig && userConfig.playerRememberLastPane) {
+                                userConfig.setActivePage("expanded", islandContainer.targetExpandedPage);
                             }
                         }
                         hoveredSlotIndex: islandContainer.hoveredSlotIndex

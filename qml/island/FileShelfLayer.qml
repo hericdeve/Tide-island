@@ -26,6 +26,7 @@ FocusScope {
     property string textFontFamily: ""
     property int selectedIndex: FileShelf.count > 0 ? 0 : -1
     property int currentPage: 0
+    property bool isPageSettling: false
     property bool isEditMode: false
     property bool cameraMirrorActive: false
     property bool dynamicResizeToastOpen: false
@@ -60,7 +61,7 @@ FocusScope {
 
     readonly property bool isOverlapping: FileShelf.count > 1 && (FileShelf.count * cardWidth > availableTrayWidth)
     readonly property bool isCurrentPage: !showStatusBar ? (currentPage === 0) : true
-    readonly property bool isShelfActive: showCondition && !dropPreviewOnly && isCurrentPage
+    readonly property bool isShelfActive: showCondition && !dropPreviewOnly && isCurrentPage && !isPageSettling
 
     focus: showCondition && !dropPreviewOnly && isCurrentPage
     activeFocusOnTab: true
@@ -74,7 +75,7 @@ FocusScope {
 
         FileShelf.refresh();
         normalizeSelection();
-        if (!dropPreviewOnly && isCurrentPage)
+        if (!dropPreviewOnly && isCurrentPage && !isPageSettling)
             grabKeyboardFocus();
         if (lastExternalDropPoint)
             updateExternalDropPoint(lastExternalDropPoint);
@@ -105,12 +106,17 @@ FocusScope {
     }
 
     onCurrentPageChanged: {
-        if (showCondition && !dropPreviewOnly && isCurrentPage)
+        if (showCondition && !dropPreviewOnly && isCurrentPage && !isPageSettling)
+            grabKeyboardFocus();
+    }
+
+    onIsPageSettlingChanged: {
+        if (showCondition && !dropPreviewOnly && isCurrentPage && !isPageSettling)
             grabKeyboardFocus();
     }
 
     onDropPreviewOnlyChanged: {
-        if (showCondition && !dropPreviewOnly && isCurrentPage)
+        if (showCondition && !dropPreviewOnly && isCurrentPage && !isPageSettling)
             grabKeyboardFocus();
     }
 

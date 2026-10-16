@@ -62,8 +62,9 @@ Item {
     readonly property int pageCount: 1 + widgetPageCount
     readonly property real clampedPageProgress: Math.max(0, Math.min(pageCount - 1, pageProgress))
     readonly property real pageSlideDistance: pagesContainer
-        ? Math.max(pagesContainer.fixedPageWidth, pagesContainer.width)
+        ? (pagesContainer.fixedPageWidth + pagesContainer.maxExtraPageWidth)
         : Math.max(1, width)
+    property int outgoingPage: -1
 
     readonly property bool isReorderingShelf: fileShelfItem && fileShelfItem.reorderActive
     readonly property int shelfExtraHeight: fileShelfItem ? fileShelfItem.extraHeight : 0
@@ -124,12 +125,14 @@ Item {
         }
 
         if (clampedTarget === currentPage) {
+            outgoingPage = -1;
             isSettling = false;
             pageProgress = clampedTarget;
             updateActivePageRequestedSizes();
             return;
         }
 
+        outgoingPage = currentPage;
         isSettling = true;
         root.currentPage = clampedTarget;
 
@@ -153,6 +156,7 @@ Item {
         if (settleAnimation.running) {
             settleAnimation.stop();
         }
+        outgoingPage = -1;
         isSettling = false;
         const changed = (currentPage !== clamped);
         currentPage = clamped;
@@ -170,6 +174,7 @@ Item {
         easing.type: Easing.OutCubic
 
         onFinished: {
+            root.outgoingPage = -1;
             root.isSettling = false;
             root.pageProgress = to;
             root.currentPage = Math.round(to);
@@ -479,8 +484,10 @@ Item {
 
         Item {
             id: pagesContainer
-            anchors.fill: parent
-
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: root.pageSlideDistance
         // Stabilized Fixed Page Slot Sizing:
         // Keep page container fixed to open notch bounds during horizontal switch
         // so content never warps, stretches, or reflows while sliding.
@@ -544,11 +551,12 @@ Item {
 
                 width: pagesContainer.fixedPageWidth
                 height: pagesContainer.fixedPageHeight + root.shelfExtraHeight
-                x: 0
+                x: Math.round((root.pageSlideDistance - width) / 2)
                 opacity: Math.max(0.0, 1.0 - Math.min(1.0, Math.abs(0 - root.pageProgress)) * 0.65)
-                visible: Math.abs(0 - root.pageProgress) < 1.05
-                enabled: (root.currentPage === 0) || (Math.abs(0 - root.pageProgress) < 0.45)
-
+                visible: root.currentPage === 0 || (root.isSettling && root.outgoingPage === 0)
+                enabled: root.currentPage === 0 && !root.isSettling
+                layer.enabled: visible && root.isSettling
+                layer.smooth: true
                 FileShelfLayer {
                     id: fileShelfItem
                     anchors.fill: parent
@@ -562,6 +570,7 @@ Item {
                     cameraMirrorActive: root.cameraMirrorActive
                     isEditMode: root.isEditMode
                     currentPage: root.currentPage
+                    isPageSettling: root.isSettling
 
                     onCloseRequested: root.closeRequested()
                     onPageSelected: (idx) => root.settlePage(idx)
@@ -583,11 +592,12 @@ Item {
 
                     width: pagesContainer.clampedPageWidth(slotGrid.requestedContentWidth)
                     height: pagesContainer.clampedPageHeight(slotGrid.requestedContentHeight)
-                    x: pIdx * root.pageSlideDistance
+                    x: pIdx * root.pageSlideDistance + Math.round((root.pageSlideDistance - width) / 2)
                     opacity: Math.max(0.0, 1.0 - Math.min(1.0, Math.abs(pIdx - root.pageProgress)) * 0.65)
-                    visible: Math.abs(pIdx - root.pageProgress) < 1.05
-                    enabled: (pIdx === root.currentPage) || (Math.abs(pIdx - root.pageProgress) < 0.45)
-
+                    visible: pIdx === root.currentPage || (root.isSettling && pIdx === root.outgoingPage)
+                    enabled: pIdx === root.currentPage && !root.isSettling
+                    layer.enabled: visible && root.isSettling
+                    layer.smooth: true
                     WidgetSlotGrid {
                         id: slotGrid
                     anchors.fill: parent

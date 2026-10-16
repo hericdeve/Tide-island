@@ -60,11 +60,6 @@ Item {
         onTriggered: root.dotsVisible = false
     }
 
-    onPageProgressChanged: {
-        root.dotsVisible = true;
-        dotsFadeTimer.restart();
-    }
-
     onIsEditModeChanged: {
         root.dotsVisible = true;
         if (isEditMode) {
@@ -133,6 +128,7 @@ Item {
     // threshold, so a short intentional gesture can never snap back.
     readonly property real pageSwipeActivationDistance: 8
     property bool isSettling: false
+    property int outgoingPage: -1
     // Per-instance PerfProbe span id (several islands may slide at once).
     readonly property string perfSpanId: "page:closed#" + Math.random().toString(36).slice(2, 7)
     onIsSettlingChanged: {
@@ -150,17 +146,16 @@ Item {
         }
 
         if (clampedTarget === currentPage) {
+            outgoingPage = -1;
             isSettling = false;
             pageProgress = clampedTarget;
             updateActivePageRequestedSizes();
             return;
         }
 
+        outgoingPage = currentPage;
         isSettling = true;
         root.currentPage = clampedTarget;
-        if (userConfig) {
-            userConfig.setActivePage("minimum", clampedTarget);
-        }
 
         settleAnimation.from = root.pageProgress;
         settleAnimation.to = clampedTarget;
@@ -182,6 +177,7 @@ Item {
         if (settleAnimation.running) {
             settleAnimation.stop();
         }
+        outgoingPage = -1;
         isSettling = false;
         const changed = (currentPage !== clamped);
         currentPage = clamped;
@@ -202,9 +198,13 @@ Item {
         easing.type: Easing.OutCubic
 
         onFinished: {
+            root.outgoingPage = -1;
             root.isSettling = false;
             root.pageProgress = to;
             root.currentPage = Math.round(to);
+            if (root.userConfig) {
+                root.userConfig.setActivePage("minimum", root.currentPage);
+            }
             root.pageChanged(root.currentPage);
             root.updateActivePageRequestedSizes();
         }
@@ -692,8 +692,10 @@ Item {
                 height: pageStrip.height
                 x: pIdx * root.pageSlideDistance
                 opacity: 1.0
-                visible: Math.abs(pIdx - root.pageProgress) < 1.05
-                enabled: (pIdx === root.currentPage) || (Math.abs(pIdx - root.pageProgress) < 0.45)
+                visible: pIdx === root.currentPage || (root.isSettling && pIdx === root.outgoingPage)
+                enabled: pIdx === root.currentPage && !root.isSettling
+                layer.enabled: visible && root.isSettling
+                layer.smooth: true
 
                 // Delete custom page button on empty custom pages
                 Rectangle {
