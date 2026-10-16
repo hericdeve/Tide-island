@@ -19,10 +19,32 @@ Item {
     readonly property int iconFontSize: widgetContext ? widgetContext.iconFontSize : 18
 
     // ── Dynamic Resize Protocol ──────────────────────────────────────────────
+    readonly property real maxAllowedExpansion: {
+        const maxPct = (UserConfig && UserConfig.dynamicResizeEnabledFull !== false && UserConfig.dynamicResizeMaxPctFull !== undefined)
+            ? UserConfig.dynamicResizeMaxPctFull : 40;
+        return Math.round((UserConfig ? UserConfig.notchOpenHeight : 190) * (maxPct / 100.0));
+    }
     readonly property real baseSlotHeight: Math.max(140, (UserConfig ? UserConfig.notchOpenHeight : 190) - 52)
     readonly property real requestedContentHeight: {
-        if (inspectionOpen) return baseSlotHeight + 70;
-        if (quickAddExpanded) return baseSlotHeight + 35;
+        if (root.inspectionOpen) {
+            // Task detail modal natural requirement
+            const modalNeeded = detailDrawer.naturalRequiredHeight + 16;
+            if (modalNeeded > baseSlotHeight) {
+                const extraH = Math.min(maxAllowedExpansion, modalNeeded - baseSlotHeight);
+                return baseSlotHeight + extraH;
+            }
+            return 0;
+        }
+
+        const nonTaskOverhead = 90 + (root.quickAddExpanded ? 40 : 0);
+        const restingTaskHeight = Math.max(40, baseSlotHeight - nonTaskOverhead);
+        const visibleTasks = Math.min(5, Math.max(1, root.filteredTasks ? root.filteredTasks.length : 0));
+        const neededTaskHeight = visibleTasks * 38 + Math.max(0, visibleTasks - 1) * 4;
+        const extraTaskHeight = Math.max(0, neededTaskHeight - restingTaskHeight);
+        const extraTotal = extraTaskHeight + (root.quickAddExpanded ? 40 : 0);
+        if (extraTotal > 0) {
+            return baseSlotHeight + Math.min(maxAllowedExpansion, extraTotal);
+        }
         return 0;
     }
     readonly property real requestedContentWidth: 0
@@ -83,9 +105,11 @@ Item {
     clip: true
 
     Column {
+        id: mainColumn
         anchors.fill: parent
         anchors.margins: 8
         spacing: 6
+        enabled: !root.inspectionOpen
 
         // ── Top Header Navigation Bar ─────────────────────────────────────────
         Item {
@@ -509,33 +533,52 @@ Item {
                 }
             }
 
-            // ── 4. Task Inspection Drawer Overlay ─────────────────────────────
-            TaskDetailDrawer {
-                id: detailDrawer
-                anchors.fill: parent
-                visible: root.inspectionOpen
-                taskData: TodoistBackend.inspectedTask
-                comments: TodoistBackend.inspectedComments
-                widgetContext: root.widgetContext
+        }
+    }
 
-                onCloseRequested: TodoistBackend.closeInspection()
-                onUpdateRequested: function(taskId, content, due, prio, desc) {
-                    TodoistBackend.updateTask(taskId, content, due, prio, desc);
-                    TodoistBackend.closeInspection();
-                }
-                onRescheduleRequested: function(taskId, date) {
-                    TodoistBackend.rescheduleTask(taskId, date);
-                }
-                onDeleteRequested: function(taskId) {
-                    TodoistBackend.deleteTask(taskId);
-                }
-                onAddCommentRequested: function(taskId, text) {
-                    TodoistBackend.addComment(taskId, text);
-                }
-                onOpenBrowserRequested: function(taskId) {
-                    TodoistBackend.openInBrowser(taskId);
-                }
-            }
+    // ── Task Inspection Drawer Modal Overlay ─────────────────────────────
+    Rectangle {
+        id: modalBackdrop
+        anchors.fill: parent
+        z: 40
+        visible: root.inspectionOpen
+        color: Qt.rgba(0, 0, 0, 0.45)
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            onWheel: function(wheel) { wheel.accepted = true; }
+            onClicked: TodoistBackend.closeInspection()
+        }
+    }
+
+    TaskDetailDrawer {
+        id: detailDrawer
+        anchors.fill: parent
+        anchors.margins: 4
+        z: 50
+        visible: root.inspectionOpen
+        taskData: TodoistBackend.inspectedTask
+        comments: TodoistBackend.inspectedComments
+        widgetContext: root.widgetContext
+
+        onCloseRequested: TodoistBackend.closeInspection()
+        onUpdateRequested: function(taskId, content, due, prio, desc) {
+            TodoistBackend.updateTask(taskId, content, due, prio, desc);
+            TodoistBackend.closeInspection();
+        }
+        onRescheduleRequested: function(taskId, date) {
+            TodoistBackend.rescheduleTask(taskId, date);
+        }
+        onDeleteRequested: function(taskId) {
+            TodoistBackend.deleteTask(taskId);
+        }
+        onAddCommentRequested: function(taskId, text) {
+            TodoistBackend.addComment(taskId, text);
+        }
+        onOpenBrowserRequested: function(taskId) {
+            TodoistBackend.openInBrowser(taskId);
         }
     }
 

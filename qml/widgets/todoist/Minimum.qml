@@ -11,7 +11,7 @@ Item {
     property bool isEditMode: false
 
     // ── Dynamic Width Morphing Protocol ──────────────────────────────────────
-    readonly property real requestedContentWidth: Math.min(220, Math.max(80, contentRow.implicitWidth + 24))
+    readonly property real requestedContentWidth: Math.min(260, Math.max(90, statusTextView.measuredWidth + 44))
     readonly property real requestedContentHeight: 0
 
     // ── Convenience Typography & Metrics ─────────────────────────────────────
@@ -58,6 +58,7 @@ Item {
         }
 
         WidgetTextView {
+            id: statusTextView
             anchors.verticalCenter: parent.verticalCenter
             role: "body"
             text: root.statusText

@@ -61,7 +61,9 @@ Item {
     // Page 0 is the File Shelf, Pages 1..widgetPageCount are widget pages
     readonly property int pageCount: 1 + widgetPageCount
     readonly property real clampedPageProgress: Math.max(0, Math.min(pageCount - 1, pageProgress))
-    readonly property real pageSlideDistance: pagesContainer ? pagesContainer.fixedPageWidth : Math.max(1, width)
+    readonly property real pageSlideDistance: pagesContainer
+        ? Math.max(pagesContainer.fixedPageWidth, pagesContainer.width)
+        : Math.max(1, width)
 
     readonly property bool isReorderingShelf: fileShelfItem && fileShelfItem.reorderActive
     readonly property int shelfExtraHeight: fileShelfItem ? fileShelfItem.extraHeight : 0
@@ -94,7 +96,7 @@ Item {
         const gridReqH = (curWrapper && curWrapper.gridItem)
             ? Number(curWrapper.gridItem.requestedContentHeight) : 0;
         root.requestedContentHeight = gridReqH > 0
-            ? (gridReqH + (root.showEditHeader ? staticEditHeader.height + 4 : 0))
+            ? (gridReqH + (root.showEditHeader ? 28 : 0))
             : 0;
     }
 
@@ -203,6 +205,8 @@ Item {
             }
         }
     }
+
+    onShowEditHeaderChanged: root.updateActivePageRequestedSizes()
 
     Component.onCompleted: {
         pageProgress = initialPage;
@@ -512,8 +516,8 @@ Item {
                 id: shelfWrapper
                 readonly property int pIdx: 0
 
-                width: pagesContainer.fixedPageWidth
-                height: pagesContainer.fixedPageHeight
+                width: Math.max(pagesContainer.fixedPageWidth, pagesContainer.width)
+                height: Math.max(pagesContainer.fixedPageHeight, pagesContainer.height)
                 x: 0
                 opacity: 1.0
                 visible: Math.abs(0 - root.pageProgress) < 1.05
@@ -551,8 +555,8 @@ Item {
                     readonly property int pIdx: index + 1
                     readonly property var gridItem: slotGrid
 
-                    width: pagesContainer.fixedPageWidth
-                    height: pagesContainer.fixedPageHeight
+                    width: Math.max(pagesContainer.fixedPageWidth, pagesContainer.width)
+                    height: Math.max(pagesContainer.fixedPageHeight, pagesContainer.height)
                     x: pIdx * root.pageSlideDistance
                     opacity: 1.0
                     visible: Math.abs(pIdx - root.pageProgress) < 1.05

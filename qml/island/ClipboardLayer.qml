@@ -37,15 +37,6 @@ FocusScope {
     focus: showCondition
     activeFocusOnTab: true
     anchors.fill: parent
-    opacity: showCondition ? 1 : 0
-
-    Behavior on opacity {
-        NumberAnimation {
-            duration: root.showCondition ? StyleTokens.durationStandard : StyleTokens.durationFast
-            easing.type: Easing.InOutQuad
-        }
-    }
-
     Keys.onEscapePressed: function(event) {
         if (root.imgFullPreview) {
             root.imgFullPreview = false;

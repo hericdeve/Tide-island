@@ -36,15 +36,6 @@ FocusScope {
     focus: showCondition
     activeFocusOnTab: true
     anchors.fill: parent
-    opacity: showCondition ? 1 : 0
-
-    Behavior on opacity {
-        NumberAnimation {
-            duration: root.showCondition ? 220 : 120
-            easing.type: Easing.InOutQuad
-        }
-    }
-
     function isFavorite(entry) {
         return !!entry && root.favoriteIds.indexOf(String(entry.id)) >= 0;
     }

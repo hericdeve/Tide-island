@@ -77,14 +77,6 @@ FocusScope {
     anchors.fill: parent
     clip: true
 
-    opacity: root.showCondition ? 1 : 0
-    Behavior on opacity {
-        NumberAnimation {
-            duration: StyleTokens.durationStandard
-            easing.type: Easing.InOutQuad
-        }
-    }
-
     Keys.onEscapePressed: function(event) {
         root.closeRequested();
         event.accepted = true;

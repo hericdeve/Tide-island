@@ -43,15 +43,6 @@ Item {
 
     anchors.fill: parent
     anchors.margins: 20
-    opacity: showCondition ? 1 : 0
-
-    Behavior on opacity {
-        NumberAnimation {
-            duration: showCondition ? 260 : 100
-            easing.type: Easing.InOutQuad
-        }
-    }
-
     Column {
         anchors.fill: parent
         spacing: 16

@@ -22,13 +22,6 @@ Item {
         }
     }
 
-    Behavior on bottomCornerRadius {
-        NumberAnimation {
-            duration: root.morphDuration
-            easing.type: Easing.OutCubic
-        }
-    }
-
     readonly property real clampedTopCornerRadius: Math.max(0, Math.min(topCornerRadius, width / 2, height / 2))
     readonly property real clampedBottomCornerRadius: Math.max(0, Math.min(bottomCornerRadius, width / 2, height / 2))
 
@@ -37,6 +30,7 @@ Item {
         anchors.fill: parent
         z: -1
         asynchronous: false
+        preferredRendererType: Shape.CurveRenderer
 
         readonly property real topRadius: root.clampedTopCornerRadius
         readonly property real bottomRadius: root.clampedBottomCornerRadius

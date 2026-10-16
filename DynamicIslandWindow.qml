@@ -143,10 +143,10 @@ PanelWindow {
 
         Region {
             intersection: Intersection.Combine
-            x: Math.floor(mainCapsule.x - 12)
-            y: Math.floor(mainCapsule.y - (root.isBottom ? 12 : 0))
-            width: Math.ceil(mainCapsule.width + 24)
-            height: Math.ceil(mainCapsule.height + 12)
+            x: Math.floor(mainCapsule.maskX - 12)
+            y: Math.floor(mainCapsule.maskY - (root.isBottom ? 12 : 0))
+            width: Math.ceil(mainCapsule.maskWidth + 24)
+            height: Math.ceil(mainCapsule.maskHeight + 12)
         }
 
         Region {
@@ -1457,6 +1457,7 @@ PanelWindow {
             } else if (isClosedState) {
                 contentRevealed = false;
                 closedContentRevealed = true;
+                dynamicResizeEngine.updateRequestedSizes(true);
             } else {
                 contentRevealed = true;
                 closedContentRevealed = false;
@@ -2473,9 +2474,6 @@ PanelWindow {
             const targetMinPage = (wasExpanded && normalizedRestingState === "normal") ? resolveMinimumTargetPage() : -1;
 
             abortSideTransientMode();
-            prepareRestingCapsuleGeometry();
-            islandState = normalizedRestingState;
-
             if (targetMinPage >= 0) {
                 if (userConfig && userConfig.notchMode === "circle") {
                     targetCirclePageOnClose = targetMinPage;
@@ -2497,6 +2495,9 @@ PanelWindow {
                     }
                 }
             }
+            dynamicResizeEngine.updateRequestedSizes(true);
+            prepareRestingCapsuleGeometry();
+            islandState = normalizedRestingState;
 
             clearTransientCapsule();
             applyRestingVisuals();
@@ -2691,10 +2692,11 @@ PanelWindow {
             } else {
                 targetExpandedPage = resolveExpandedTargetPage();
             }
-            islandState = "expanded";
             if (expandedPlayerLoader.item && expandedPlayerLoader.item.showPage) {
                 expandedPlayerLoader.item.showPage(targetExpandedPage, true);
             }
+            dynamicResizeEngine.updateRequestedSizesFull(true);
+            islandState = "expanded";
             expandedByPlayerAutoOpen = !!autoOpened;
             if (autoOpened) restartAutoHideTimer();
             else stopAutoHideTimer();
@@ -3363,10 +3365,8 @@ PanelWindow {
                     interval: 150
                     repeat: false
                     onTriggered: {
-                        if (!mainCapsule.isMorphing) {
-                            dynamicResizeEngine.activeExtraWidthFull = dynamicResizeEngine.targetExtraWidthFull;
-                            dynamicResizeEngine.activeExtraHeightFull = dynamicResizeEngine.targetExtraHeightFull;
-                        }
+                        dynamicResizeEngine.activeExtraWidthFull = dynamicResizeEngine.targetExtraWidthFull;
+                        dynamicResizeEngine.activeExtraHeightFull = dynamicResizeEngine.targetExtraHeightFull;
                     }
                 }
 
@@ -3375,10 +3375,8 @@ PanelWindow {
                     interval: 150
                     repeat: false
                     onTriggered: {
-                        if (!mainCapsule.isMorphing) {
-                            dynamicResizeEngine.activeExtraWidthMinimum = dynamicResizeEngine.targetExtraWidthMinimum;
-                            dynamicResizeEngine.activeExtraHeightMinimum = dynamicResizeEngine.targetExtraHeightMinimum;
-                        }
+                        dynamicResizeEngine.activeExtraWidthMinimum = dynamicResizeEngine.targetExtraWidthMinimum;
+                        dynamicResizeEngine.activeExtraHeightMinimum = dynamicResizeEngine.targetExtraHeightMinimum;
                     }
                 }
 
@@ -3387,65 +3385,88 @@ PanelWindow {
                     interval: 150
                     repeat: false
                     onTriggered: {
-                        if (!mainCapsule.isMorphing) {
-                            dynamicResizeEngine.activeExtraWidthCircle = dynamicResizeEngine.targetExtraWidthCircle;
-                            dynamicResizeEngine.activeExtraHeightCircle = dynamicResizeEngine.targetExtraHeightCircle;
-                        }
+                        dynamicResizeEngine.activeExtraWidthCircle = dynamicResizeEngine.targetExtraWidthCircle;
+                        dynamicResizeEngine.activeExtraHeightCircle = dynamicResizeEngine.targetExtraHeightCircle;
                     }
                 }
 
-                function updateActiveDimensionsFull() {
-                    if (mainCapsule.isMorphing) return;
+                function updateActiveDimensionsFull(immediate) {
                     const targetW = targetExtraWidthFull;
                     const targetH = targetExtraHeightFull;
-                    if (targetW > activeExtraWidthFull || targetH > activeExtraHeightFull) {
+                    const pageSwitching = !!immediate
+                        || !islandContainer.expandedLayerVisible
+                        || (expandedPlayerLoader.item && expandedPlayerLoader.item.isPageSettling);
+                    const shrinkingW = targetW < activeExtraWidthFull - 3;
+                    const shrinkingH = targetH < activeExtraHeightFull - 3;
+
+                    if (pageSwitching || (!shrinkingW && !shrinkingH)) {
                         shrinkSettleTimerFull.stop();
                         activeExtraWidthFull = targetW;
                         activeExtraHeightFull = targetH;
-                    } else if (targetW < activeExtraWidthFull - 3 || targetH < activeExtraHeightFull - 3) {
-                        if (!shrinkSettleTimerFull.running) shrinkSettleTimerFull.restart();
-                    } else {
-                        shrinkSettleTimerFull.stop();
+                        return;
+                    }
+                    if (!shrinkingW) {
                         activeExtraWidthFull = targetW;
+                    }
+                    if (!shrinkingH) {
                         activeExtraHeightFull = targetH;
+                    }
+                    if (!shrinkSettleTimerFull.running) {
+                        shrinkSettleTimerFull.restart();
                     }
                 }
 
-                function updateActiveDimensionsMinimum() {
-                    if (mainCapsule.isMorphing) return;
+                function updateActiveDimensionsMinimum(immediate) {
                     const targetW = targetExtraWidthMinimum;
                     const targetH = targetExtraHeightMinimum;
-                    if (targetW > activeExtraWidthMinimum || targetH > activeExtraHeightMinimum) {
+                    const pageSwitching = !!immediate
+                        || islandContainer.islandState !== "normal"
+                        || (closedWidgetLoader.item && closedWidgetLoader.item.isSettling);
+                    const shrinkingW = targetW < activeExtraWidthMinimum - 3;
+                    const shrinkingH = targetH < activeExtraHeightMinimum - 3;
+
+                    if (pageSwitching || (!shrinkingW && !shrinkingH)) {
                         shrinkSettleTimerMinimum.stop();
                         activeExtraWidthMinimum = targetW;
                         activeExtraHeightMinimum = targetH;
-                    } else if (targetW < activeExtraWidthMinimum - 3 || targetH < activeExtraHeightMinimum - 3) {
-                        if (!shrinkSettleTimerMinimum.running) shrinkSettleTimerMinimum.restart();
-                    } else {
-                        shrinkSettleTimerMinimum.stop();
+                        return;
+                    }
+                    if (!shrinkingW) {
                         activeExtraWidthMinimum = targetW;
+                    }
+                    if (!shrinkingH) {
                         activeExtraHeightMinimum = targetH;
+                    }
+                    if (!shrinkSettleTimerMinimum.running) {
+                        shrinkSettleTimerMinimum.restart();
                     }
                 }
 
-                function updateActiveDimensionsCircle() {
-                    if (mainCapsule.isMorphing) return;
+                function updateActiveDimensionsCircle(immediate) {
                     const targetW = targetExtraWidthCircle;
                     const targetH = targetExtraHeightCircle;
-                    if (targetW > activeExtraWidthCircle || targetH > activeExtraHeightCircle) {
+                    const pageSwitching = !!immediate || islandContainer.islandState !== "normal";
+                    const shrinkingW = targetW < activeExtraWidthCircle - 3;
+                    const shrinkingH = targetH < activeExtraHeightCircle - 3;
+
+                    if (pageSwitching || (!shrinkingW && !shrinkingH)) {
                         shrinkSettleTimerCircle.stop();
                         activeExtraWidthCircle = targetW;
                         activeExtraHeightCircle = targetH;
-                    } else if (targetW < activeExtraWidthCircle - 3 || targetH < activeExtraHeightCircle - 3) {
-                        if (!shrinkSettleTimerCircle.running) shrinkSettleTimerCircle.restart();
-                    } else {
-                        shrinkSettleTimerCircle.stop();
+                        return;
+                    }
+                    if (!shrinkingW) {
                         activeExtraWidthCircle = targetW;
+                    }
+                    if (!shrinkingH) {
                         activeExtraHeightCircle = targetH;
+                    }
+                    if (!shrinkSettleTimerCircle.running) {
+                        shrinkSettleTimerCircle.restart();
                     }
                 }
 
-                function updateRequestedSizesFull() {
+                function updateRequestedSizesFull(immediate) {
                     let rw = 0;
                     let rh = 0;
                     if (expandedPlayerLoader.item) {
@@ -3454,10 +3475,10 @@ PanelWindow {
                     }
                     requestedWidthFull = rw;
                     requestedHeightFull = rh;
-                    updateActiveDimensionsFull();
+                    updateActiveDimensionsFull(immediate);
                 }
 
-                function updateRequestedSizesMinimum() {
+                function updateRequestedSizesMinimum(immediate) {
                     let rw = 0;
                     let rh = 0;
                     if (closedWidgetLoader.item) {
@@ -3466,10 +3487,10 @@ PanelWindow {
                     }
                     requestedWidthMinimum = rw;
                     requestedHeightMinimum = rh;
-                    updateActiveDimensionsMinimum();
+                    updateActiveDimensionsMinimum(immediate);
                 }
 
-                function updateRequestedSizesCircle() {
+                function updateRequestedSizesCircle(immediate) {
                     let rw = 0;
                     let rh = 0;
                     if (circleClosedLoader.item) {
@@ -3478,13 +3499,13 @@ PanelWindow {
                     }
                     requestedWidthCircle = rw;
                     requestedHeightCircle = rh;
-                    updateActiveDimensionsCircle();
+                    updateActiveDimensionsCircle(immediate);
                 }
 
-                function updateRequestedSizes() {
-                    updateRequestedSizesFull();
-                    updateRequestedSizesMinimum();
-                    updateRequestedSizesCircle();
+                function updateRequestedSizes(immediate) {
+                    updateRequestedSizesFull(immediate);
+                    updateRequestedSizesMinimum(immediate);
+                    updateRequestedSizesCircle(immediate);
                 }
 
                 onTargetExtraWidthFullChanged: updateActiveDimensionsFull()
@@ -3514,7 +3535,7 @@ PanelWindow {
                 ignoreUnknownSignals: true
                 function onRequestedContentWidthChanged() { dynamicResizeEngine.updateRequestedSizesFull(); }
                 function onRequestedContentHeightChanged() { dynamicResizeEngine.updateRequestedSizesFull(); }
-                function onCurrentPageChanged() { dynamicResizeEngine.updateRequestedSizesFull(); }
+                function onCurrentPageChanged() { dynamicResizeEngine.updateRequestedSizesFull(true); }
             }
             readonly property bool notificationHistorySurface: islandContainer.islandState === "notification_center"
             readonly property bool borderEnabled: userConfig.notchBorderEnabled === true
@@ -3675,7 +3696,9 @@ PanelWindow {
                 case "file_shelf":
                 case "expanded":
                 case "bluetooth_expanded":
-                    return userConfig.notchBottomCornerRadius * 2;
+                    return (userConfig.notchMode === "notch")
+                        ? (userConfig.notchBottomCornerRadius + 6)
+                        : (userConfig.notchBottomCornerRadius * 2);
                 case "notification":
                     return islandContainer.notificationExpanded ? 28 : mainCapsule.targetHeight / 2;
                 default:
@@ -3726,6 +3749,25 @@ PanelWindow {
             width: capsuleMorph.width
             height: capsuleMorph.height
             radius: capsuleMorph.radius
+            readonly property real maskWidth: isMorphing
+                ? Math.max(width, displayedWidth, capsuleMorph._origin[0] || 0)
+                : width
+            readonly property real maskHeight: isMorphing
+                ? Math.max(height, targetHeight, capsuleMorph._origin[1] || 0)
+                : height
+            readonly property real maskX: {
+                if (!parent) return 0;
+                if (root.isLeftAligned)
+                    return root.capsuleSideMargin;
+                if (root.isRightAligned)
+                    return parent.width - maskWidth - root.capsuleSideMargin;
+                return userConfig.islandPositionX === 50
+                    ? parent.width * 0.5 - maskWidth / 2
+                    : parent.width * userConfig.islandPositionX / 100 - maskWidth / 2;
+            }
+            readonly property real maskY: root.isBottom
+                ? (parent ? parent.height - maskHeight - root.capsuleBottomMargin : 0)
+                : root.capsuleTopMargin
             opacity: root.autoHideProgress * root.animatedCircleOpacity
             scale: 0.96 + root.autoHideProgress * 0.04
             transformOrigin: root.isBottom ? Item.Bottom : Item.Top
@@ -3774,9 +3816,7 @@ PanelWindow {
                 borderWidth: mainCapsule.outlineWidth
                 morphDuration: mainCapsule.morphDuration
                 topCornerRadius: userConfig.notchTopCornerRadius
-                bottomCornerRadius: islandContainer.islandState === "expanded" || islandContainer.islandState === "control_center"
-                    ? userConfig.notchBottomCornerRadius + 6
-                    : userConfig.notchBottomCornerRadius
+                bottomCornerRadius: mainCapsule.radius
             }
 
             Rectangle {
@@ -4206,8 +4246,19 @@ PanelWindow {
                 readonly property real restingWidth: (islandContainer.currentTrack !== ""
                     ? Math.round((userConfig ? userConfig.notchClosedWidth : 185) + 2 * Math.max(0, (userConfig ? userConfig.notchClosedHeight : 32) - 12) + 20)
                     : (userConfig ? userConfig.notchClosedWidth : 185)) + ((userConfig && userConfig.minimumAlwaysShowClock && userConfig.notchMode !== "circle") ? 60 : 0)
-                width: restingWidth + dynamicResizeEngine.activeExtraWidthMinimum
-                height: (userConfig ? userConfig.notchClosedHeight : 32) + dynamicResizeEngine.activeExtraHeightMinimum
+                readonly property bool trackingInPlaceResize: islandContainer.islandState === "normal"
+                    && !islandContainer.collapseInFlight
+                    && islandContainer.closedOutgoingState === ""
+                    && Math.abs(islandContainer.swipeTransitionProgress) < 0.01
+                width: trackingInPlaceResize
+                    ? Math.max(restingWidth, mainCapsule.width)
+                    : (restingWidth + dynamicResizeEngine.activeExtraWidthMinimum)
+                height: {
+                    const baseH = userConfig ? userConfig.notchClosedHeight : 32;
+                    return trackingInPlaceResize
+                        ? Math.max(baseH, mainCapsule.height)
+                        : (baseH + dynamicResizeEngine.activeExtraHeightMinimum);
+                }
                 property bool warm: false
                 active: !root.overviewVisible
                     && userConfig.notchMode !== "circle"
@@ -4290,8 +4341,16 @@ PanelWindow {
             Loader {
                 id: circleClosedLoader
                 anchors.centerIn: parent
-                width: userConfig ? userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraWidthCircle : 44
-                height: userConfig ? userConfig.notchCircleClosedSize + dynamicResizeEngine.activeExtraHeightCircle : 44
+                readonly property real baseCircleSize: userConfig ? userConfig.notchCircleClosedSize : 44
+                readonly property bool trackingInPlaceResize: islandContainer.islandState === "normal"
+                    && !islandContainer.collapseInFlight
+                    && islandContainer.closedOutgoingState === ""
+                width: trackingInPlaceResize
+                    ? Math.max(baseCircleSize, mainCapsule.width)
+                    : (baseCircleSize + dynamicResizeEngine.activeExtraWidthCircle)
+                height: trackingInPlaceResize
+                    ? Math.max(baseCircleSize, mainCapsule.height)
+                    : (baseCircleSize + dynamicResizeEngine.activeExtraHeightCircle)
                 property bool warm: false
                 active: !root.overviewVisible
                     && userConfig.notchMode === "circle"
@@ -4451,11 +4510,21 @@ PanelWindow {
                 anchors.top: !root.isBottom ? parent.top : undefined
                 anchors.bottom: root.isBottom ? parent.bottom : undefined
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: userConfig ? (userConfig.notchOpenWidth + dynamicResizeEngine.activeExtraWidthFull) : 640
+                width: {
+                    const baseW = userConfig ? userConfig.notchOpenWidth : 640;
+                    const targetW = baseW + dynamicResizeEngine.activeExtraWidthFull;
+                    if (islandContainer.expandedLayerVisible && islandContainer.closedOutgoingState === "")
+                        return Math.max(baseW, mainCapsule.width);
+                    return targetW;
+                }
                 height: {
+                    const baseH = userConfig ? userConfig.notchOpenHeight : 190;
                     const shelfExtra = (item && item.currentPage === 0 && item.shelfExtraHeight)
                         ? item.shelfExtraHeight : 0;
-                    return (userConfig ? userConfig.notchOpenHeight : 190) + dynamicResizeEngine.activeExtraHeightFull + shelfExtra;
+                    const targetH = baseH + dynamicResizeEngine.activeExtraHeightFull + shelfExtra;
+                    if (islandContainer.expandedLayerVisible && islandContainer.closedOutgoingState === "")
+                        return Math.max(baseH, mainCapsule.height);
+                    return targetH;
                 }
                 property bool warm: false
                 active: islandContainer.expandedLayerVisible || warm

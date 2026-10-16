@@ -177,15 +177,6 @@ FocusScope {
     focus: showCondition
     activeFocusOnTab: true
     anchors.fill: parent
-    opacity: showCondition ? 1 : 0
-
-    Behavior on opacity {
-        NumberAnimation {
-            duration: showCondition ? 240 : 120
-            easing.type: Easing.InOutQuad
-        }
-    }
-
     onShowConditionChanged: {
         if (showCondition) {
             if (!wallpapersLoaded)

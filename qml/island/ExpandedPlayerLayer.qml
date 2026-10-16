@@ -35,6 +35,7 @@ Item {
     readonly property int currentPage: expandedPageStrip ? expandedPageStrip.currentPage : internalCurrentPage
     property int internalCurrentPage: initialPage
     readonly property int shelfExtraHeight: expandedPageStrip ? expandedPageStrip.shelfExtraHeight : 0
+    readonly property bool isPageSettling: expandedPageStrip ? expandedPageStrip.isSettling : false
 
     readonly property real requestedContentWidth: {
         if (onShelfPage) return 0;
@@ -151,7 +152,6 @@ Item {
 
     anchors.fill: parent
     focus: showCondition
-    opacity: showCondition ? 1.0 : 0.0
 
     onShowConditionChanged: {
         if (!showCondition) {

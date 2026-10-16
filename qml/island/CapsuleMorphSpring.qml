@@ -44,6 +44,7 @@ QtObject {
 
     property var _origin: [0, 0]
     property real _progressClock: 0
+    property int _progressAxis: -1
     property bool _ready: false
     property bool _dirty: false
     property var _cur: [0, 0, 0]
@@ -69,6 +70,7 @@ QtObject {
     function markOrigin() {
         _origin = [_cur[0], _cur[1]];
         _progressClock = 0;
+        _progressAxis = -1;
         transitionProgress = 0;
         if (!driver.running)
             _dirty = true;
@@ -79,7 +81,10 @@ QtObject {
         _progressClock += dt;
         const dw = _target[0] - _origin[0];
         const dh = _target[1] - _origin[1];
-        const axis = Math.abs(dw) >= Math.abs(dh) ? 0 : 1;
+        if (_progressAxis < 0 && (Math.abs(dw) >= 1.0 || Math.abs(dh) >= 1.0)) {
+            _progressAxis = Math.abs(dw) >= Math.abs(dh) ? 0 : 1;
+        }
+        const axis = _progressAxis >= 0 ? _progressAxis : (Math.abs(dw) >= Math.abs(dh) ? 0 : 1);
         const total = axis === 0 ? dw : dh;
         let p;
         if (Math.abs(total) < 1.0) {
@@ -154,7 +159,12 @@ QtObject {
         _v0 = _vel.slice();
         _t = 0;
 
-        const growing = _target[0] * _target[1] > _cur[0] * _cur[1] + 1.0;
+        const hasTrackedOrigin = transitionProgress < 1 && (_origin[0] > 0 || _origin[1] > 0);
+        const refW = hasTrackedOrigin ? _origin[0] : _cur[0];
+        const refH = hasTrackedOrigin ? _origin[1] : _cur[1];
+        const growing = (_target[0] * _target[1] > refW * refH + 1.0)
+            || (_target[0] > refW + positionEpsilon && _target[1] >= refH - positionEpsilon)
+            || (_target[1] > refH + positionEpsilon && _target[0] >= refW - positionEpsilon);
         const scale = Math.max(0.1, responseScale);
         let response;
         let zeta;
@@ -162,7 +172,7 @@ QtObject {
             response = expandResponse * scale;
             zeta = expandDampingRatio;
             if (allowOvershoot) {
-                const travel = Math.max(Math.abs(_target[0] - _cur[0]), Math.abs(_target[1] - _cur[1]));
+                const travel = Math.max(Math.abs(_target[0] - refW), Math.abs(_target[1] - refH));
                 zeta = _clampedZeta(travel, zeta);
             } else {
                 zeta = Math.max(zeta, 1.0);

@@ -105,6 +105,13 @@ Item {
     readonly property int totalPageCount: realPageCount + (isEditMode ? 1 : 0)
     readonly property int pageCount: totalPageCount
     readonly property bool hasPersistentClock: !!(userConfig && userConfig.minimumAlwaysShowClock && userConfig.notchMode !== "circle")
+    readonly property real effectiveBasePageWidth: {
+        const closedW = userConfig ? userConfig.notchClosedWidth : 185;
+        const closedH = userConfig ? userConfig.notchClosedHeight : 32;
+        return root.currentTrack !== ""
+            ? Math.round(closedW + 2 * Math.max(0, closedH - 12) + 20)
+            : closedW;
+    }
     readonly property real clampedPageProgress: Math.max(0, Math.min(pageCount - 1, pageProgress))
     readonly property real pageSlideDistance: Math.max(1, pageStrip.width)
 
@@ -210,6 +217,14 @@ Item {
             pageProgress = currentPage;
         }
         root.updateActivePageRequestedSizes();
+    }
+
+    onCurrentTrackChanged: {
+        for (let i = 0; i < pageStripRepeater.count; ++i) {
+            const it = pageStripRepeater.itemAt(i);
+            if (it && it.recalculateRequestedSizes)
+                it.recalculateRequestedSizes();
+        }
     }
 
     Component.onCompleted: {
@@ -620,7 +635,7 @@ Item {
 
                 function recalculateRequestedSizes() {
                     if (pageDelegateItem.isHomePage) {
-                        const basePageWidth = UserConfig ? UserConfig.notchClosedWidth : 185;
+                        const basePageWidth = root.effectiveBasePageWidth;
                         const clockAllowance = root.hasPersistentClock ? 60 : 0;
                         const slot = pageSlotsRepeater ? pageSlotsRepeater.itemAt(0) : null;
                         const reqW = (slot && slot.widgetItem && slot.widgetItem.requestedContentWidth !== undefined)
@@ -631,7 +646,7 @@ Item {
                     }
                     let extraWidth = 0;
                     let maxH = 0;
-                    const basePageWidth = UserConfig ? UserConfig.notchClosedWidth : 185;
+                    const basePageWidth = root.effectiveBasePageWidth;
                     const sidePadding = (UserConfig && UserConfig.notchClosedPaddingHorizontal !== undefined)
                         ? UserConfig.notchClosedPaddingHorizontal * 2 : 24;
                     const totalSpacing = (pageDelegateItem.slotCount - 1) * 8;
@@ -652,7 +667,7 @@ Item {
                             }
                         }
                     }
-                    const clockW = root.hasPersistentClock ? (persistentClock.width + 12) : 0;
+                    const clockW = root.hasPersistentClock ? 60 : 0;
                     pageDelegateItem.requestedContentWidth = extraWidth > 0 ? (basePageWidth + extraWidth + clockW) : 0;
                     pageDelegateItem.requestedContentHeight = maxH > 0 ? maxH : 0;
                 }

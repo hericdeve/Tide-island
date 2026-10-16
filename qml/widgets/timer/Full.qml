@@ -11,7 +11,7 @@ Item {
     property bool isEditMode: false
 
     readonly property real requestedContentWidth: 0
-    readonly property real requestedContentHeight: 140
+    readonly property real requestedContentHeight: 0
     readonly property int bodyFontSize: (widgetContext && widgetContext.bodyFontSize !== undefined) ? widgetContext.bodyFontSize : 16
 
     anchors.fill: parent

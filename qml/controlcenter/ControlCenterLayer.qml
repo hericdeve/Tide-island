@@ -26,15 +26,6 @@ Item {
     property string heroFontFamily: userConfig.heroFontFamily
     // ... rest of properties ...
 
-    scale: showCondition ? 1.0 : 0.12
-    transformOrigin: Item.Top
-
-    Behavior on scale {
-        NumberAnimation {
-            duration: 400
-            easing.type: Easing.OutQuint
-        }
-    }
     property string currentTime: "00:00"
     property string currentDateLabel: ""
     property int batteryCapacity: 0
@@ -998,8 +989,6 @@ Item {
 
     anchors.fill: parent
     anchors.margins: 12
-    opacity: showCondition ? 1 : 0
-    visible: opacity > 0
 
     onBrightnessLevelChanged: syncBrightnessFromLevel(brightnessLevel)
     onVolumeLevelChanged: syncVolumeFromLevel(volumeLevel)
@@ -1032,13 +1021,6 @@ Item {
         SystemServices.requestVolume();
         refreshBatteryModeState();
         focusStateProcess.running = true;
-    }
-
-    Behavior on opacity {
-        NumberAnimation {
-            duration: showCondition ? 240 : 100
-            easing.type: Easing.InOutQuad
-        }
     }
 
     Behavior on displayedBrightness {
