@@ -321,16 +321,16 @@ Item {
         Rectangle {
             id: quickAddBar
             width: parent.width
-            height: root.quickAddExpanded ? 34 : 0
+            height: 34
             radius: StyleTokens.radiusPrompt
             color: StyleTokens.input
             border.width: 1.0
             border.color: quickAddTextInput.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
             visible: root.quickAddExpanded
+            opacity: root.quickAddExpanded ? 1.0 : 0.0
             clip: true
 
-            Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             Row {
                 anchors.fill: parent
                 anchors.leftMargin: 10
@@ -541,9 +541,11 @@ Item {
         id: modalBackdrop
         anchors.fill: parent
         z: 40
-        visible: root.inspectionOpen
+        visible: opacity > 0.001
+        opacity: root.inspectionOpen ? 1.0 : 0.0
         color: Qt.rgba(0, 0, 0, 0.45)
 
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
@@ -558,11 +560,13 @@ Item {
         anchors.fill: parent
         anchors.margins: 4
         z: 50
-        visible: root.inspectionOpen
+        visible: opacity > 0.001
+        opacity: root.inspectionOpen ? 1.0 : 0.0
         taskData: TodoistBackend.inspectedTask
         comments: TodoistBackend.inspectedComments
         widgetContext: root.widgetContext
 
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         onCloseRequested: TodoistBackend.closeInspection()
         onUpdateRequested: function(taskId, content, due, prio, desc) {
             TodoistBackend.updateTask(taskId, content, due, prio, desc);

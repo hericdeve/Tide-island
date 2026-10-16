@@ -3362,7 +3362,7 @@ PanelWindow {
 
                 Timer {
                     id: shrinkSettleTimerFull
-                    interval: 150
+                    interval: 50
                     repeat: false
                     onTriggered: {
                         dynamicResizeEngine.activeExtraWidthFull = dynamicResizeEngine.targetExtraWidthFull;
@@ -3372,7 +3372,7 @@ PanelWindow {
 
                 Timer {
                     id: shrinkSettleTimerMinimum
-                    interval: 150
+                    interval: 50
                     repeat: false
                     onTriggered: {
                         dynamicResizeEngine.activeExtraWidthMinimum = dynamicResizeEngine.targetExtraWidthMinimum;
@@ -3382,7 +3382,7 @@ PanelWindow {
 
                 Timer {
                     id: shrinkSettleTimerCircle
-                    interval: 150
+                    interval: 50
                     repeat: false
                     onTriggered: {
                         dynamicResizeEngine.activeExtraWidthCircle = dynamicResizeEngine.targetExtraWidthCircle;
@@ -4246,19 +4246,29 @@ PanelWindow {
                 readonly property real restingWidth: (islandContainer.currentTrack !== ""
                     ? Math.round((userConfig ? userConfig.notchClosedWidth : 185) + 2 * Math.max(0, (userConfig ? userConfig.notchClosedHeight : 32) - 12) + 20)
                     : (userConfig ? userConfig.notchClosedWidth : 185)) + ((userConfig && userConfig.minimumAlwaysShowClock && userConfig.notchMode !== "circle") ? 60 : 0)
-                readonly property bool trackingInPlaceResize: islandContainer.islandState === "normal"
-                    && !islandContainer.collapseInFlight
-                    && islandContainer.closedOutgoingState === ""
-                    && Math.abs(islandContainer.swipeTransitionProgress) < 0.01
-                width: trackingInPlaceResize
-                    ? Math.max(restingWidth, mainCapsule.width)
-                    : (restingWidth + dynamicResizeEngine.activeExtraWidthMinimum)
-                height: {
-                    const baseH = userConfig ? userConfig.notchClosedHeight : 32;
-                    return trackingInPlaceResize
-                        ? Math.max(baseH, mainCapsule.height)
-                        : (baseH + dynamicResizeEngine.activeExtraHeightMinimum);
+                readonly property real targetLoaderWidth: restingWidth + dynamicResizeEngine.activeExtraWidthMinimum
+                readonly property real targetLoaderHeight: (userConfig ? userConfig.notchClosedHeight : 32) + dynamicResizeEngine.activeExtraHeightMinimum
+                property real heldWidth: targetLoaderWidth
+                property real heldHeight: targetLoaderHeight
+                onTargetLoaderWidthChanged: {
+                    if (targetLoaderWidth >= heldWidth || islandContainer.islandState !== "normal" || mainCapsule.width <= targetLoaderWidth + 1)
+                        heldWidth = targetLoaderWidth;
                 }
+                onTargetLoaderHeightChanged: {
+                    if (targetLoaderHeight >= heldHeight || islandContainer.islandState !== "normal" || mainCapsule.height <= targetLoaderHeight + 1)
+                        heldHeight = targetLoaderHeight;
+                }
+                Connections {
+                    target: mainCapsule
+                    function onIsMorphingChanged() {
+                        if (!mainCapsule.isMorphing) {
+                            closedWidgetLoader.heldWidth = closedWidgetLoader.targetLoaderWidth;
+                            closedWidgetLoader.heldHeight = closedWidgetLoader.targetLoaderHeight;
+                        }
+                    }
+                }
+                width: Math.max(targetLoaderWidth, heldWidth)
+                height: Math.max(targetLoaderHeight, heldHeight)
                 property bool warm: false
                 active: !root.overviewVisible
                     && userConfig.notchMode !== "circle"
@@ -4342,15 +4352,29 @@ PanelWindow {
                 id: circleClosedLoader
                 anchors.centerIn: parent
                 readonly property real baseCircleSize: userConfig ? userConfig.notchCircleClosedSize : 44
-                readonly property bool trackingInPlaceResize: islandContainer.islandState === "normal"
-                    && !islandContainer.collapseInFlight
-                    && islandContainer.closedOutgoingState === ""
-                width: trackingInPlaceResize
-                    ? Math.max(baseCircleSize, mainCapsule.width)
-                    : (baseCircleSize + dynamicResizeEngine.activeExtraWidthCircle)
-                height: trackingInPlaceResize
-                    ? Math.max(baseCircleSize, mainCapsule.height)
-                    : (baseCircleSize + dynamicResizeEngine.activeExtraHeightCircle)
+                readonly property real targetLoaderWidth: baseCircleSize + dynamicResizeEngine.activeExtraWidthCircle
+                readonly property real targetLoaderHeight: baseCircleSize + dynamicResizeEngine.activeExtraHeightCircle
+                property real heldWidth: targetLoaderWidth
+                property real heldHeight: targetLoaderHeight
+                onTargetLoaderWidthChanged: {
+                    if (targetLoaderWidth >= heldWidth || islandContainer.islandState !== "normal" || mainCapsule.width <= targetLoaderWidth + 1)
+                        heldWidth = targetLoaderWidth;
+                }
+                onTargetLoaderHeightChanged: {
+                    if (targetLoaderHeight >= heldHeight || islandContainer.islandState !== "normal" || mainCapsule.height <= targetLoaderHeight + 1)
+                        heldHeight = targetLoaderHeight;
+                }
+                Connections {
+                    target: mainCapsule
+                    function onIsMorphingChanged() {
+                        if (!mainCapsule.isMorphing) {
+                            circleClosedLoader.heldWidth = circleClosedLoader.targetLoaderWidth;
+                            circleClosedLoader.heldHeight = circleClosedLoader.targetLoaderHeight;
+                        }
+                    }
+                }
+                width: Math.max(targetLoaderWidth, heldWidth)
+                height: Math.max(targetLoaderHeight, heldHeight)
                 property bool warm: false
                 active: !root.overviewVisible
                     && userConfig.notchMode === "circle"
@@ -4510,22 +4534,34 @@ PanelWindow {
                 anchors.top: !root.isBottom ? parent.top : undefined
                 anchors.bottom: root.isBottom ? parent.bottom : undefined
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: {
-                    const baseW = userConfig ? userConfig.notchOpenWidth : 640;
-                    const targetW = baseW + dynamicResizeEngine.activeExtraWidthFull;
-                    if (islandContainer.expandedLayerVisible && islandContainer.closedOutgoingState === "")
-                        return Math.max(baseW, mainCapsule.width);
-                    return targetW;
-                }
-                height: {
+                readonly property real targetLoaderWidth: (userConfig ? userConfig.notchOpenWidth : 640) + dynamicResizeEngine.activeExtraWidthFull
+                readonly property real targetLoaderHeight: {
                     const baseH = userConfig ? userConfig.notchOpenHeight : 190;
                     const shelfExtra = (item && item.currentPage === 0 && item.shelfExtraHeight)
                         ? item.shelfExtraHeight : 0;
-                    const targetH = baseH + dynamicResizeEngine.activeExtraHeightFull + shelfExtra;
-                    if (islandContainer.expandedLayerVisible && islandContainer.closedOutgoingState === "")
-                        return Math.max(baseH, mainCapsule.height);
-                    return targetH;
+                    return baseH + dynamicResizeEngine.activeExtraHeightFull + shelfExtra;
                 }
+                property real heldWidth: targetLoaderWidth
+                property real heldHeight: targetLoaderHeight
+                onTargetLoaderWidthChanged: {
+                    if (targetLoaderWidth >= heldWidth || !islandContainer.expandedLayerVisible || islandContainer.closedOutgoingState !== "" || mainCapsule.width <= targetLoaderWidth + 1)
+                        heldWidth = targetLoaderWidth;
+                }
+                onTargetLoaderHeightChanged: {
+                    if (targetLoaderHeight >= heldHeight || !islandContainer.expandedLayerVisible || islandContainer.closedOutgoingState !== "" || mainCapsule.height <= targetLoaderHeight + 1)
+                        heldHeight = targetLoaderHeight;
+                }
+                Connections {
+                    target: mainCapsule
+                    function onIsMorphingChanged() {
+                        if (!mainCapsule.isMorphing) {
+                            expandedPlayerLoader.heldWidth = expandedPlayerLoader.targetLoaderWidth;
+                            expandedPlayerLoader.heldHeight = expandedPlayerLoader.targetLoaderHeight;
+                        }
+                    }
+                }
+                width: Math.max(targetLoaderWidth, heldWidth)
+                height: Math.max(targetLoaderHeight, heldHeight)
                 property bool warm: false
                 active: islandContainer.expandedLayerVisible || warm
                 asynchronous: false

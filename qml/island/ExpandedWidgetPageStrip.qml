@@ -500,6 +500,32 @@ Item {
             const sp = 5;
             return Math.max(60, openH - statH - sp - vertPad);
         }
+        readonly property real maxExtraPageWidth: {
+            const openW = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.notchOpenWidth > 0)
+                ? UserConfig.notchOpenWidth : 640;
+            const enabled = (typeof UserConfig !== "undefined" && UserConfig) ? UserConfig.dynamicResizeEnabledFull === true : false;
+            const pct = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.dynamicResizeMaxPctFull !== undefined)
+                ? UserConfig.dynamicResizeMaxPctFull : 0;
+            return enabled ? Math.round(openW * pct / 100.0) : 0;
+        }
+        readonly property real maxExtraPageHeight: {
+            const openH = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.notchOpenHeight > 0)
+                ? UserConfig.notchOpenHeight : 190;
+            const enabled = (typeof UserConfig !== "undefined" && UserConfig) ? UserConfig.dynamicResizeEnabledFull === true : false;
+            const pct = (typeof UserConfig !== "undefined" && UserConfig && UserConfig.dynamicResizeMaxPctFull !== undefined)
+                ? UserConfig.dynamicResizeMaxPctFull : 0;
+            return enabled ? Math.round(openH * pct / 100.0) : 0;
+        }
+        function clampedPageWidth(reqW) {
+            if (!reqW || reqW <= fixedPageWidth) return fixedPageWidth;
+            return Math.min(fixedPageWidth + maxExtraPageWidth, reqW);
+        }
+        function clampedPageHeight(reqH) {
+            const editOffset = root.showEditHeader ? 28 : 0;
+            const baseAvailH = Math.max(60, fixedPageHeight - editOffset);
+            if (!reqH || reqH <= baseAvailH) return baseAvailH;
+            return Math.min(baseAvailH + maxExtraPageHeight, reqH);
+        }
 
         Item {
             id: pagesTrack
@@ -516,10 +542,10 @@ Item {
                 id: shelfWrapper
                 readonly property int pIdx: 0
 
-                width: Math.max(pagesContainer.fixedPageWidth, pagesContainer.width)
-                height: Math.max(pagesContainer.fixedPageHeight, pagesContainer.height)
+                width: pagesContainer.fixedPageWidth
+                height: pagesContainer.fixedPageHeight + root.shelfExtraHeight
                 x: 0
-                opacity: 1.0
+                opacity: Math.max(0.0, 1.0 - Math.min(1.0, Math.abs(0 - root.pageProgress)) * 0.65)
                 visible: Math.abs(0 - root.pageProgress) < 1.05
                 enabled: (root.currentPage === 0) || (Math.abs(0 - root.pageProgress) < 0.45)
 
@@ -555,10 +581,10 @@ Item {
                     readonly property int pIdx: index + 1
                     readonly property var gridItem: slotGrid
 
-                    width: Math.max(pagesContainer.fixedPageWidth, pagesContainer.width)
-                    height: Math.max(pagesContainer.fixedPageHeight, pagesContainer.height)
+                    width: pagesContainer.clampedPageWidth(slotGrid.requestedContentWidth)
+                    height: pagesContainer.clampedPageHeight(slotGrid.requestedContentHeight)
                     x: pIdx * root.pageSlideDistance
-                    opacity: 1.0
+                    opacity: Math.max(0.0, 1.0 - Math.min(1.0, Math.abs(pIdx - root.pageProgress)) * 0.65)
                     visible: Math.abs(pIdx - root.pageProgress) < 1.05
                     enabled: (pIdx === root.currentPage) || (Math.abs(pIdx - root.pageProgress) < 0.45)
 

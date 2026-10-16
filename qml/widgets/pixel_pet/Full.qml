@@ -377,10 +377,12 @@ Item {
             // 5. Expandable Selection Drawers (Pets / Wardrobe / Food)
             Item {
                 width: parent.width
-                height: root.drawerMode !== "none" ? 46 : 0
+                height: 46
                 visible: root.drawerMode !== "none"
+                opacity: root.drawerMode !== "none" ? 1.0 : 0.0
                 clip: true
 
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 // Pet Switcher Carousel
                 Flickable {
                     anchors.fill: parent

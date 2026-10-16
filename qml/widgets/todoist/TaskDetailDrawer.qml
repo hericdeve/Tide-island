@@ -31,12 +31,7 @@ FocusScope {
     property string newCommentText: ""
 
     // Expose natural required height so parent widget can drive dynamic notch expansion
-    readonly property real naturalRequiredHeight: {
-        const topH = 28 + 10; // header height + top margin
-        const botH = 30 + 10; // bottom buttons + bottom margin
-        const formH = formColumn.implicitHeight;
-        return topH + botH + formH + 16;
-    }
+    readonly property real naturalRequiredHeight: 280
 
     onTaskDataChanged: {
         if (taskData) {
@@ -225,15 +220,77 @@ FocusScope {
             }
         }
 
+        // ── Static Add Comment Bar (Anchored Above Bottom Actions) ────────────
+        Column {
+            id: staticCommentFooter
+            anchors.bottom: bottomActions.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottomMargin: 8
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            spacing: 6
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: StyleTokens.track
+            }
+
+            Row {
+                width: parent.width
+                height: 28
+                spacing: 6
+
+                Rectangle {
+                    width: parent.width - 64
+                    height: 28
+                    radius: StyleTokens.radiusPrompt
+                    color: StyleTokens.input
+                    border.width: 1
+                    border.color: commentInput.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
+
+                    TextInput {
+                        id: commentInput
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        verticalAlignment: TextInput.AlignVCenter
+                        font.family: root.textFontFamily
+                        font.pixelSize: Math.round(12 * root.bodyFontSize / 16.0)
+                        color: StyleTokens.textPrimary
+                        text: root.newCommentText
+                        onTextChanged: root.newCommentText = text
+                        onAccepted: postCommentBtn.clicked()
+                    }
+                }
+
+                WidgetActionButton {
+                    id: postCommentBtn
+                    variant: "capsule"
+                    icon: "󰆈"
+                    label: "Post"
+                    buttonStyle: "secondary"
+                    widgetContext: root.widgetContext
+                    onClicked: {
+                        if (root.taskId.length > 0 && root.newCommentText.trim().length > 0) {
+                            root.addCommentRequested(root.taskId, root.newCommentText.trim());
+                            root.newCommentText = "";
+                        }
+                    }
+                }
+            }
+        }
+
         // ── Middle Scrollable Form Content ────────────────────────────────────
         Flickable {
             id: scrollArea
             anchors.top: topHeader.bottom
-            anchors.bottom: bottomActions.top
+            anchors.bottom: staticCommentFooter.top
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.topMargin: 8
-            anchors.bottomMargin: 8
+            anchors.bottomMargin: 6
             anchors.leftMargin: 12
             anchors.rightMargin: 12
             contentWidth: width
@@ -353,13 +410,7 @@ FocusScope {
                     }
                 }
 
-                // ── Comments Section Divider ──────────────────────────────────────────
-                Rectangle {
-                    width: parent.width
-                    height: 1
-                    color: StyleTokens.track
-                }
-
+                // ── Comments List ─────────────────────────────────────────────────────
                 // ── Comments List & Add Comment Row ───────────────────────────────────
                 Row {
                     width: parent.width
@@ -387,11 +438,13 @@ FocusScope {
                     id: commentListView
                     width: parent.width
                     height: Math.min(72, Math.max(0, (root.comments ? root.comments.length : 0) * 24))
+                    opacity: (root.comments && root.comments.length > 0) ? 1.0 : 0.0
                     model: root.comments
                     clip: true
                     spacing: 3
                     boundsBehavior: Flickable.StopAtBounds
 
+                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                     delegate: Rectangle {
                         width: commentListView.width
                         height: 22
@@ -424,50 +477,6 @@ FocusScope {
                     }
                 }
 
-                // Add Comment Row
-                Row {
-                    width: parent.width
-                    height: 28
-                    spacing: 6
-
-                    Rectangle {
-                        width: parent.width - 64
-                        height: 28
-                        radius: StyleTokens.radiusPrompt
-                        color: StyleTokens.input
-                        border.width: 1
-                        border.color: commentInput.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
-
-                        TextInput {
-                            id: commentInput
-                            anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
-                            verticalAlignment: TextInput.AlignVCenter
-                            font.family: root.textFontFamily
-                            font.pixelSize: Math.round(12 * root.bodyFontSize / 16.0)
-                            color: StyleTokens.textPrimary
-                            text: root.newCommentText
-                            onTextChanged: root.newCommentText = text
-                            onAccepted: postCommentBtn.clicked()
-                        }
-                    }
-
-                    WidgetActionButton {
-                        id: postCommentBtn
-                        variant: "capsule"
-                        icon: "󰆈"
-                        label: "Post"
-                        buttonStyle: "secondary"
-                        widgetContext: root.widgetContext
-                        onClicked: {
-                            if (root.taskId.length > 0 && root.newCommentText.trim().length > 0) {
-                                root.addCommentRequested(root.taskId, root.newCommentText.trim());
-                                root.newCommentText = "";
-                            }
-                        }
-                    }
-                }
             }
         }
     }

@@ -28,6 +28,22 @@ Item {
     readonly property real requestedContentHeight: (widgetLoader.item && widgetLoader.item.requestedContentHeight !== undefined)
         ? Number(widgetLoader.item.requestedContentHeight) : 0
 
+    property real _lastReqW: -1
+    property real _lastReqH: -1
+
+    onRequestedContentWidthChanged: {
+        if (_lastReqW >= 0 && Math.abs(requestedContentWidth - _lastReqW) > 8 && root.visible && widgetLoader.status === Loader.Ready) {
+            slotResizeFadeAnim.restart();
+        }
+        _lastReqW = requestedContentWidth;
+    }
+
+    onRequestedContentHeightChanged: {
+        if (_lastReqH >= 0 && Math.abs(requestedContentHeight - _lastReqH) > 8 && root.visible && widgetLoader.status === Loader.Ready) {
+            slotResizeFadeAnim.restart();
+        }
+        _lastReqH = requestedContentHeight;
+    }
     function updateRequestedSizes() {}
 
     clip: false
@@ -129,6 +145,15 @@ Item {
             asynchronous: false
             source: root.componentSource
 
+            NumberAnimation {
+                id: slotResizeFadeAnim
+                target: widgetLoader
+                property: "opacity"
+                from: 0.25
+                to: 1.0
+                duration: 190
+                easing.type: Easing.OutCubic
+            }
             onLoaded: {
                 if (item) {
                     if (item.widgetContext !== undefined)
