@@ -1464,14 +1464,6 @@ PanelWindow {
             }
         }
 
-        // Expanded content becomes interactive as soon as it starts to appear.
-        onIncomingContentRevealChanged: {
-            if (isExpandedState && !contentRevealed && incomingContentReveal > 0) {
-                contentRevealed = true;
-                closedContentRevealed = false;
-            }
-        }
-
         onIslandStateChanged: {
             const wasExpanded = previousIslandState === "expanded"
                 || previousIslandState === "bluetooth_expanded"
@@ -1503,13 +1495,16 @@ PanelWindow {
                 const closedStartOpacity = closedOutgoingState !== ""
                     ? closedOutgoingOpacity
                     : (closedWasShowing ? closedContentFactor : 0.0);
-                capsuleMorph.markOrigin();
                 closedOutgoingStartOpacity = closedStartOpacity;
                 closedOutgoingState = previousIslandState;
                 collapseInFlight = false;
                 closedIncomingStartOpacity = 0.0;
-                contentRevealed = false;
+                contentRevealed = true;
                 closedContentRevealed = false;
+                if (expandedLayerVisible && expandedPlayerLoader.item) {
+                    expandedPlayerLoader.syncExpandedState();
+                }
+                capsuleMorph.markOrigin();
             } else if (!isExpandedState && wasExpanded) {
                 // A collapse that interrupts an expand resumes the closed content
                 // from its current opacity instead of restarting at 0.
@@ -3750,11 +3745,11 @@ PanelWindow {
             height: capsuleMorph.height
             radius: capsuleMorph.radius
             readonly property real maskWidth: isMorphing
-                ? Math.max(width, displayedWidth, capsuleMorph._origin[0] || 0)
-                : width
+                ? Math.max(displayedWidth, capsuleMorph.originWidth) + (islandContainer.expandBounce ? capsuleMorph.overshootLimit : 0)
+                : displayedWidth
             readonly property real maskHeight: isMorphing
-                ? Math.max(height, targetHeight, capsuleMorph._origin[1] || 0)
-                : height
+                ? Math.max(targetHeight, capsuleMorph.originHeight) + (islandContainer.expandBounce ? capsuleMorph.overshootLimit : 0)
+                : targetHeight
             readonly property real maskX: {
                 if (!parent) return 0;
                 if (root.isLeftAligned)
@@ -4275,6 +4270,8 @@ PanelWindow {
                     && (warm || (islandContainer.islandState === "normal" || islandContainer.islandState === "notification"))
                 asynchronous: false
                 visible: opacity > 0.001
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 enabled: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") && islandContainer.closedContentRevealed && opacity > 0.001
                 opacity: islandContainer.closedLayerOpacity(
                     ((islandContainer.islandState === "normal" || islandContainer.islandState === "notification")
@@ -4390,6 +4387,8 @@ PanelWindow {
                         && (islandContainer.islandState !== "widget_library" || islandContainer.isDraggingWidgetFromLibrary)))
                 asynchronous: false
                 visible: opacity > 0.001 && islandContainer.islandState !== "notification"
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 enabled: islandContainer.islandState === "normal" && islandContainer.closedContentRevealed && opacity > 0.001
                 opacity: islandContainer.closedLayerOpacity(
                     (userConfig.notchMode === "circle"
@@ -4566,6 +4565,8 @@ PanelWindow {
                 active: islandContainer.expandedLayerVisible || warm
                 asynchronous: false
                 visible: opacity > 0.001
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 enabled: islandContainer.expandedLayerVisible && islandContainer.contentRevealed && opacity > 0.001
                 opacity: islandContainer.expandedContentOpacity(islandContainer.expandedLayerVisible, "expanded")
                 scale: islandContainer.expandedContentScale(islandContainer.expandedLayerVisible)
@@ -4679,7 +4680,13 @@ PanelWindow {
 
             Loader {
                 id: bluetoothExpandedLoader
-                anchors.fill: parent
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: (userConfig ? userConfig.notchOpenWidth : 640) + dynamicResizeEngine.activeExtraWidthFull
+                height: (userConfig ? userConfig.notchOpenHeight : 190) + dynamicResizeEngine.activeExtraHeightFull
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.bluetoothExpandedLayerVisible || islandContainer.isContentOutgoing("bluetooth_expanded")
@@ -4744,7 +4751,13 @@ PanelWindow {
 
             Loader {
                 id: controlCenterLoader
-                anchors.fill: parent
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 420
+                height: item && item.powerViewActive ? 150 : 320 + (item ? item.controlCenterExtraHeight : 32)
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.controlCenterLayerVisible || root.anyConnectivityDetailMounted || islandContainer.isContentOutgoing("control_center")
@@ -4809,7 +4822,13 @@ PanelWindow {
 
             Loader {
                 id: notificationCenterLoader
-                anchors.fill: parent
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 410
+                height: item ? item.contentHeight : 200
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.notificationCenterLayerVisible || islandContainer.isContentOutgoing("notification_center")
@@ -4847,7 +4866,13 @@ PanelWindow {
 
             Loader {
                 id: widgetLibraryLoader
-                anchors.fill: parent
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(root.width - 48, 700)
+                height: 520
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 active: islandContainer.islandState === "widget_library" || islandContainer.isDraggingWidgetFromLibrary || islandContainer.isContentOutgoing("widget_library")
                 asynchronous: false
                 visible: opacity > 0.001
@@ -4901,7 +4926,13 @@ PanelWindow {
 
             Loader {
                 id: wallpaperPickerLoader
-                anchors.fill: parent
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 1100
+                height: 260
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.wallpaperPickerLayerVisible || islandContainer.isContentOutgoing("wallpaper_picker")
@@ -4939,7 +4970,13 @@ PanelWindow {
 
             Loader {
                 id: applicationLauncherLoader
-                anchors.fill: parent
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 1100
+                height: 260
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.applicationLauncherLayerVisible || islandContainer.isContentOutgoing("application_launcher")
@@ -4974,11 +5011,15 @@ PanelWindow {
 
             Loader {
                 id: fileShelfLoader
-                anchors.fill: parent
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
                 anchors.topMargin: (userConfig && userConfig.notchExpandedPaddingVertical !== undefined) ? userConfig.notchExpandedPaddingVertical : 6
                 anchors.bottomMargin: (userConfig && userConfig.notchExpandedPaddingVertical !== undefined) ? userConfig.notchExpandedPaddingVertical : 6
-                anchors.leftMargin: (userConfig && userConfig.notchExpandedPaddingHorizontal !== undefined) ? userConfig.notchExpandedPaddingHorizontal : 8
-                anchors.rightMargin: (userConfig && userConfig.notchExpandedPaddingHorizontal !== undefined) ? userConfig.notchExpandedPaddingHorizontal : 8
+                width: Math.max(100, (userConfig ? userConfig.notchOpenWidth : 640) - 2 * ((userConfig && userConfig.notchExpandedPaddingHorizontal !== undefined) ? userConfig.notchExpandedPaddingHorizontal : 8))
+                height: Math.max(60, (userConfig ? userConfig.notchOpenHeight : 190) + (item ? item.extraHeight : 0) - 2 * ((userConfig && userConfig.notchExpandedPaddingVertical !== undefined) ? userConfig.notchExpandedPaddingVertical : 6))
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 active: islandContainer.fileShelfLayerVisible || islandContainer.isContentOutgoing("file_shelf")
                 asynchronous: false
                 visible: opacity > 0.001
@@ -5033,7 +5074,13 @@ PanelWindow {
 
             Loader {
                 id: clipboardLoader
-                anchors.fill: parent
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 520
+                height: item && item.imgFullPreview ? 400 : 350
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.clipboardLayerVisible || islandContainer.isContentOutgoing("clipboard")
@@ -5068,7 +5115,13 @@ PanelWindow {
 
             Loader {
                 id: weatherLoader
-                anchors.fill: parent
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 460
+                height: 340
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.weatherLayerVisible || islandContainer.isContentOutgoing("weather")
@@ -5105,7 +5158,13 @@ PanelWindow {
 
             Loader {
                 id: calendarLoader
-                anchors.fill: parent
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 420
+                height: 340
+                layer.enabled: visible && mainCapsule.isMorphing
+                layer.smooth: true
                 // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.calendarLayerVisible || islandContainer.isContentOutgoing("calendar")

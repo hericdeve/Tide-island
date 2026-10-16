@@ -25,8 +25,85 @@ Item {
     readonly property real clampedTopCornerRadius: Math.max(0, Math.min(topCornerRadius, width / 2, height / 2))
     readonly property real clampedBottomCornerRadius: Math.max(0, Math.min(bottomCornerRadius, width / 2, height / 2))
 
+    Rectangle {
+        id: bodyRect
+        visible: root.borderWidth <= 0
+        x: root.clampedTopCornerRadius
+        y: 0
+        width: Math.max(0, root.width - 2 * root.clampedTopCornerRadius)
+        height: root.height
+        color: root.color
+        topLeftRadius: 0
+        topRightRadius: 0
+        bottomLeftRadius: root.clampedBottomCornerRadius
+        bottomRightRadius: root.clampedBottomCornerRadius
+    }
+
+    Shape {
+        id: leftEar
+        visible: root.borderWidth <= 0 && root.clampedTopCornerRadius > 0
+        x: 0
+        y: 0
+        width: root.clampedTopCornerRadius
+        height: root.clampedTopCornerRadius
+        preferredRendererType: Shape.CurveRenderer
+        layer.enabled: true
+        layer.smooth: true
+        readonly property real r: root.clampedTopCornerRadius
+        readonly property real kKappa: 0.5522847498
+
+        ShapePath {
+            strokeWidth: -1
+            fillColor: root.color
+            startX: 0
+            startY: 0
+            PathCubic {
+                control1X: leftEar.r * (1.0 - leftEar.kKappa)
+                control1Y: 0
+                control2X: leftEar.r
+                control2Y: leftEar.r * (1.0 - leftEar.kKappa)
+                x: leftEar.r
+                y: leftEar.r
+            }
+            PathLine { x: leftEar.r; y: 0 }
+            PathLine { x: 0; y: 0 }
+        }
+    }
+
+    Shape {
+        id: rightEar
+        visible: root.borderWidth <= 0 && root.clampedTopCornerRadius > 0
+        anchors.right: parent.right
+        y: 0
+        width: root.clampedTopCornerRadius
+        height: root.clampedTopCornerRadius
+        preferredRendererType: Shape.CurveRenderer
+        layer.enabled: true
+        layer.smooth: true
+        readonly property real r: root.clampedTopCornerRadius
+        readonly property real kKappa: 0.5522847498
+
+        ShapePath {
+            strokeWidth: -1
+            fillColor: root.color
+            startX: 0
+            startY: rightEar.r
+            PathCubic {
+                control1X: 0
+                control1Y: rightEar.r * (1.0 - rightEar.kKappa)
+                control2X: rightEar.r * rightEar.kKappa
+                control2Y: 0
+                x: rightEar.r
+                y: 0
+            }
+            PathLine { x: 0; y: 0 }
+            PathLine { x: 0; y: rightEar.r }
+        }
+    }
+
     Shape {
         id: surface
+        visible: root.borderWidth > 0
         anchors.fill: parent
         z: -1
         asynchronous: false

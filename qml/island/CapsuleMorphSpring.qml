@@ -28,9 +28,9 @@ QtObject {
     property real positionEpsilon: 0.4
     property real velocityEpsilon: 6.0
 
-    readonly property real width: _cur[0]
-    readonly property real height: _cur[1]
-    readonly property real radius: _cur[2]
+    readonly property real width: _cur0
+    readonly property real height: _cur1
+    readonly property real radius: _cur2
     // Assigned imperatively (not bound to driver.running) so handlers reacting
     // to a settle may retarget the spring without creating a binding loop.
     property bool running: false
@@ -42,25 +42,42 @@ QtObject {
     // tracked transition has no geometric travel.
     property real minimumTransitionTime: 0.22
 
-    property var _origin: [0, 0]
+    property real originWidth: 0
+    property real originHeight: 0
     property real _progressClock: 0
     property int _progressAxis: -1
     property bool _ready: false
     property bool _dirty: false
-    property var _cur: [0, 0, 0]
-    property var _vel: [0, 0, 0]
-    property var _x0: [0, 0, 0]
-    property var _v0: [0, 0, 0]
-    property var _target: [0, 0, 0]
+    property real _cur0: 0
+    property real _cur1: 0
+    property real _cur2: 0
+    property real _vel0: 0
+    property real _vel1: 0
+    property real _vel2: 0
+    property real _x0_0: 0
+    property real _x0_1: 0
+    property real _x0_2: 0
+    property real _v0_0: 0
+    property real _v0_1: 0
+    property real _v0_2: 0
+    property real _target0: 0
+    property real _target1: 0
+    property real _target2: 0
     property real _t: 0
     property real _omega: 1
     property real _zeta: 1
+    property real _evalPos: 0
+    property real _evalVel: 0
 
     function snapToTargets() {
         _dirty = false;
-        _target = [targetWidth, targetHeight, targetRadius];
-        _vel = [0, 0, 0];
-        _cur = _target.slice();
+        _target0 = targetWidth;
+        _target1 = targetHeight;
+        _target2 = targetRadius;
+        _vel0 = 0; _vel1 = 0; _vel2 = 0;
+        _cur0 = _target0; _cur1 = _target1; _cur2 = _target2;
+        originWidth = _cur0;
+        originHeight = _cur1;
         transitionProgress = 1;
         _stop();
     }
@@ -68,7 +85,8 @@ QtObject {
     // Starts a new tracked transition from the current on-screen geometry.
     // Always ticks at least once so same-size transitions still settle.
     function markOrigin() {
-        _origin = [_cur[0], _cur[1]];
+        originWidth = _cur0;
+        originHeight = _cur1;
         _progressClock = 0;
         _progressAxis = -1;
         transitionProgress = 0;
@@ -79,8 +97,8 @@ QtObject {
 
     function _updateProgress(dt) {
         _progressClock += dt;
-        const dw = _target[0] - _origin[0];
-        const dh = _target[1] - _origin[1];
+        const dw = _target0 - originWidth;
+        const dh = _target1 - originHeight;
         if (_progressAxis < 0 && (Math.abs(dw) >= 1.0 || Math.abs(dh) >= 1.0)) {
             _progressAxis = Math.abs(dw) >= Math.abs(dh) ? 0 : 1;
         }
@@ -92,7 +110,9 @@ QtObject {
             // to a short clock so content still cross-fades instead of popping.
             p = _progressClock / Math.max(0.01, minimumTransitionTime * Math.max(0.1, responseScale));
         } else {
-            p = (_cur[axis] - _origin[axis]) / total;
+            const curVal = axis === 0 ? _cur0 : _cur1;
+            const origVal = axis === 0 ? originWidth : originHeight;
+            p = (curVal - origVal) / total;
         }
         transitionProgress = Math.max(transitionProgress, Math.max(0, Math.min(1, p)));
     }
@@ -127,25 +147,14 @@ QtObject {
     }
 
     function _setTarget(axis, value, snap) {
-        const next = _target.slice();
-        next[axis] = value;
-        _target = next;
+        if (axis === 0) _target0 = value;
+        else if (axis === 1) _target1 = value;
+        else _target2 = value;
 
         if (!_ready || snap) {
-            const cur = _cur.slice();
-            const vel = _vel.slice();
-            cur[axis] = value;
-            vel[axis] = 0;
-            _cur = cur;
-            _vel = vel;
-            if (driver.running) {
-                const x0 = _x0.slice();
-                const v0 = _v0.slice();
-                x0[axis] = value;
-                v0[axis] = 0;
-                _x0 = x0;
-                _v0 = v0;
-            }
+            if (axis === 0) { _cur0 = value; _vel0 = 0; if (driver.running) { _x0_0 = value; _v0_0 = 0; } }
+            else if (axis === 1) { _cur1 = value; _vel1 = 0; if (driver.running) { _x0_1 = value; _v0_1 = 0; } }
+            else { _cur2 = value; _vel2 = 0; if (driver.running) { _x0_2 = value; _v0_2 = 0; } }
             return;
         }
 
@@ -155,16 +164,16 @@ QtObject {
 
     function _rebase() {
         _dirty = false;
-        _x0 = _cur.slice();
-        _v0 = _vel.slice();
+        _x0_0 = _cur0; _x0_1 = _cur1; _x0_2 = _cur2;
+        _v0_0 = _vel0; _v0_1 = _vel1; _v0_2 = _vel2;
         _t = 0;
 
-        const hasTrackedOrigin = transitionProgress < 1 && (_origin[0] > 0 || _origin[1] > 0);
-        const refW = hasTrackedOrigin ? _origin[0] : _cur[0];
-        const refH = hasTrackedOrigin ? _origin[1] : _cur[1];
-        const growing = (_target[0] * _target[1] > refW * refH + 1.0)
-            || (_target[0] > refW + positionEpsilon && _target[1] >= refH - positionEpsilon)
-            || (_target[1] > refH + positionEpsilon && _target[0] >= refW - positionEpsilon);
+        const hasTrackedOrigin = transitionProgress < 1 && (originWidth > 0 || originHeight > 0);
+        const refW = hasTrackedOrigin ? originWidth : _cur0;
+        const refH = hasTrackedOrigin ? originHeight : _cur1;
+        const growing = (_target0 * _target1 > refW * refH + 1.0)
+            || (_target0 > refW + positionEpsilon && _target1 >= refH - positionEpsilon)
+            || (_target1 > refH + positionEpsilon && _target0 >= refW - positionEpsilon);
         const scale = Math.max(0.1, responseScale);
         let response;
         let zeta;
@@ -172,7 +181,7 @@ QtObject {
             response = expandResponse * scale;
             zeta = expandDampingRatio;
             if (allowOvershoot) {
-                const travel = Math.max(Math.abs(_target[0] - refW), Math.abs(_target[1] - refH));
+                const travel = Math.max(Math.abs(_target0 - refW), Math.abs(_target1 - refH));
                 zeta = _clampedZeta(travel, zeta);
             } else {
                 zeta = Math.max(zeta, 1.0);
@@ -196,12 +205,16 @@ QtObject {
             const c = Math.cos(wd * t);
             const s = Math.sin(wd * t);
             const y = decay * (y0 * c + b * s);
-            return [target + y, -z * w * y + decay * wd * (b * c - y0 * s)];
+            _evalPos = target + y;
+            _evalVel = -z * w * y + decay * wd * (b * c - y0 * s);
+            return;
         }
         if (z <= 1.0 + 1e-4) {
             const decay = Math.exp(-w * t);
             const b = v0 + w * y0;
-            return [target + decay * (y0 + b * t), decay * (b - w * (y0 + b * t))];
+            _evalPos = target + decay * (y0 + b * t);
+            _evalVel = decay * (b - w * (y0 + b * t));
+            return;
         }
         const wd = w * Math.sqrt(z * z - 1.0);
         const l1 = -z * w + wd;
@@ -210,7 +223,8 @@ QtObject {
         const c2 = y0 - c1;
         const e1 = Math.exp(l1 * t);
         const e2 = Math.exp(l2 * t);
-        return [target + c1 * e1 + c2 * e2, c1 * l1 * e1 + c2 * l2 * e2];
+        _evalPos = target + c1 * e1 + c2 * e2;
+        _evalVel = c1 * l1 * e1 + c2 * l2 * e2;
     }
 
     function _tick(frameTime) {
@@ -220,20 +234,20 @@ QtObject {
         const dt = (frameTime > 0 && frameTime < 0.1) ? frameTime : 1.0 / 120.0;
         _t += dt;
 
-        const cur = [0, 0, 0];
-        const vel = [0, 0, 0];
-        let settled = true;
-        for (let axis = 0; axis < 3; axis++) {
-            const r = _evaluate(_x0[axis], _v0[axis], _target[axis], _t);
-            cur[axis] = r[0];
-            vel[axis] = r[1];
-            if (Math.abs(r[0] - _target[axis]) > positionEpsilon || Math.abs(r[1]) > velocityEpsilon)
-                settled = false;
-        }
+        _evaluate(_x0_0, _v0_0, _target0, _t);
+        const c0 = _evalPos; const v0 = _evalVel;
+        _evaluate(_x0_1, _v0_1, _target1, _t);
+        const c1 = _evalPos; const v1 = _evalVel;
+        _evaluate(_x0_2, _v0_2, _target2, _t);
+        const c2 = _evalPos; const v2 = _evalVel;
+
+        const settled = Math.abs(c0 - _target0) <= positionEpsilon && Math.abs(v0) <= velocityEpsilon
+            && Math.abs(c1 - _target1) <= positionEpsilon && Math.abs(v1) <= velocityEpsilon
+            && Math.abs(c2 - _target2) <= positionEpsilon && Math.abs(v2) <= velocityEpsilon;
 
         if (settled) {
-            _vel = [0, 0, 0];
-            _cur = _target.slice();
+            _vel0 = 0; _vel1 = 0; _vel2 = 0;
+            _cur0 = _target0; _cur1 = _target1; _cur2 = _target2;
             if (transitionProgress < 1) {
                 _updateProgress(dt);
                 if (transitionProgress < 1)
@@ -243,8 +257,8 @@ QtObject {
             _stop();
             return;
         }
-        _vel = vel;
-        _cur = cur;
+        _vel0 = v0; _vel1 = v1; _vel2 = v2;
+        _cur0 = c0; _cur1 = c1; _cur2 = c2;
         _updateProgress(dt);
     }
 
