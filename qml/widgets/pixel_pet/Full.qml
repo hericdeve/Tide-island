@@ -38,7 +38,7 @@ Item {
         widgetContext: root.widgetContext
     }
 
-    readonly property real baseSlotHeight: Math.max(136, (userConfig ? userConfig.notchOpenHeight : 190) - 52)
+    property real baseSlotHeight: 138
     readonly property real requestedContentHeight: {
         var extra = 0;
         if (drawerMode !== "none") {

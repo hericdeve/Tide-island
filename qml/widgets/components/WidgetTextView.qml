@@ -27,17 +27,6 @@ Item {
     property int fontWeightOverride: 0
     property bool hoveredOverride: false
 
-    HoverHandler {
-        id: hoverHandler
-        enabled: root.overflowMode === "marquee"
-    }
-
-    readonly property bool effectiveHovered: hoverHandler.hovered || hoveredOverride
-
-    onTextChanged: if (overflowMode === "marquee") marqueeContainer.resetMarquee()
-    onWidthChanged: if (overflowMode === "marquee") marqueeContainer.resetMarquee()
-    onMarqueeSpeedChanged: if (overflowMode === "marquee") marqueeContainer.resetMarquee()
-
     readonly property string iconFont: widgetContext ? widgetContext.iconFontFamily : "monospace"
     readonly property string textFont: widgetContext ? widgetContext.textFontFamily : "sans-serif"
     readonly property string heroFont: widgetContext ? widgetContext.heroFontFamily : "sans-serif"
@@ -118,9 +107,9 @@ Item {
         }
     }
 
-    // Exposed dimensions for slot sizing
-    readonly property real measuredWidth: probeText.implicitWidth
-    readonly property real measuredHeight: probeText.implicitHeight
+    // Exposed dimensions for slot sizing (calculated purely from staticText)
+    readonly property real measuredWidth: staticText.implicitWidth
+    readonly property real measuredHeight: staticText.implicitHeight
 
     implicitWidth: measuredWidth
     implicitHeight: measuredHeight
@@ -128,26 +117,14 @@ Item {
     height: implicitHeight
     clip: overflowMode === "marquee" || overflowMode === "clip"
 
-    // Hidden probe for measurement
-    Text {
-        id: probeText
-        visible: false
-        text: root.text
-        font.family: root.computedFontFamily
-        font.pixelSize: root.computedFontSize
-        font.weight: root.computedFontWeight
-        wrapMode: root.overflowMode === "wrap" ? Text.Wrap : Text.NoWrap
-        width: (root.overflowMode === "wrap" && root.width > 0 && (root.measureOnly || root.width !== root.implicitWidth)) ? root.width : undefined
-        maximumLineCount: root.maximumLineCount > 0 ? root.maximumLineCount : (root.overflowMode === "wrap" ? 0 : 1)
-        font.features: root.tabularFigures ? { "tnum": 1 } : {}
-        horizontalAlignment: root.horizontalAlignment
-    }
-
-    // Standard static text display (elide, wrap, clip)
+    // Standard static text display (elide, wrap, clip, and intrinsic measurement probe)
     Text {
         id: staticText
         visible: !root.measureOnly && root.overflowMode !== "marquee"
-        anchors.fill: parent
+        x: 0
+        y: 0
+        width: (root.overflowMode === "wrap" && root.width > 0) ? root.width : parent.width
+        height: parent.height
         text: root.text
         font.family: root.computedFontFamily
         font.pixelSize: root.computedFontSize
@@ -161,110 +138,111 @@ Item {
         verticalAlignment: root.verticalAlignment
     }
 
-    // Marquee scrolling display
-    Item {
-        id: marqueeContainer
-        visible: !root.measureOnly && root.overflowMode === "marquee"
+    // Marquee scrolling display - instantiated lazily via Loader ONLY when overflowMode is "marquee"
+    Loader {
+        id: marqueeLoader
         anchors.fill: parent
-        clip: true
+        active: !root.measureOnly && root.overflowMode === "marquee"
 
-        readonly property bool needsScroll: probeText.implicitWidth > root.width && root.width > 0
-        readonly property real textGap: 28
-        readonly property bool scrollOnlyOnHover: !!(typeof UserConfig !== "undefined" && UserConfig && UserConfig.scrollTextOnlyOnHover)
-        readonly property bool canScroll: needsScroll && (!scrollOnlyOnHover || root.effectiveHovered)
+        sourceComponent: Component {
+            Item {
+                id: marqueeContainer
+                anchors.fill: parent
+                clip: true
 
-        function resetMarquee() {
-            marqueeAnim.stop();
-            scrollCanvas.x = 0;
-            if (canScroll && root.visible) {
-                marqueeAnim.restart();
-            }
-        }
+                HoverHandler {
+                    id: hoverHandler
+                }
 
-        Connections {
-            target: root
-            function onEffectiveHoveredChanged() {
-                if (marqueeContainer.scrollOnlyOnHover && root.overflowMode === "marquee") {
-                    if (root.effectiveHovered) {
-                        marqueeContainer.resetMarquee();
-                    } else {
-                        marqueeAnim.stop();
-                        scrollCanvas.x = 0;
+                readonly property bool effectiveHovered: hoverHandler.hovered || root.hoveredOverride
+                readonly property bool needsScroll: root.measuredWidth > root.width && root.width > 0
+                readonly property real textGap: 28
+                readonly property bool scrollOnlyOnHover: !!(typeof UserConfig !== "undefined" && UserConfig && UserConfig.scrollTextOnlyOnHover)
+                readonly property bool canScroll: needsScroll && (!scrollOnlyOnHover || effectiveHovered)
+
+                function resetMarquee() {
+                    marqueeAnim.stop();
+                    scrollCanvas.x = 0;
+                    if (canScroll && root.visible) {
+                        marqueeAnim.restart();
                     }
                 }
-            }
-        }
 
-        Connections {
-            target: marqueeContainer
-            function onScrollOnlyOnHoverChanged() {
-                if (root.overflowMode === "marquee") {
-                    if (marqueeContainer.scrollOnlyOnHover && !root.effectiveHovered) {
-                        marqueeAnim.stop();
-                        scrollCanvas.x = 0;
-                    } else {
-                        marqueeContainer.resetMarquee();
+                Connections {
+                    target: root
+                    function onTextChanged() { marqueeContainer.resetMarquee(); }
+                    function onWidthChanged() { marqueeContainer.resetMarquee(); }
+                    function onMarqueeSpeedChanged() { marqueeContainer.resetMarquee(); }
+                    function onHoveredOverrideChanged() {
+                        if (marqueeContainer.scrollOnlyOnHover) {
+                            if (marqueeContainer.effectiveHovered) {
+                                marqueeContainer.resetMarquee();
+                            } else {
+                                marqueeAnim.stop();
+                                scrollCanvas.x = 0;
+                            }
+                        }
                     }
                 }
-            }
-        }
 
-        Item {
-            id: scrollCanvas
-            width: probeText.implicitWidth * 2 + marqueeContainer.textGap
-            height: parent.height
-            x: 0
+                Item {
+                    id: scrollCanvas
+                    width: root.measuredWidth * 2 + marqueeContainer.textGap
+                    height: parent.height
+                    x: 0
 
-            Behavior on x {
-                enabled: !marqueeAnim.running
-                NumberAnimation {
-                    duration: 250
-                    easing.type: Easing.OutQuad
+                    Behavior on x {
+                        enabled: !marqueeAnim.running
+                        NumberAnimation {
+                            duration: 250
+                            easing.type: Easing.OutQuad
+                        }
+                    }
+
+                    Text {
+                        id: mainMarqueeText
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.text
+                        font.family: root.computedFontFamily
+                        font.pixelSize: root.computedFontSize
+                        font.weight: root.computedFontWeight
+                        color: root.computedColor
+                        font.features: root.tabularFigures ? { "tnum": 1 } : {}
+                    }
+
+                    Text {
+                        id: duplicateMarqueeText
+                        anchors.left: mainMarqueeText.right
+                        anchors.leftMargin: marqueeContainer.textGap
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.text
+                        font.family: root.computedFontFamily
+                        font.pixelSize: root.computedFontSize
+                        font.weight: root.computedFontWeight
+                        color: root.computedColor
+                        font.features: root.tabularFigures ? { "tnum": 1 } : {}
+                        visible: marqueeContainer.needsScroll
+                    }
+
+                    SequentialAnimation {
+                        id: marqueeAnim
+                        running: marqueeContainer.canScroll && root.visible
+                        loops: Animation.Infinite
+
+                        PauseAnimation { duration: 1200 }
+                        NumberAnimation {
+                            target: scrollCanvas
+                            property: "x"
+                            from: 0
+                            to: -(root.measuredWidth + marqueeContainer.textGap)
+                            duration: Math.max(1000, (root.measuredWidth + marqueeContainer.textGap) / root.marqueeSpeed * 1000)
+                            easing.type: Easing.Linear
+                        }
+                        PauseAnimation { duration: 800 }
+                        PropertyAction { target: scrollCanvas; property: "x"; value: 0 }
+                    }
                 }
-            }
-
-            Text {
-                id: mainMarqueeText
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.text
-                font.family: root.computedFontFamily
-                font.pixelSize: root.computedFontSize
-                font.weight: root.computedFontWeight
-                color: root.computedColor
-                font.features: root.tabularFigures ? { "tnum": 1 } : {}
-            }
-
-            Text {
-                id: duplicateMarqueeText
-                anchors.left: mainMarqueeText.right
-                anchors.leftMargin: marqueeContainer.textGap
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.text
-                font.family: root.computedFontFamily
-                font.pixelSize: root.computedFontSize
-                font.weight: root.computedFontWeight
-                color: root.computedColor
-                font.features: root.tabularFigures ? { "tnum": 1 } : {}
-                visible: marqueeContainer.needsScroll
-            }
-
-            SequentialAnimation {
-                id: marqueeAnim
-                running: marqueeContainer.canScroll && root.visible
-                loops: Animation.Infinite
-
-                PauseAnimation { duration: 1200 }
-                NumberAnimation {
-                    target: scrollCanvas
-                    property: "x"
-                    from: 0
-                    to: -(probeText.implicitWidth + marqueeContainer.textGap)
-                    duration: Math.max(1000, (probeText.implicitWidth + marqueeContainer.textGap) / root.marqueeSpeed * 1000)
-                    easing.type: Easing.Linear
-                }
-                PauseAnimation { duration: 800 }
-                PropertyAction { target: scrollCanvas; property: "x"; value: 0 }
             }
         }
     }

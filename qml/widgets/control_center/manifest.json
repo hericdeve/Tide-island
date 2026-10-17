@@ -2,15 +2,12 @@
   "id": "control_center",
   "name": "Control Center",
   "description": "Quick system controls for volume, brightness, network, and power",
-  "icon": "󰒓",
-  "supportedSizes": ["full", "minimum", "circle"],
-  "defaultSlotSpan": 1,
-  "elements": [
-    "action_control",
-    "scrubber_slider",
-    "progress_ring",
-    "icon_glyph",
-    "text_view"
+  "icon": "\udb81\udc93",
+  "supportedSizes": [
+    "full",
+    "minimum",
+    "circle"
   ],
+  "defaultSlotSpan": 1,
   "capabilities": []
 }

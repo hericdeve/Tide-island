@@ -16,6 +16,16 @@ Item {
     property bool isDropTarget: false
     property var widgetContext: null
 
+    readonly property real baseSlotHeight: {
+        const vertPadding = (UserConfig && UserConfig.notchExpandedPaddingVertical !== undefined)
+            ? UserConfig.notchExpandedPaddingVertical * 2 : 12;
+        return Math.max(120, (UserConfig ? UserConfig.notchOpenHeight : 190) - (24 + vertPadding + 5));
+    }
+    readonly property real maxAllowedExpansion: {
+        const maxPct = (UserConfig && UserConfig.dynamicResizeEnabledFull !== false && UserConfig.dynamicResizeMaxPctFull !== undefined)
+            ? UserConfig.dynamicResizeMaxPctFull : 40;
+        return Math.round((UserConfig ? UserConfig.notchOpenHeight : 190) * (maxPct / 100.0));
+    }
     signal removeRequested(int slotIndex)
     signal addWidgetRequested(int slotIndex)
     signal spanChangeRequested(int slotIndex, int newSpan)
@@ -162,8 +172,11 @@ Item {
                         item.slotSpan = root.slotSpan;
                     if (item.isEditMode !== undefined)
                         item.isEditMode = root.isEditMode;
+                    if (item.baseSlotHeight !== undefined)
+                        item.baseSlotHeight = root.baseSlotHeight;
+                    if (item.maxAllowedExpansion !== undefined)
+                        item.maxAllowedExpansion = root.maxAllowedExpansion;
                 }
-                root.updateRequestedSizes();
             }
 
             onStatusChanged: {
@@ -198,6 +211,20 @@ Item {
                 property: "staticWidth"
                 value: root.staticWidth
                 when: widgetLoader.item && widgetLoader.item.staticWidth !== undefined
+            }
+
+            Binding {
+                target: widgetLoader.item
+                property: "baseSlotHeight"
+                value: root.baseSlotHeight
+                when: widgetLoader.item && widgetLoader.item.baseSlotHeight !== undefined
+            }
+
+            Binding {
+                target: widgetLoader.item
+                property: "maxAllowedExpansion"
+                value: root.maxAllowedExpansion
+                when: widgetLoader.item && widgetLoader.item.maxAllowedExpansion !== undefined
             }
         }
 

@@ -2,14 +2,12 @@
   "id": "system_stats",
   "name": "System Stats",
   "description": "Live CPU, RAM, storage, and battery resource monitors",
-  "icon": "󰍛",
-  "supportedSizes": ["full", "minimum", "circle"],
-  "defaultSlotSpan": 1,
-  "elements": [
-    "progress_bar",
-    "progress_ring",
-    "text_view",
-    "icon_glyph"
+  "icon": "\udb80\udf5b",
+  "supportedSizes": [
+    "full",
+    "minimum",
+    "circle"
   ],
+  "defaultSlotSpan": 1,
   "capabilities": []
 }

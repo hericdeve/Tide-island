@@ -57,17 +57,14 @@ import "../components"
 | `WidgetTextView` | `"text_view"` | Typography field with roles (`"hero"`, `"title"`, `"body"`, `"caption"`, `"metric"`, `"code"`), alignments, tabular figures, and auto-marquee |
 | `WidgetTimerClock` | `"timer_clock"` | High-precision timer, clock, stopwatch, and pomodoro with tabular numbers (`tnum: 1`) |
 | `WidgetProgressBar` | `"progress_bar"` | Linear progress bar with smooth cubic animation and indeterminate sweep |
-| `WidgetProgressRing` | `"progress_bar"` | Canvas 2D radial arc and concentric multi-ring progress meter (Activity rings) |
+| `WidgetProgressRing` | `"progress_ring"` | Canvas 2D radial arc and concentric multi-ring progress meter (Activity rings) |
 | `WidgetIconGlyph` | `"icon_glyph"` | Scalable Nerd Font glyph with badge pill / status dot overlay and animations |
-| `WidgetActionButton` | `"action_control"` | Action button (`"capsule"`, `"icon"`, `"pill"`) with scale feedback (0.94) |
-| `WidgetToggleSwitch` | `"action_control"` | 38x22px toggle capsule with animated sliding circular knob |
-| `WidgetScrubberSlider` | `"action_control"` | Continuous slider/scrubber with drag & wheel stepping (`preventStealing: true`) |
-| `WidgetListRow` | `"list_card"` | Compact list row (icon + title + subtitle + accessory metric) with hover state |
-| `WidgetStatusCard` | `"list_card"` | Grouped card container (`StyleTokens.module`, radius 24px) with status indicator |
-| `WidgetDropTarget` | `"list_card"` | File drop target integrating with Qt `DropArea` and `FileShelf` |
+| `WidgetActionButton` | `"action_control"` | Action button (`"capsule"`, `"icon"`, `"pill"`) with micro-physics hover/press |
+| `WidgetScrubberSlider` | `"scrubber_slider"` | Continuous slider/scrubber with drag & wheel stepping (`preventStealing: true`) |
+| `WidgetListView` | `"list_view"` | Scrollable list container with Wayland wheel isolation and built-in empty/loading state |
+| `WidgetListRow` | `"list_row"` | List row with fast string props OR composable slots (`leadingContent`, `bodyContent`, `hoverActions`) |
+| `WidgetStatusCard` | `"status_card"` | Grouped card container (`StyleTokens.module`, radius 24px) with flexible header/body |
 | `WidgetCanvasSlot` | `"freeform_slot"`| Escape hatch for custom 2D canvas drawing (tablet handwriting, custom shaders) |
-| `WidgetNoctaliaBridge` | `"noctalia_ipc"` | Subprocess runner for `noctalia msg <subcmd>` commands and status polling |
-
 ---
 
 ## Step-by-Step Creation Workflow
@@ -83,11 +80,6 @@ Create `qml/widgets/<widget_id>/manifest.json`:
   "icon": "󰀀",
   "supportedSizes": ["full", "minimum", "circle"],
   "defaultSlotSpan": 1,
-  "elements": [
-    "text_view",
-    "progress_bar",
-    "action_control"
-  ],
   "capabilities": [
     "dynamic_resize"
   ]
@@ -106,11 +98,12 @@ import "../components"
 Item {
     id: root
 
-    // ── Standard Widget Contract ─────────────────────────────────────────────
+    // ── Standard Widget Contract (Injected by WidgetSlot) ────────────────────
     property var widgetContext: null
     property int slotSpan: 1
     property bool isEditMode: false
-
+    property real baseSlotHeight: 138
+    property real maxAllowedExpansion: 76
     // ── Convenience Typography & Metrics ─────────────────────────────────────
     readonly property string iconFont: widgetContext ? widgetContext.iconFontFamily : "monospace"
     readonly property string textFont: widgetContext ? widgetContext.textFontFamily : "sans-serif"

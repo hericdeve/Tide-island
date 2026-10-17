@@ -2,12 +2,12 @@
   "id": "calendar",
   "name": "Calendar",
   "description": "Month date strip with synced Google Calendar events",
-  "icon": "󰸗",
-  "supportedSizes": ["full", "minimum", "circle"],
-  "defaultSlotSpan": 1,
-  "elements": [
-    "text_view",
-    "icon_glyph"
+  "icon": "\udb83\ude17",
+  "supportedSizes": [
+    "full",
+    "minimum",
+    "circle"
   ],
+  "defaultSlotSpan": 1,
   "capabilities": []
 }

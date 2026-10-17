@@ -2,17 +2,13 @@
   "id": "ai_agents",
   "name": "AI Agents",
   "description": "AI assistant companion monitoring Claude Code, OpenCode v2, and Antigravity CLI (agy)",
-  "icon": "󰚩",
-  "supportedSizes": ["full", "minimum", "circle"],
-  "defaultSlotSpan": 1,
-  "elements": [
-    "text_view",
-    "progress_bar",
-    "progress_ring",
-    "action_control",
-    "icon_glyph",
-    "search_bar"
+  "icon": "\udb81\udea9",
+  "supportedSizes": [
+    "full",
+    "minimum",
+    "circle"
   ],
+  "defaultSlotSpan": 1,
   "capabilities": [
     "dynamic_resize"
   ]

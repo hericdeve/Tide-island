@@ -12,12 +12,16 @@ Rectangle {
     property real inputHeight: 32
     property real radiusOverride: StyleTokens.radiusPrompt
     property bool autoFocus: false
+    property string submitLabel: ""
+    property string submitIcon: ""
+    property bool clearOnSubmit: false
     property var widgetContext: null
+
+    readonly property bool hasSubmitButton: submitLabel !== "" || submitIcon !== ""
 
     signal accepted(string query)
     signal cleared()
     signal textEdited(string newText)
-
     readonly property string iconFont: widgetContext ? widgetContext.iconFontFamily : "monospace"
     readonly property string textFont: widgetContext ? widgetContext.textFontFamily : "sans-serif"
     readonly property int bodyFontSize: widgetContext ? widgetContext.bodyFontSize : 16
@@ -43,60 +47,36 @@ Rectangle {
         color: StyleTokens.isDark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.65)
     }
 
-    Row {
-        anchors.fill: parent
+    function submit() {
+        if (inputField.text.trim().length > 0 || !clearOnSubmit) {
+            root.accepted(inputField.text);
+            if (clearOnSubmit) {
+                inputField.text = "";
+                root.cleared();
+                root.textEdited("");
+            }
+        }
+    }
+
+    WidgetIconGlyph {
+        id: leadIcon
+        anchors.left: parent.left
         anchors.leftMargin: 10
-        anchors.rightMargin: 8
-        spacing: 8
+        anchors.verticalCenter: parent.verticalCenter
+        glyph: root.icon
+        size: Math.round(13 * root.bodyFontSize / 16.0)
+        color: inputField.activeFocus ? StyleTokens.accent : StyleTokens.textTertiary
+        widgetContext: root.widgetContext
+    }
 
-        Text {
-            id: leadIcon
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.icon
-            font.family: root.iconFont
-            font.pixelSize: Math.round(13 * root.bodyFontSize / 16.0)
-            color: inputField.activeFocus ? StyleTokens.accent : StyleTokens.textTertiary
+    Row {
+        id: trailingControls
+        anchors.right: parent.right
+        anchors.rightMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 6
 
-            Behavior on color { ColorAnimation { duration: 120 } }
-        }
-
-        TextInput {
-            id: inputField
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, parent.width - leadIcon.width - (clearBtn.visible ? clearBtn.width : 0) - parent.spacing * 2)
-            font.family: root.textFont
-            font.pixelSize: Math.round(13 * root.bodyFontSize / 16.0)
-            color: StyleTokens.textPrimary
-            selectionColor: StyleTokens.accentSoft
-            selectedTextColor: StyleTokens.textPrimary
-            clip: true
-            verticalAlignment: TextInput.AlignVCenter
-
-            Text {
-                anchors.fill: parent
-                verticalAlignment: Text.AlignVCenter
-                text: root.placeholder
-                font: inputField.font
-                color: StyleTokens.textTertiary
-                visible: inputField.text.length === 0
-                elide: Text.ElideRight
-            }
-
-            onTextEdited: {
-                root.textEdited(inputField.text);
-            }
-
-            onAccepted: {
-                root.accepted(inputField.text);
-            }
-
-            Component.onCompleted: {
-                if (root.autoFocus)
-                    inputField.forceActiveFocus();
-            }
-        }
-
-        // macOS Circular Clear Button
+        // Clear button
         Item {
             id: clearBtn
             anchors.verticalCenter: parent.verticalCenter
@@ -120,13 +100,12 @@ Rectangle {
                 Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                 Behavior on color { ColorAnimation { duration: 100 } }
 
-                Text {
+                WidgetIconGlyph {
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -0.5
-                    text: "✕"
+                    glyph: "󰅖"
+                    size: 8
                     color: StyleTokens.isDark ? "#d1d1d6" : "#48484a"
-                    font.pixelSize: 7
-                    font.weight: Font.Bold
+                    widgetContext: root.widgetContext
                 }
             }
 
@@ -141,6 +120,59 @@ Rectangle {
                     root.textEdited("");
                 }
             }
+        }
+
+        // Optional submit action button
+        WidgetActionButton {
+            id: submitBtn
+            visible: root.hasSubmitButton
+            anchors.verticalCenter: parent.verticalCenter
+            variant: root.submitLabel !== "" ? "capsule" : "icon"
+            icon: root.submitIcon !== "" ? root.submitIcon : "󰄬"
+            label: root.submitLabel
+            buttonStyle: "primary"
+            height: Math.max(22, root.inputHeight - 8)
+            widgetContext: root.widgetContext
+            onClicked: root.submit()
+        }
+    }
+
+    TextInput {
+        id: inputField
+        anchors.left: leadIcon.right
+        anchors.leftMargin: 8
+        anchors.right: trailingControls.left
+        anchors.rightMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        font.family: root.textFont
+        font.pixelSize: Math.round(13 * root.bodyFontSize / 16.0)
+        color: StyleTokens.textPrimary
+        selectionColor: StyleTokens.accentSoft
+        selectedTextColor: StyleTokens.textPrimary
+        clip: true
+        verticalAlignment: TextInput.AlignVCenter
+
+        WidgetTextView {
+            anchors.fill: parent
+            verticalAlignment: Text.AlignVCenter
+            text: root.placeholder
+            role: "caption"
+            colorOverride: StyleTokens.textTertiary
+            visible: inputField.text.length === 0
+            widgetContext: root.widgetContext
+        }
+
+        onTextEdited: {
+            root.textEdited(inputField.text);
+        }
+
+        onAccepted: {
+            root.submit();
+        }
+
+        Component.onCompleted: {
+            if (root.autoFocus)
+                inputField.forceActiveFocus();
         }
     }
 }

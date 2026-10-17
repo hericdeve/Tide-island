@@ -70,18 +70,8 @@ Item {
         widgetContext: root.widgetContext
     }
 
-    readonly property real baseSlotHeight: {
-        const vertPadding = (UserConfig && UserConfig.notchExpandedPaddingVertical !== undefined)
-            ? UserConfig.notchExpandedPaddingVertical * 2 : 12;
-        return Math.max(120, (UserConfig ? UserConfig.notchOpenHeight : 190) - (24 + vertPadding + 5));
-    }
-
-    readonly property real maxAllowedExpansion: {
-        const maxPct = (UserConfig && UserConfig.dynamicResizeEnabledFull !== false && UserConfig.dynamicResizeMaxPctFull !== undefined)
-            ? UserConfig.dynamicResizeMaxPctFull : 40;
-        return Math.round((UserConfig ? UserConfig.notchOpenHeight : 190) * (maxPct / 100.0));
-    }
-
+    property real baseSlotHeight: 138
+    property real maxAllowedExpansion: 76
     readonly property real requestedContentWidth: {
         if (root.slotSpan <= 1) {
             return 360;

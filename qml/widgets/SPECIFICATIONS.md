@@ -182,54 +182,42 @@ import "../components"
 
 ---
 
-### Element 6: Action Controls (`WidgetActionButton.qml`, `WidgetToggleSwitch.qml`, `WidgetScrubberSlider.qml`)
-- **Components**: `WidgetActionButton`, `WidgetToggleSwitch`, `WidgetScrubberSlider`
+### Element 6: Action Controls (`WidgetActionButton.qml`, `WidgetScrubberSlider.qml`)
+- **Components**: `WidgetActionButton`, `WidgetScrubberSlider`
 - **Manifest Tag**: `"action_control"`
 - **Rules**: Restricted strictly to `Full.qml`. Must never be used in `Minimum.qml` or `Circle.qml`.
 - **Button (`WidgetActionButton`)**:
   - Variants: `"capsule"` (pill with icon + label), `"icon"` (28x28px square), `"pill"` (compact text).
   - Styles: `"primary"` (background `StyleTokens.accent`, foreground `StyleTokens.textOnAccent`), `"secondary"` (background `StyleTokens.buttonFill`, foreground `StyleTokens.textOnButtonFill`), `"ghost"`, `"danger"` (background `StyleTokens.danger`, foreground `StyleTokens.textOnError`).
-  - Press feedback: Micro-interaction scale shrink to 0.94 with `StyleTokens.durationFast` (120ms).
+  - Press feedback: Micro-interaction scale shrink to 0.96 on press, buoyant lift to 1.025 on hover with `StyleTokens.durationFast`.
   - **Usable Space & Geometry Rules**:
     - When placed in `Full.qml` toolbars or rows, buttons must declare explicit `width: buttonSize` and `height: buttonSize` matching the toolbar's height.
     - Corner radius automatically clamps to `Math.min(height / 2, radiusOverride)` to prevent distortion when scaled down.
     - Icon font size automatically scales to button height (`Math.min(Math.round(root.height * 0.52), ...)`).
-    - Rows of action buttons must center or space within the usable space, using responsive tiered modes (`compactMode`, `ultraCompactMode`) and dynamic spacing to ensure they never overflow available width or clip against container edges.
-- **Toggle (`WidgetToggleSwitch`)**:
-  - 38x22px capsule, 18px sliding circular white knob, `StyleTokens.success` when checked.
-  - Signal: `toggled(bool checked)`.
 - **Scrubber / Slider (`WidgetScrubberSlider`)**:
   - `value` (0.0 to 1.0), drag gesture with `preventStealing: true`, vertical mouse wheel adjustment with `WheelHandler`.
 
 ---
 
-### Element 7: Lists & Status Cards (`WidgetListRow.qml`, `WidgetStatusCard.qml`, `WidgetDropTarget.qml`)
-- **Components**: `WidgetListRow`, `WidgetStatusCard`, `WidgetDropTarget`
-- **Manifest Tag**: `"list_card"`
+### Element 7: Lists & Status Cards (`WidgetListView.qml`, `WidgetListRow.qml`, `WidgetStatusCard.qml`)
+- **Components**: `WidgetListView`, `WidgetListRow`, `WidgetStatusCard`
+- **Manifest Tag**: `"list_row"`, `"list_view"`, `"status_card"`
+- **Scrollable List Container (`WidgetListView`)**:
+  - Standardized scrollable list wrapper with Wayland touchpad `pixelDelta.y` + mouse `angleDelta.y` wheel isolation (preventing vertical list scrolling from triggering horizontal notch page switches).
+  - Built-in zero-state empty view (`emptyTitle`, `emptySubtitle`, `emptyIcon`) and loading spinner (`loading: bool`).
 - **List Row (`WidgetListRow`)**:
-  - Left icon + Center Column (Title + Subtitle) + Right accessory (metric or chevron).
-  - Hover background feedback: `StyleTokens.moduleHover`, `StyleTokens.radiusButton`.
+  - Fast string properties (`icon`, `title`, `subtitle`, `accessoryText`, `showChevron`) for simple items.
+  - Composable slots for rich items: `leadingContent` (checkbox, status indicator), `default property alias bodyContent` (custom middle items), and `hoverActions` (action buttons that automatically fade in on row hover).
 - **Status Card (`WidgetStatusCard`)**:
   - `StyleTokens.module` container with 1px `StyleTokens.track` outline and `StyleTokens.radiusModule` (24px).
-  - Header with icon, title, status dot, and optional action button.
-- **Drop Target (`WidgetDropTarget`)**:
-  - `DropArea` accepting `text/uri-list`, `text/plain`, `application/x-tide-file`.
-  - Active hover drag pulses border with `StyleTokens.accent`.
-  - Optional `autoAddToShelf: true` automatically integrates with `FileShelf.addUrls()`.
+  - Flexible header with icon, title, status dot, and optional action button. If no header properties are set, the card behaves as a borderless full-body container via `content` alias.
 
 ---
 
 ### Element 8: Free-Form / Custom Element (`WidgetCanvasSlot.qml`)
 - **Component**: `WidgetCanvasSlot`
 - **Manifest Tag**: `"freeform_slot"`
-- **Role**: Safe escape hatch for widgets requiring arbitrary custom 2D canvas drawing (drawing tablet companion, waveform visualizer, game board) while guaranteeing token integration and viewport isolation.
-- **Guardrails**:
-  - Strict slot boundary clipping (`clip: true`).
-  - Gesture isolation: `preventStealing: true` prevents parent island page drag handlers from interrupting drawing.
-  - Automatically hooks into `StyleTokens.themeChanged` to call `requestPaint()`.
-  - Exposes `requestedContentWidth` and `requestedContentHeight`.
-
----
+- **Role**: Safe escape hatch for widgets requiring arbitrary custom 2D canvas drawing while guaranteeing token integration and viewport isolation.
 
 ## 3. Usable Space & Dynamic Notch Expansion Architecture
 
@@ -303,12 +291,13 @@ The strict adherence to usable space **does not mean content must be cramped or 
 3. **Compute `requestedContentHeight`**:
    Compare the measured height against the baseline slot height and request the exact expansion needed:
    ```qml
-   readonly property real baseSlotHeight: Math.max(120, (UserConfig.notchOpenHeight || 190) - 52)
+   property real baseSlotHeight: 138
+   property real maxAllowedExpansion: 76
    readonly property real requestedContentHeight: {
        const textH = bodyText.measuredHeight;
        const restingTextH = 40; // Height allocated in standard resting state
        if (textH > restingTextH) {
-           const extraH = Math.min(180, textH - restingTextH);
+           const extraH = Math.min(maxAllowedExpansion, textH - restingTextH);
            return baseSlotHeight + extraH;
        }
        return 0; // 0 reverts to standard slot height
@@ -324,48 +313,11 @@ The strict adherence to usable space **does not mean content must be cramped or 
 
 ---
 
-## 4. Noctalia IPC Integration (`WidgetNoctaliaBridge.qml`)
-
-Widgets communicate with the host desktop environment via `noctalia msg`.
-
-```qml
-import "../components"
-
-WidgetNoctaliaBridge {
-    id: noctalia
-    autoPollStatus: true
-    pollInterval: 5000
-
-    onStatusUpdated: function(status) {
-        console.log("Noctalia status:", status.volume, status.wifi);
-    }
-
-    onFallbackRequested: function(feature) {
-        // Fallback to standard CLI tools if daemon is offline
-    }
-}
-
-// Triggering commands:
-WidgetActionButton {
-    icon: "󰤨"
-    label: "Toggle WiFi"
-    onClicked: noctalia.send("wifi-toggle")
-}
-```
-
-### Common `noctalia msg` Subcommands
-- Audio: `volume-set <0-100>`, `volume-up`, `volume-down`, `volume-mute`, `mic-mute`.
-- Connectivity: `wifi-status`, `wifi-toggle`, `wifi-enable`, `wifi-disable`, `bluetooth-status`, `bluetooth-toggle`.
-- Display & Power: `brightness-set <0-100>`, `nightlight-toggle`, `caffeine-toggle`, `power-set <profile>`.
-- Desktop & Shell: `wallpaper-set <path>`, `wallpaper-random`, `notification-dnd-toggle`, `status` (emits full system state as JSON).
-
----
-
-## 5. Cross-View Mode Matrix
+## 4. Cross-View Mode Matrix
 
 | Element | Full View (`Full.qml`) | Minimum View (`Minimum.qml`) | Circle View (`Circle.qml`) |
 |---|---|---|---|
-| **Search Input** | Full TextInput + Clear button | Read-only query pill or icon | Search complication glyph (`"󰍉"`) |
+| **Search Input** | Full TextInput + Clear + Submit | Read-only query pill or icon | Search complication glyph (`"󰍉"`) |
 | **Text View** | Multi-line wrap or auto-marquee | 1-line right-elided text | Center metric / value |
 | **Timer / Clock** | Full digital timer + buttons | Compact `"MM:SS"` pill | Radial progress arc + time |
 | **Progress Bar/Ring** | Full linear bar with fill | 3px mini track or badge | Single or 3-ring concentric arc |
@@ -376,9 +328,9 @@ WidgetActionButton {
 
 ---
 
-## 6. Declarative Manifest Schema (`manifest.json`)
+## 5. Declarative Manifest Schema (`manifest.json`)
 
-Each widget's `manifest.json` defines its identity, view modes, and element composition:
+Each widget's `manifest.json` defines its identity and view modes (standard components are inferred automatically):
 
 ```json
 {
@@ -388,13 +340,6 @@ Each widget's `manifest.json` defines its identity, view modes, and element comp
   "icon": "󰎚",
   "supportedSizes": ["full", "minimum", "circle"],
   "defaultSlotSpan": 2,
-  "elements": [
-    "search_bar",
-    "text_view",
-    "action_control",
-    "list_card",
-    "icon_glyph"
-  ],
   "capabilities": [
     "file_shelf",
     "dynamic_resize"
@@ -402,25 +347,9 @@ Each widget's `manifest.json` defines its identity, view modes, and element comp
 }
 ```
 
-### Supported Element Tags for Manifest
-- `"search_bar"`
-- `"text_view"`
-- `"timer_clock"`
-- `"progress_bar"`
-- `"progress_ring"`
-- `"icon_glyph"`
-- `"action_control"`
-- `"toggle_switch"`
-- `"scrubber_slider"`
-- `"list_row"`
-- `"status_card"`
-- `"drop_target"`
-- `"freeform_slot"`
-- `"noctalia_ipc"`
-
 ---
 
-## 7. Blueprints for Future Planned Widgets
+## 6. Blueprints for Future Planned Widgets
 
 1. **Obsidian Companion**:
    - `Full.qml`: `WidgetSearchInput` for note search + `WidgetTextView` (daily prompt) + `WidgetActionButton` ("Quick Capture") + `WidgetDropTarget` (attach images/links to daily note).

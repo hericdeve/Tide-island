@@ -19,12 +19,8 @@ Item {
     readonly property int iconFontSize: widgetContext ? widgetContext.iconFontSize : 18
 
     // ── Dynamic Resize Protocol ──────────────────────────────────────────────
-    readonly property real maxAllowedExpansion: {
-        const maxPct = (UserConfig && UserConfig.dynamicResizeEnabledFull !== false && UserConfig.dynamicResizeMaxPctFull !== undefined)
-            ? UserConfig.dynamicResizeMaxPctFull : 40;
-        return Math.round((UserConfig ? UserConfig.notchOpenHeight : 190) * (maxPct / 100.0));
-    }
-    readonly property real baseSlotHeight: Math.max(140, (UserConfig ? UserConfig.notchOpenHeight : 190) - 52)
+    property real maxAllowedExpansion: 76
+    property real baseSlotHeight: 138
     readonly property real requestedContentHeight: {
         if (root.inspectionOpen) {
             // Task detail modal natural requirement
@@ -318,71 +314,26 @@ Item {
         }
 
         // ── Inline Quick Add Bar (When Expanded) ──────────────────────────────
-        Rectangle {
+        WidgetSearchInput {
             id: quickAddBar
             width: parent.width
-            height: 34
-            radius: StyleTokens.radiusPrompt
-            color: StyleTokens.input
-            border.width: 1.0
-            border.color: quickAddTextInput.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
+            inputHeight: 34
             visible: root.quickAddExpanded
             opacity: root.quickAddExpanded ? 1.0 : 0.0
             clip: true
-
-            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-            Row {
-                anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 6
-                spacing: 8
-
-                WidgetIconGlyph {
-                    anchors.verticalCenter: parent.verticalCenter
-                    glyph: "󰐕"
-                    size: 14
-                    color: StyleTokens.accent
-                    widgetContext: root.widgetContext
-                }
-
-                TextInput {
-                    id: quickAddTextInput
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 120
-                    font.family: root.textFontFamily
-                    font.pixelSize: Math.round(13 * root.bodyFontSize / 16.0)
-                    color: StyleTokens.textPrimary
-                    text: root.quickAddInput
-                    onTextChanged: root.quickAddInput = text
-                    onAccepted: quickSubmitBtn.clicked()
-
-                    WidgetTextView {
-                        anchors.fill: parent
-                        role: "caption"
-                        text: "Add task (e.g. 'Review PR tomorrow p1 #Dev @GCal')"
-                        colorOverride: StyleTokens.textTertiary
-                        visible: quickAddTextInput.text.length === 0
-                        widgetContext: root.widgetContext
-                    }
-                }
-
-                WidgetActionButton {
-                    id: quickSubmitBtn
-                    anchors.verticalCenter: parent.verticalCenter
-                    variant: "capsule"
-                    icon: "󰄬"
-                    label: "Add"
-                    buttonStyle: "primary"
-                    widgetContext: root.widgetContext
-                    onClicked: {
-                        if (root.quickAddInput.trim().length > 0) {
-                            TodoistBackend.quickAdd(root.quickAddInput.trim());
-                            root.quickAddInput = "";
-                            root.quickAddExpanded = false;
-                        }
-                    }
+            placeholder: "Add task (e.g. 'Review PR tomorrow p1 #Dev @GCal')"
+            icon: "󰐕"
+            submitLabel: "Add"
+            submitIcon: "󰄬"
+            clearOnSubmit: true
+            widgetContext: root.widgetContext
+            onAccepted: (query) => {
+                if (query.trim().length > 0) {
+                    TodoistBackend.quickAdd(query.trim());
+                    root.quickAddExpanded = false;
                 }
             }
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         }
 
         // ── Main Content Container ────────────────────────────────────────────
@@ -456,26 +407,19 @@ Item {
             }
 
             // ── 3. Task List View ─────────────────────────────────────────────
-            ListView {
+            WidgetListView {
                 id: taskListView
                 anchors.fill: parent
                 visible: root.activeTab !== "stats" && root.activeTab !== "projects"
                 model: root.filteredTasks
                 spacing: 4
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
+                loading: TodoistBackend.loading
+                emptyIcon: "󰄬"
+                emptyIconColor: StyleTokens.success
+                emptyTitle: root.activeTab === "completed" ? "No completed tasks yet" : "All Clear!"
+                emptySubtitle: root.activeTab === "completed" ? "Tasks you complete will appear here" : "No tasks due. Enjoy your time!"
+                widgetContext: root.widgetContext
 
-                WheelHandler {
-                    target: taskListView
-                    onWheel: (event) => {
-                        const delta = event.angleDelta.y;
-                        if (delta > 0) {
-                            taskListView.flick(0, 300);
-                        } else if (delta < 0) {
-                            taskListView.flick(0, -300);
-                        }
-                    }
-                }
                 delegate: TaskRow {
                     width: taskListView.width
                     taskData: modelData
@@ -492,43 +436,6 @@ Item {
                     }
                     onDeleteClicked: function(taskId) {
                         TodoistBackend.deleteTask(taskId);
-                    }
-                }
-
-                // Empty Zero-State
-                Item {
-                    anchors.centerIn: parent
-                    width: 240
-                    height: 90
-                    visible: root.filteredTasks.length === 0 && !TodoistBackend.loading
-
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 4
-
-                        WidgetIconGlyph {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            glyph: "󰄬"
-                            size: 26
-                            color: StyleTokens.success
-                            widgetContext: root.widgetContext
-                        }
-
-                        WidgetTextView {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            role: "title"
-                            text: root.activeTab === "completed" ? "No completed tasks yet" : "All Clear!"
-                            colorOverride: StyleTokens.textPrimary
-                            widgetContext: root.widgetContext
-                        }
-
-                        WidgetTextView {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            role: "caption"
-                            text: root.activeTab === "completed" ? "Tasks you complete will appear here" : "No tasks due. Enjoy your time!"
-                            colorOverride: StyleTokens.textSecondary
-                            widgetContext: root.widgetContext
-                        }
                     }
                 }
             }

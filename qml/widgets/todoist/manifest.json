@@ -2,18 +2,13 @@
   "id": "todoist",
   "name": "Todoist",
   "description": "Full-featured Todoist client with natural language quick add, priority filters, project views, comments, and karma stats",
-  "icon": "󰄲",
-  "supportedSizes": ["full", "minimum", "circle"],
-  "defaultSlotSpan": 2,
-  "elements": [
-    "text_view",
-    "icon_glyph",
-    "action_control",
-    "search_bar",
-    "progress_bar",
-    "progress_ring",
-    "list_card"
+  "icon": "\udb80\udd32",
+  "supportedSizes": [
+    "full",
+    "minimum",
+    "circle"
   ],
+  "defaultSlotSpan": 2,
   "capabilities": [
     "dynamic_resize"
   ]

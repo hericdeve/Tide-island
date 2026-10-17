@@ -2,15 +2,14 @@
   "id": "timer",
   "name": "Timer & Stopwatch",
   "description": "A focused countdown timer and stopwatch with ambient progress views.",
-  "icon": "󰔛",
-  "supportedSizes": ["full", "minimum", "circle"],
-  "defaultSlotSpan": 1,
-  "elements": [
-    "timer_clock",
-    "progress_ring",
-    "action_control",
-    "text_view",
-    "icon_glyph"
+  "icon": "\udb81\udd1b",
+  "supportedSizes": [
+    "full",
+    "minimum",
+    "circle"
   ],
-  "capabilities": ["dynamic_resize"]
+  "defaultSlotSpan": 1,
+  "capabilities": [
+    "dynamic_resize"
+  ]
 }

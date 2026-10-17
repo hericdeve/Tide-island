@@ -20,13 +20,11 @@ STANDARD_ELEMENTS = {
     "progress_ring": "WidgetProgressRing",
     "icon_glyph": "WidgetIconGlyph",
     "action_control": "WidgetActionButton",
-    "toggle_switch": "WidgetToggleSwitch",
     "scrubber_slider": "WidgetScrubberSlider",
+    "list_view": "WidgetListView",
     "list_row": "WidgetListRow",
     "status_card": "WidgetStatusCard",
-    "drop_target": "WidgetDropTarget",
     "freeform_slot": "WidgetCanvasSlot",
-    "noctalia_ipc": "WidgetNoctaliaBridge",
 }
 
 INTERACTIVE_PATTERNS = [
@@ -186,18 +184,19 @@ def audit_widget(widget_dir: Path) -> list:
     if implements_dynamic_resize and "dynamic_resize" not in capabilities:
         issues.append("Implements dynamic requestedContentHeight/Width but missing 'dynamic_resize' in manifest.json capabilities")
 
-    # Check element taxonomy: ensure all standardized components used in QML are declared in manifest
-    declared_elements = set(manifest.get("elements", []))
-    used_elements = set()
-    for qml_file in widget_dir.glob("*.qml"):
-        content = qml_file.read_text(encoding="utf-8", errors="ignore")
-        for elem_tag, comp_name in STANDARD_ELEMENTS.items():
-            if re.search(r"\b" + comp_name + r"\b", content):
-                used_elements.add(elem_tag)
-    undeclared = used_elements - declared_elements
-    if undeclared:
-        issues.append(f"Uses standardized component(s) without declaring in manifest.json elements: {', '.join(sorted(undeclared))}")
+    # Verify registry and view-mode file parity
+    repo_root = widget_dir.parent.parent.parent
+    registry_path = repo_root / "qml" / "widgets" / "WidgetRegistry.qml"
+    if registry_path.is_file():
+        registry_content = registry_path.read_text(encoding="utf-8", errors="ignore")
+        wid = manifest.get("id", widget_dir.name)
+        if not re.search(r'\bid:\s*"' + re.escape(wid) + r'"', registry_content):
+            issues.append(f"Widget '{wid}' is not registered in WidgetRegistry.qml catalog")
 
+    for size in manifest.get("supportedSizes", []):
+        size_file = {"full": "Full.qml", "minimum": "Minimum.qml", "circle": "Circle.qml"}.get(size)
+        if size_file and not (widget_dir / size_file).is_file():
+            issues.append(f"manifest declares supportedSize '{size}' but {size_file} is missing on disk")
     # Check context safety in all files
     for qml_file in widget_dir.glob("*.qml"):
         content = qml_file.read_text(encoding="utf-8", errors="ignore")

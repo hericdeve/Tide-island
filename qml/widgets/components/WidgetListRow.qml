@@ -13,95 +13,31 @@ Rectangle {
     property bool selected: false
     property var widgetContext: null
 
+    property alias leadingContent: leadingSlot.data
+    default property alias bodyContent: customBodySlot.data
+    property alias hoverActions: hoverActionsRow.data
+    property alias trailingContent: trailingSlot.data
+
+    readonly property bool hasCustomBody: customBodySlot.children.length > 0
+    readonly property bool hasCustomLeading: leadingSlot.children.length > 0
+    readonly property bool hasHoverActions: hoverActionsRow.children.length > 0
+    readonly property bool isHovered: mouseArea.containsMouse
+
     signal clicked()
 
-    readonly property string iconFont: widgetContext ? widgetContext.iconFontFamily : "monospace"
-    readonly property string textFont: widgetContext ? widgetContext.textFontFamily : "sans-serif"
-    readonly property int bodyFontSize: widgetContext ? widgetContext.bodyFontSize : 16
-
-    height: subtitle.length > 0 ? 42 : 32
+    implicitHeight: subtitle.length > 0 ? 42 : 36
+    height: implicitHeight
     radius: StyleTokens.radiusButton
     color: {
         if (selected) return StyleTokens.cardFillActive;
-        if (mouseArea.containsMouse) return StyleTokens.moduleHover;
+        if (isHovered) return StyleTokens.cardFillHover;
         return StyleTokens.transparent;
     }
+    border.width: isHovered ? 1.0 : 0.0
+    border.color: StyleTokens.inputBorder
 
-    Behavior on color {
-        ColorAnimation { duration: StyleTokens.durationFast }
-    }
-
-    Row {
-        anchors.fill: parent
-        anchors.leftMargin: 8
-        anchors.rightMargin: 8
-        spacing: 8
-
-        // Leading Icon
-        Text {
-            id: leadIcon
-            visible: root.icon.length > 0
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.icon
-            font.family: root.iconFont
-            font.pixelSize: Math.round(14 * root.bodyFontSize / 16.0)
-            color: root.selected ? StyleTokens.accent : StyleTokens.textSecondary
-        }
-
-        // Center Content (Title + Subtitle)
-        Column {
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, parent.width - (leadIcon.visible ? leadIcon.width + parent.spacing : 0)
-                                    - (accessoryArea.visible ? accessoryArea.width + parent.spacing : 0))
-            spacing: 2
-
-            Text {
-                width: parent.width
-                text: root.title
-                font.family: root.textFont
-                font.pixelSize: Math.round(12 * root.bodyFontSize / 16.0)
-                font.weight: Font.Medium
-                color: root.selected ? StyleTokens.textPrimaryBright : StyleTokens.textPrimary
-                elide: Text.ElideRight
-            }
-
-            Text {
-                visible: root.subtitle.length > 0
-                width: parent.width
-                text: root.subtitle
-                font.family: root.textFont
-                font.pixelSize: Math.round(10 * root.bodyFontSize / 16.0)
-                color: StyleTokens.textTertiary
-                elide: Text.ElideRight
-            }
-        }
-
-        // Right Accessory Area
-        Row {
-            id: accessoryArea
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
-            visible: root.accessoryText.length > 0 || root.showChevron
-
-            Text {
-                visible: root.accessoryText.length > 0
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.accessoryText
-                font.family: root.textFont
-                font.pixelSize: Math.round(11 * root.bodyFontSize / 16.0)
-                color: StyleTokens.textSecondary
-            }
-
-            Text {
-                visible: root.showChevron
-                anchors.verticalCenter: parent.verticalCenter
-                text: "󰅂"
-                font.family: root.iconFont
-                font.pixelSize: 12
-                color: StyleTokens.textTertiary
-            }
-        }
-    }
+    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on border.width { NumberAnimation { duration: 120 } }
 
     MouseArea {
         id: mouseArea
@@ -111,5 +47,123 @@ Rectangle {
         cursorShape: root.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
         preventStealing: true
         onClicked: root.clicked()
+    }
+
+    Item {
+        anchors.fill: parent
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+
+        // 1. Leading Area: Custom Leading Slot OR Standard Leading Icon
+        Item {
+            id: leadingSlot
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.hasCustomLeading ? childrenRect.width : (leadIcon.visible ? leadIcon.width : 0)
+            height: parent.height
+
+            WidgetIconGlyph {
+                id: leadIcon
+                visible: !root.hasCustomLeading && root.icon.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: root.icon
+                size: 14
+                color: root.selected ? StyleTokens.accent : StyleTokens.textSecondary
+                widgetContext: root.widgetContext
+            }
+        }
+
+        // 2. Trailing Area: Hover Actions + Trailing Content + Accessory Text + Chevron
+        Row {
+            id: trailingRow
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+
+            // Hover action buttons (fade in on hover)
+            Row {
+                id: hoverActionsRow
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                visible: root.hasHoverActions && opacity > 0.001
+                opacity: root.isHovered ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 140 } }
+            }
+
+            // Always visible trailing custom slot
+            Item {
+                id: trailingSlot
+                anchors.verticalCenter: parent.verticalCenter
+                width: childrenRect.width
+                height: childrenRect.height
+            }
+
+            // Accessory text
+            WidgetTextView {
+                id: accessoryLabel
+                visible: root.accessoryText.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                role: "caption"
+                text: root.accessoryText
+                colorOverride: StyleTokens.textSecondary
+                widgetContext: root.widgetContext
+            }
+
+            // Chevron
+            WidgetIconGlyph {
+                id: chevronIcon
+                visible: root.showChevron
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "󰅂"
+                size: 12
+                color: StyleTokens.textTertiary
+                widgetContext: root.widgetContext
+            }
+        }
+
+        // 3. Middle Area: Custom Body Slot OR Standard (Title + Subtitle)
+        Item {
+            id: middleContainer
+            anchors.left: leadingSlot.right
+            anchors.leftMargin: (leadingSlot.width > 0) ? 8 : 0
+            anchors.right: trailingRow.left
+            anchors.rightMargin: (trailingRow.width > 0) ? 6 : 0
+            anchors.verticalCenter: parent.verticalCenter
+            height: parent.height
+            clip: true
+
+            Item {
+                id: customBodySlot
+                anchors.fill: parent
+                visible: root.hasCustomBody
+            }
+
+            Column {
+                id: standardBody
+                visible: !root.hasCustomBody
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                spacing: 2
+
+                WidgetTextView {
+                    width: parent.width
+                    text: root.title
+                    role: "body"
+                    colorOverride: root.selected ? StyleTokens.textPrimaryBright : StyleTokens.textPrimary
+                    overflowMode: "elide"
+                    widgetContext: root.widgetContext
+                }
+
+                WidgetTextView {
+                    visible: root.subtitle.length > 0
+                    width: parent.width
+                    text: root.subtitle
+                    role: "caption"
+                    colorOverride: StyleTokens.textTertiary
+                    overflowMode: "elide"
+                    widgetContext: root.widgetContext
+                }
+            }
+        }
     }
 }
