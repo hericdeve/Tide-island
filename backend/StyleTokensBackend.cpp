@@ -362,10 +362,10 @@ StyleTokensBackend::ThemePalette StyleTokensBackend::makeNoctaliaPalette(const Q
     QColor neutralActive;
     if (darkTheme) {
         neutralHover = isDarkColor(hover) ? hover : surfaceVariant.lighter(115);
-        neutralActive = isDarkColor(hover) ? hover.lighter(115) : surfaceVariant.lighter(125);
+        neutralActive = surfaceVariant.lighter(125);
     } else {
         neutralHover = !isDarkColor(hover) ? hover : surfaceVariant.darker(106);
-        neutralActive = !isDarkColor(hover) ? hover.darker(108) : surfaceVariant.darker(110);
+        neutralActive = surfaceVariant.darker(110);
     }
 
     p.panel = background;

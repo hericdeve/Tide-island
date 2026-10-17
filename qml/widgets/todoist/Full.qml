@@ -105,6 +105,9 @@ Item {
         anchors.fill: parent
         anchors.margins: 8
         spacing: 6
+        visible: opacity > 0.001
+        opacity: root.inspectionOpen ? 0.0 : 1.0
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         enabled: !root.inspectionOpen
 
         // ── Top Header Navigation Bar ─────────────────────────────────────────
@@ -443,29 +446,11 @@ Item {
         }
     }
 
-    // ── Task Inspection Drawer Modal Overlay ─────────────────────────────
-    Rectangle {
-        id: modalBackdrop
-        anchors.fill: parent
-        z: 40
-        visible: opacity > 0.001
-        opacity: root.inspectionOpen ? 1.0 : 0.0
-        color: Qt.rgba(0, 0, 0, 0.45)
-
-        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            preventStealing: true
-            onWheel: function(wheel) { wheel.accepted = true; }
-            onClicked: TodoistBackend.closeInspection()
-        }
-    }
-
+    // ── Task Inspection Drawer ───────────────────────────────────────────
     TaskDetailDrawer {
         id: detailDrawer
         anchors.fill: parent
-        anchors.margins: 4
+        anchors.margins: 8
         z: 50
         visible: opacity > 0.001
         opacity: root.inspectionOpen ? 1.0 : 0.0
@@ -484,15 +469,12 @@ Item {
         }
         onDeleteRequested: function(taskId) {
             TodoistBackend.deleteTask(taskId);
+            TodoistBackend.closeInspection();
         }
         onAddCommentRequested: function(taskId, text) {
             TodoistBackend.addComment(taskId, text);
         }
-        onOpenBrowserRequested: function(taskId) {
-            TodoistBackend.openInBrowser(taskId);
-        }
     }
-
     // ── Floating Undo Toast Banner ────────────────────────────────────────────
     Rectangle {
         id: undoToast
