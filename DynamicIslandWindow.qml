@@ -1316,70 +1316,11 @@ PanelWindow {
         property bool contentRevealed: false
         property bool closedContentRevealed: true
 
-        // --- Morph-locked content choreography ---
-        // Content opacity/scale are pure functions of capsuleMorph.transitionProgress
-        // (0 → 1 geometric progress of the current expand/collapse/switch), so the
-        // reveal stays frame-locked to the border instead of drifting on timers.
-        // Outgoing content clears before incoming content starts (no double exposure).
-        readonly property real morphProgress: capsuleMorph.transitionProgress
-        readonly property real expandedRevealStart: 0.35
-        readonly property real outgoingFadeEnd: 0.22
         property string outgoingContentState: ""
-        property real outgoingContentStartOpacity: 1.0
-
-        function smoothRamp(edge0, edge1, x) {
-            const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-            return t * t * (3 - 2 * t);
-        }
-
-        readonly property real incomingContentReveal: smoothRamp(expandedRevealStart, 1.0, morphProgress)
-        readonly property real outgoingContentOpacity: outgoingContentStartOpacity * (1.0 - smoothRamp(0.0, outgoingFadeEnd, morphProgress))
-        readonly property real closedContentReveal: smoothRamp(0.45, 1.0, morphProgress)
-        // True from the start of an expanded → closed collapse until the capsule settles.
-        property bool collapseInFlight: false
-        // Opacity the closed content had when the current collapse began (non-zero
-        // when a collapse interrupts an expand), so the fade-in resumes instead of
-        // dropping to 0 first.
-        property real closedIncomingStartOpacity: 0.0
-        // Closed state being left by an in-flight closed → expanded morph. Its
-        // content fades out over the first part of the morph, like expanded panels.
-        property string closedOutgoingState: ""
-        property real closedOutgoingStartOpacity: 1.0
-        readonly property real closedOutgoingOpacity: closedOutgoingStartOpacity * (1.0 - smoothRamp(0.0, outgoingFadeEnd, morphProgress))
-        // Overshoot is reserved for opening from a closed state; panel swaps,
-        // page resizes and closed-state width changes settle without bounce.
-        property bool expandBounce: false
-        readonly property real closedContentFactor: collapseInFlight
-            ? closedIncomingStartOpacity + (1.0 - closedIncomingStartOpacity) * closedContentReveal
-            : 1.0
-
-        // Opacity for a closed-state layer. `restingOpacity` is what the layer shows
-        // at rest; `visibleStates` lists the closed states the layer is shown in.
-        function closedLayerOpacity(restingOpacity, visibleStates) {
-            if (closedOutgoingState !== "" && visibleStates.indexOf(closedOutgoingState) >= 0)
-                return closedOutgoingOpacity;
-            return restingOpacity;
-        }
-        readonly property bool closedLayerMorphDriven: collapseInFlight || closedOutgoingState !== ""
-
-        function expandedContentOpacity(layerVisible, stateName) {
-            if (layerVisible)
-                return incomingContentReveal;
-            return stateName === outgoingContentState ? outgoingContentOpacity : 0.0;
-        }
-
-        // Keeps a layer mounted while it fades out. previousIslandState still names
-        // the old state until onIslandStateChanged finishes, which closes the gap
-        // before outgoingContentState is assigned (avoids an unload/reload blip).
         function isContentOutgoing(stateName) {
-            return outgoingContentState === stateName
+            return (outgoingContentState === stateName && (mainCapsule.isMorphing || overlayUnloadGraceTimer.running))
                 || (previousIslandState === stateName && islandState !== stateName);
         }
-
-        function expandedContentScale(layerVisible) {
-            return layerVisible ? 0.94 + 0.06 * incomingContentReveal : 1.0;
-        }
-
         readonly property bool isExpandedState: islandState === "expanded"
             || islandState === "bluetooth_expanded"
             || islandState === "control_center"
@@ -1425,7 +1366,7 @@ PanelWindow {
             // is done.
             running: expandedPlayerLoader.warm && nextIndex < queue.length
             onTriggered: {
-                if (capsuleMorph.running || !islandContainer.isClosedState || root.overviewVisible)
+                if (mainCapsule.isMorphing || !islandContainer.isClosedState || root.overviewVisible)
                     return;
                 while (nextIndex < queue.length) {
                     const loader = queue[nextIndex++];
@@ -1444,10 +1385,6 @@ PanelWindow {
 
         function handleMorphSettled() {
             outgoingContentState = "";
-            collapseInFlight = false;
-            closedIncomingStartOpacity = 0.0;
-            closedOutgoingState = "";
-            expandBounce = false;
             if (isExpandedState) {
                 contentRevealed = true;
                 closedContentRevealed = false;
@@ -1462,67 +1399,16 @@ PanelWindow {
         }
 
         onIslandStateChanged: {
-            const wasExpanded = previousIslandState === "expanded"
-                || previousIslandState === "bluetooth_expanded"
-                || previousIslandState === "control_center"
-                || previousIslandState === "notification_center"
-                || previousIslandState === "wallpaper_picker"
-                || previousIslandState === "application_launcher"
-                || previousIslandState === "widget_library"
-                || previousIslandState === "file_shelf"
-                || previousIslandState === "clipboard"
-                || previousIslandState === "weather"
-                || previousIslandState === "calendar";
-
-            if (wasExpanded && previousIslandState !== islandState) {
-                // Fade the outgoing layer from wherever it is now, so an interrupted
-                // reveal never flashes back to full opacity.
-                outgoingContentStartOpacity = incomingContentReveal;
+            mainCapsule.morphOriginWidth = mainCapsule.width;
+            mainCapsule.morphOriginHeight = mainCapsule.height;
+            if (previousIslandState !== islandState) {
                 outgoingContentState = previousIslandState;
-            }
-
-            expandBounce = isExpandedState && !wasExpanded;
-
-            if (isExpandedState && !wasExpanded) {
-                // Closed content fades out from its current opacity on the morph
-                // clock. Captured before collapseInFlight is cleared so a re-expand
-                // during a collapse continues from the partially revealed value.
-                const closedWasShowing = closedContentRevealed
-                    && Math.abs(swipeTransitionProgress) < 0.01;
-                const closedStartOpacity = closedOutgoingState !== ""
-                    ? closedOutgoingOpacity
-                    : (closedWasShowing ? closedContentFactor : 0.0);
-                closedOutgoingStartOpacity = closedStartOpacity;
-                closedOutgoingState = previousIslandState;
-                collapseInFlight = false;
-                closedIncomingStartOpacity = 0.0;
-                contentRevealed = true;
-                closedContentRevealed = false;
-                if (expandedLayerVisible && expandedPlayerLoader.item) {
-                    expandedPlayerLoader.syncExpandedState();
-                }
-                capsuleMorph.markOrigin();
-            } else if (!isExpandedState && wasExpanded) {
-                // A collapse that interrupts an expand resumes the closed content
-                // from its current opacity instead of restarting at 0.
-                const closedStartOpacity = closedOutgoingState !== "" ? closedOutgoingOpacity : 0.0;
-                capsuleMorph.markOrigin();
-                closedIncomingStartOpacity = closedStartOpacity;
-                collapseInFlight = true;
-                closedOutgoingState = "";
-                contentRevealed = false;
-                closedContentRevealed = true;
-            } else if (isExpandedState && wasExpanded && previousIslandState !== islandState) {
-                contentRevealed = true;
-                capsuleMorph.markOrigin();
-            }
-
-            if (PerfProbe.enabled && previousIslandState !== islandState)
-                PerfProbe.annotate(root.perfMorphSpanId, previousIslandState + "→" + islandState);
-
-            if (previousIslandState !== "normal" && islandState === "normal") {
                 overlayUnloadGraceTimer.restart();
             }
+            contentRevealed = isExpandedState || !isClosedState;
+            closedContentRevealed = isClosedState || islandState === "notification";
+            if (PerfProbe.enabled && previousIslandState !== islandState)
+                PerfProbe.annotate(root.perfMorphSpanId, previousIslandState + "→" + islandState);
             previousIslandState = islandState;
         }
 
@@ -2689,6 +2575,7 @@ PanelWindow {
             }
             dynamicResizeEngine.updateRequestedSizesFull(true);
             islandState = "expanded";
+            root.focusExpandedPlayer();
             expandedByPlayerAutoOpen = !!autoOpened;
             if (autoOpened) restartAutoHideTimer();
             else stopAutoHideTimer();
@@ -2730,35 +2617,37 @@ PanelWindow {
         property string preStagingIslandState: "normal"
 
         // Staged widget context for live preview loader in floating staging tray
-        readonly property var stagingWidgetContext: ({
-            activePlayer: islandContainer.activePlayer,
-            currentTrack: islandContainer.currentTrack,
-            currentArtist: islandContainer.currentArtist,
-            currentArtUrl: islandContainer.currentArtUrl,
-            lyricsText: islandContainer.lyricsDisplayText,
-            timePlayed: islandContainer.timePlayed,
-            timeTotal: islandContainer.timeTotal,
-            trackProgress: islandContainer.trackProgress,
-            isPlaying: islandContainer.activePlayer ? islandContainer.activePlayer.playbackState === MprisPlaybackState.Playing : false,
-            batteryCapacity: islandContainer.batteryCapacity,
-            isCharging: islandContainer.isCharging,
-            currentCpuUsage: islandContainer.currentCpuUsage,
-            currentRamUsage: islandContainer.currentRamUsage,
-            currentTime: timeObj.currentTime,
-            currentDateLabel: timeObj.currentDateLabel,
-            iconFontFamily: root.iconFontFamily,
-            textFontFamily: root.textFontFamily,
-            heroFontFamily: root.heroFontFamily,
-            bodyFontSize: root.bodyFontSize,
-            titleFontSize: root.titleFontSize,
-            iconFontSize: root.iconFontSize,
-            textScrollSpeed: userConfig.textScrollSpeed,
-            claudeCodeScrollSpeed: userConfig.textScrollSpeed,
-            faceScale: 0.85,
-            circleDiameter: 48,
-            uiScale: 1.0,
-            isEditMode: false
-        })
+        QtObject {
+            id: stagingContextObject
+            readonly property var activePlayer: islandContainer.activePlayer
+            readonly property string currentTrack: islandContainer.currentTrack
+            readonly property string currentArtist: islandContainer.currentArtist
+            readonly property string currentArtUrl: islandContainer.currentArtUrl
+            readonly property string lyricsText: islandContainer.lyricsDisplayText
+            readonly property string timePlayed: islandContainer.timePlayed
+            readonly property string timeTotal: islandContainer.timeTotal
+            readonly property real trackProgress: islandContainer.trackProgress
+            readonly property bool isPlaying: islandContainer.activePlayer ? islandContainer.activePlayer.playbackState === MprisPlaybackState.Playing : false
+            readonly property int batteryCapacity: islandContainer.batteryCapacity
+            readonly property bool isCharging: islandContainer.isCharging
+            readonly property real currentCpuUsage: islandContainer.currentCpuUsage
+            readonly property real currentRamUsage: islandContainer.currentRamUsage
+            readonly property string currentTime: timeObj.currentTime
+            readonly property string currentDateLabel: timeObj.currentDateLabel
+            readonly property string iconFontFamily: root.iconFontFamily
+            readonly property string textFontFamily: root.textFontFamily
+            readonly property string heroFontFamily: root.heroFontFamily
+            readonly property int bodyFontSize: root.bodyFontSize
+            readonly property int titleFontSize: root.titleFontSize
+            readonly property int iconFontSize: root.iconFontSize
+            readonly property int textScrollSpeed: userConfig.textScrollSpeed
+            readonly property int claudeCodeScrollSpeed: userConfig.textScrollSpeed
+            readonly property real faceScale: 0.85
+            readonly property real circleDiameter: 48
+            readonly property real uiScale: 1.0
+            readonly property bool isEditMode: false
+        }
+        readonly property var stagingWidgetContext: stagingContextObject
 
         function stageWidgetForPlacement(widgetId, sizeType, slotSpan) {
             preStagingNotchMode = userConfig.notchMode;
@@ -3352,110 +3241,19 @@ PanelWindow {
                     return targetExtraHeightMinimum;
                 }
 
-                Timer {
-                    id: shrinkSettleTimerFull
-                    interval: 50
-                    repeat: false
-                    onTriggered: {
-                        dynamicResizeEngine.activeExtraWidthFull = dynamicResizeEngine.targetExtraWidthFull;
-                        dynamicResizeEngine.activeExtraHeightFull = dynamicResizeEngine.targetExtraHeightFull;
-                    }
+                function updateActiveDimensionsFull() {
+                    activeExtraWidthFull = targetExtraWidthFull;
+                    activeExtraHeightFull = targetExtraHeightFull;
                 }
 
-                Timer {
-                    id: shrinkSettleTimerMinimum
-                    interval: 50
-                    repeat: false
-                    onTriggered: {
-                        dynamicResizeEngine.activeExtraWidthMinimum = dynamicResizeEngine.targetExtraWidthMinimum;
-                        dynamicResizeEngine.activeExtraHeightMinimum = dynamicResizeEngine.targetExtraHeightMinimum;
-                    }
+                function updateActiveDimensionsMinimum() {
+                    activeExtraWidthMinimum = targetExtraWidthMinimum;
+                    activeExtraHeightMinimum = targetExtraHeightMinimum;
                 }
 
-                Timer {
-                    id: shrinkSettleTimerCircle
-                    interval: 50
-                    repeat: false
-                    onTriggered: {
-                        dynamicResizeEngine.activeExtraWidthCircle = dynamicResizeEngine.targetExtraWidthCircle;
-                        dynamicResizeEngine.activeExtraHeightCircle = dynamicResizeEngine.targetExtraHeightCircle;
-                    }
-                }
-
-                function updateActiveDimensionsFull(immediate) {
-                    const targetW = targetExtraWidthFull;
-                    const targetH = targetExtraHeightFull;
-                    const pageSwitching = !!immediate
-                        || !islandContainer.expandedLayerVisible
-                        || (expandedPlayerLoader.item && expandedPlayerLoader.item.isPageSettling);
-                    const shrinkingW = targetW < activeExtraWidthFull - 3;
-                    const shrinkingH = targetH < activeExtraHeightFull - 3;
-
-                    if (pageSwitching || (!shrinkingW && !shrinkingH)) {
-                        shrinkSettleTimerFull.stop();
-                        activeExtraWidthFull = targetW;
-                        activeExtraHeightFull = targetH;
-                        return;
-                    }
-                    if (!shrinkingW) {
-                        activeExtraWidthFull = targetW;
-                    }
-                    if (!shrinkingH) {
-                        activeExtraHeightFull = targetH;
-                    }
-                    if (!shrinkSettleTimerFull.running) {
-                        shrinkSettleTimerFull.restart();
-                    }
-                }
-
-                function updateActiveDimensionsMinimum(immediate) {
-                    const targetW = targetExtraWidthMinimum;
-                    const targetH = targetExtraHeightMinimum;
-                    const pageSwitching = !!immediate
-                        || islandContainer.islandState !== "normal"
-                        || (closedWidgetLoader.item && closedWidgetLoader.item.isSettling);
-                    const shrinkingW = targetW < activeExtraWidthMinimum - 3;
-                    const shrinkingH = targetH < activeExtraHeightMinimum - 3;
-
-                    if (pageSwitching || (!shrinkingW && !shrinkingH)) {
-                        shrinkSettleTimerMinimum.stop();
-                        activeExtraWidthMinimum = targetW;
-                        activeExtraHeightMinimum = targetH;
-                        return;
-                    }
-                    if (!shrinkingW) {
-                        activeExtraWidthMinimum = targetW;
-                    }
-                    if (!shrinkingH) {
-                        activeExtraHeightMinimum = targetH;
-                    }
-                    if (!shrinkSettleTimerMinimum.running) {
-                        shrinkSettleTimerMinimum.restart();
-                    }
-                }
-
-                function updateActiveDimensionsCircle(immediate) {
-                    const targetW = targetExtraWidthCircle;
-                    const targetH = targetExtraHeightCircle;
-                    const pageSwitching = !!immediate || islandContainer.islandState !== "normal";
-                    const shrinkingW = targetW < activeExtraWidthCircle - 3;
-                    const shrinkingH = targetH < activeExtraHeightCircle - 3;
-
-                    if (pageSwitching || (!shrinkingW && !shrinkingH)) {
-                        shrinkSettleTimerCircle.stop();
-                        activeExtraWidthCircle = targetW;
-                        activeExtraHeightCircle = targetH;
-                        return;
-                    }
-                    if (!shrinkingW) {
-                        activeExtraWidthCircle = targetW;
-                    }
-                    if (!shrinkingH) {
-                        activeExtraHeightCircle = targetH;
-                    }
-                    if (!shrinkSettleTimerCircle.running) {
-                        shrinkSettleTimerCircle.restart();
-                    }
+                function updateActiveDimensionsCircle() {
+                    activeExtraWidthCircle = targetExtraWidthCircle;
+                    activeExtraHeightCircle = targetExtraHeightCircle;
                 }
 
                 function updateRequestedSizesFull(immediate) {
@@ -3736,16 +3534,16 @@ PanelWindow {
                     : parent.width * userConfig.islandPositionX / 100 - width / 2;
             }
             clip: true
-            // displayedWidth / targetHeight / targetRadius are the geometry *targets*;
-            // capsuleMorph integrates them on the vsync clock with one shared spring.
-            width: capsuleMorph.width
-            height: capsuleMorph.height
-            radius: capsuleMorph.radius
+            property real morphOriginWidth: displayedWidth
+            property real morphOriginHeight: targetHeight
+            width: displayedWidth
+            height: targetHeight
+            radius: targetRadius
             readonly property real maskWidth: isMorphing
-                ? Math.max(displayedWidth, capsuleMorph.originWidth) + (islandContainer.expandBounce ? capsuleMorph.overshootLimit : 0)
+                ? Math.max(displayedWidth, morphOriginWidth)
                 : displayedWidth
             readonly property real maskHeight: isMorphing
-                ? Math.max(targetHeight, capsuleMorph.originHeight) + (islandContainer.expandBounce ? capsuleMorph.overshootLimit : 0)
+                ? Math.max(targetHeight, morphOriginHeight)
                 : targetHeight
             readonly property real maskX: {
                 if (!parent) return 0;
@@ -3764,30 +3562,44 @@ PanelWindow {
             scale: 0.96 + root.autoHideProgress * 0.04
             transformOrigin: root.isBottom ? Item.Bottom : Item.Top
 
-            CapsuleMorphSpring {
-                id: capsuleMorph
-                targetWidth: mainCapsule.displayedWidth
-                targetHeight: mainCapsule.targetHeight
-                targetRadius: mainCapsule.targetRadius
-                snapWidth: islandContainer.sideSwipeDragging || capsuleMouseArea.sideSwipeInteractive
-                snapHeight: !!(controlCenterLoader.item && controlCenterLoader.item.batteryDrawerMoving)
-                responseScale: Math.sqrt(4.0 / Math.max(1.0, userConfig ? userConfig.islandSpringStiffness : 4.0))
-                allowOvershoot: islandContainer.expandBounce
+            onBaseTargetWidthChanged: {
+                if (!capsuleMouseArea.sideSwipeInteractive && !islandContainer.sideSwipeDragging && !islandContainer.sideSwipeSettling)
+                    displayedWidth = baseTargetWidth;
             }
 
-            readonly property bool isMorphing: capsuleMorph.running
+            Behavior on displayedWidth {
+                enabled: !capsuleMouseArea.sideSwipeInteractive && !islandContainer.sideSwipeDragging
+                NumberAnimation {
+                    id: widthMorphAnim
+                    duration: mainCapsule.morphDuration
+                    easing.type: Easing.OutQuint
+                }
+            }
+            Behavior on height {
+                enabled: !(controlCenterLoader.item && controlCenterLoader.item.batteryDrawerMoving)
+                NumberAnimation {
+                    id: heightMorphAnim
+                    duration: mainCapsule.morphDuration
+                    easing.type: Easing.OutQuint
+                }
+            }
+            Behavior on radius {
+                NumberAnimation {
+                    id: radiusMorphAnim
+                    duration: mainCapsule.morphDuration
+                    easing.type: Easing.OutQuint
+                }
+            }
+            readonly property bool isMorphing: widthMorphAnim.running || heightMorphAnim.running || radiusMorphAnim.running
             onIsMorphingChanged: {
                 if (isMorphing) {
                     PerfProbe.begin(root.perfMorphSpanId, "resize");
                 } else {
+                    mainCapsule.morphOriginWidth = mainCapsule.displayedWidth;
+                    mainCapsule.morphOriginHeight = mainCapsule.targetHeight;
                     PerfProbe.end(root.perfMorphSpanId);
                     islandContainer.checkMorphSettled();
                 }
-            }
-
-            onBaseTargetWidthChanged: {
-                if (!capsuleMouseArea.sideSwipeInteractive && !islandContainer.sideSwipeDragging && !islandContainer.sideSwipeSettling)
-                    displayedWidth = baseTargetWidth;
             }
             Behavior on color { ColorAnimation { duration: 280; easing.type: Easing.InOutQuad } }
             Behavior on outlineWidth { NumberAnimation { duration: 260; easing.type: Easing.InOutQuad } }
@@ -4240,48 +4052,23 @@ PanelWindow {
                     : (userConfig ? userConfig.notchClosedWidth : 185)) + ((userConfig && userConfig.minimumAlwaysShowClock && userConfig.notchMode !== "circle") ? 60 : 0)
                 readonly property real targetLoaderWidth: restingWidth + dynamicResizeEngine.activeExtraWidthMinimum
                 readonly property real targetLoaderHeight: (userConfig ? userConfig.notchClosedHeight : 32) + dynamicResizeEngine.activeExtraHeightMinimum
-                property real heldWidth: targetLoaderWidth
-                property real heldHeight: targetLoaderHeight
-                onTargetLoaderWidthChanged: {
-                    if (targetLoaderWidth >= heldWidth || islandContainer.islandState !== "normal" || mainCapsule.width <= targetLoaderWidth + 1)
-                        heldWidth = targetLoaderWidth;
-                }
-                onTargetLoaderHeightChanged: {
-                    if (targetLoaderHeight >= heldHeight || islandContainer.islandState !== "normal" || mainCapsule.height <= targetLoaderHeight + 1)
-                        heldHeight = targetLoaderHeight;
-                }
-                Connections {
-                    target: mainCapsule
-                    function onIsMorphingChanged() {
-                        if (!mainCapsule.isMorphing) {
-                            closedWidgetLoader.heldWidth = closedWidgetLoader.targetLoaderWidth;
-                            closedWidgetLoader.heldHeight = closedWidgetLoader.targetLoaderHeight;
-                        }
-                    }
-                }
-                width: Math.max(targetLoaderWidth, heldWidth)
-                height: Math.max(targetLoaderHeight, heldHeight)
+                width: targetLoaderWidth
+                height: targetLoaderHeight
+                Behavior on width { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutQuint } }
+                Behavior on height { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutQuint } }
                 property bool warm: false
                 active: !root.overviewVisible
                     && userConfig.notchMode !== "circle"
                     && (warm || (islandContainer.islandState === "normal" || islandContainer.islandState === "notification"))
                 asynchronous: false
                 visible: opacity > 0.001
-                layer.enabled: visible && mainCapsule.isMorphing && (islandContainer.closedOutgoingState !== "" || islandContainer.collapseInFlight || islandContainer.outgoingContentState !== "")
-                layer.smooth: true
-                enabled: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") && islandContainer.closedContentRevealed && opacity > 0.001
-                opacity: islandContainer.closedLayerOpacity(
-                    ((islandContainer.islandState === "normal" || islandContainer.islandState === "notification")
-                        && islandContainer.closedContentRevealed
-                        && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? islandContainer.closedContentFactor : 0.0,
-                    ["normal", "notification"])
+                readonly property bool targetShown: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") && Math.abs(islandContainer.swipeTransitionProgress) < 0.01
+                enabled: targetShown && opacity > 0.001
+                opacity: targetShown ? 1.0 : 0.0
                 Behavior on opacity {
-                    // Expand/collapse values come from the morph progress every frame;
-                    // only at-rest gate changes (side swipes, overview) animate.
-                    enabled: !islandContainer.closedLayerMorphDriven
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: closedWidgetLoader.targetShown ? 220 : 90
+                        easing.type: closedWidgetLoader.targetShown ? Easing.OutCubic : Easing.OutQuad
                     }
                 }
                 z: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") ? 2 : 0
@@ -4348,27 +4135,10 @@ PanelWindow {
                 readonly property real baseCircleSize: userConfig ? userConfig.notchCircleClosedSize : 44
                 readonly property real targetLoaderWidth: baseCircleSize + dynamicResizeEngine.activeExtraWidthCircle
                 readonly property real targetLoaderHeight: baseCircleSize + dynamicResizeEngine.activeExtraHeightCircle
-                property real heldWidth: targetLoaderWidth
-                property real heldHeight: targetLoaderHeight
-                onTargetLoaderWidthChanged: {
-                    if (targetLoaderWidth >= heldWidth || islandContainer.islandState !== "normal" || mainCapsule.width <= targetLoaderWidth + 1)
-                        heldWidth = targetLoaderWidth;
-                }
-                onTargetLoaderHeightChanged: {
-                    if (targetLoaderHeight >= heldHeight || islandContainer.islandState !== "normal" || mainCapsule.height <= targetLoaderHeight + 1)
-                        heldHeight = targetLoaderHeight;
-                }
-                Connections {
-                    target: mainCapsule
-                    function onIsMorphingChanged() {
-                        if (!mainCapsule.isMorphing) {
-                            circleClosedLoader.heldWidth = circleClosedLoader.targetLoaderWidth;
-                            circleClosedLoader.heldHeight = circleClosedLoader.targetLoaderHeight;
-                        }
-                    }
-                }
-                width: Math.max(targetLoaderWidth, heldWidth)
-                height: Math.max(targetLoaderHeight, heldHeight)
+                width: targetLoaderWidth
+                height: targetLoaderHeight
+                Behavior on width { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutQuint } }
+                Behavior on height { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutQuint } }
                 property bool warm: false
                 active: !root.overviewVisible
                     && userConfig.notchMode === "circle"
@@ -4384,22 +4154,13 @@ PanelWindow {
                         && (islandContainer.islandState !== "widget_library" || islandContainer.isDraggingWidgetFromLibrary)))
                 asynchronous: false
                 visible: opacity > 0.001 && islandContainer.islandState !== "notification"
-                layer.enabled: visible && mainCapsule.isMorphing && (islandContainer.closedOutgoingState !== "" || islandContainer.collapseInFlight || islandContainer.outgoingContentState !== "")
-                layer.smooth: true
-                enabled: islandContainer.islandState === "normal" && islandContainer.closedContentRevealed && opacity > 0.001
-                opacity: islandContainer.closedLayerOpacity(
-                    (userConfig.notchMode === "circle"
-                        && islandContainer.islandState === "normal"
-                        && islandContainer.closedContentRevealed
-                        && Math.abs(islandContainer.swipeTransitionProgress) < 0.01) ? islandContainer.closedContentFactor : 0.0,
-                    userConfig.notchMode === "circle" ? ["normal"] : [])
+                readonly property bool targetShown: userConfig.notchMode === "circle" && islandContainer.islandState === "normal" && Math.abs(islandContainer.swipeTransitionProgress) < 0.01
+                enabled: targetShown && opacity > 0.001
+                opacity: targetShown ? 1.0 : 0.0
                 Behavior on opacity {
-                    // Expand/collapse values come from the morph progress every frame;
-                    // only at-rest gate changes (side swipes, overview) animate.
-                    enabled: !islandContainer.closedLayerMorphDriven
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: circleClosedLoader.targetShown ? 220 : 90
+                        easing.type: circleClosedLoader.targetShown ? Easing.OutCubic : Easing.OutQuad
                     }
                 }
                 z: islandContainer.islandState === "normal" ? 2 : 0
@@ -4537,44 +4298,28 @@ PanelWindow {
                         ? item.shelfExtraHeight : 0;
                     return baseH + dynamicResizeEngine.activeExtraHeightFull + shelfExtra;
                 }
-                property real heldWidth: targetLoaderWidth
-                property real heldHeight: targetLoaderHeight
-                onTargetLoaderWidthChanged: {
-                    if (targetLoaderWidth >= heldWidth || !islandContainer.expandedLayerVisible || islandContainer.closedOutgoingState !== "" || mainCapsule.width <= targetLoaderWidth + 1)
-                        heldWidth = targetLoaderWidth;
-                }
-                onTargetLoaderHeightChanged: {
-                    if (targetLoaderHeight >= heldHeight || !islandContainer.expandedLayerVisible || islandContainer.closedOutgoingState !== "" || mainCapsule.height <= targetLoaderHeight + 1)
-                        heldHeight = targetLoaderHeight;
-                }
-                Connections {
-                    target: mainCapsule
-                    function onIsMorphingChanged() {
-                        if (!mainCapsule.isMorphing) {
-                            expandedPlayerLoader.heldWidth = expandedPlayerLoader.targetLoaderWidth;
-                            expandedPlayerLoader.heldHeight = expandedPlayerLoader.targetLoaderHeight;
-                        }
-                    }
-                }
-                width: Math.max(targetLoaderWidth, heldWidth)
-                height: Math.max(targetLoaderHeight, heldHeight)
+                width: targetLoaderWidth
+                height: targetLoaderHeight
+                Behavior on width { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutQuint } }
+                Behavior on height { NumberAnimation { duration: mainCapsule.morphDuration; easing.type: Easing.OutQuint } }
                 property bool warm: false
                 active: islandContainer.expandedLayerVisible || warm
                 asynchronous: false
                 visible: opacity > 0.001
-                layer.enabled: visible && mainCapsule.isMorphing && (islandContainer.closedOutgoingState !== "" || islandContainer.collapseInFlight || islandContainer.outgoingContentState !== "")
-                layer.smooth: true
-                enabled: islandContainer.expandedLayerVisible && islandContainer.contentRevealed && opacity > 0.001
-                opacity: islandContainer.expandedContentOpacity(islandContainer.expandedLayerVisible, "expanded")
-                scale: islandContainer.expandedContentScale(islandContainer.expandedLayerVisible)
+                enabled: islandContainer.expandedLayerVisible && opacity > 0.001
+                opacity: islandContainer.expandedLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.expandedLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.expandedLayerVisible ? 260 : 100
+                        easing.type: islandContainer.expandedLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
                 z: islandContainer.expandedLayerVisible ? 2 : 0
@@ -4613,14 +4358,6 @@ PanelWindow {
                     }
                 }
 
-                Connections {
-                    target: islandContainer
-                    function onExpandedLayerVisibleChanged() {
-                        if (islandContainer.expandedLayerVisible && islandContainer.contentRevealed) {
-                            expandedPlayerLoader.syncExpandedState();
-                        }
-                    }
-                }
 
                 sourceComponent: Component {
                     ExpandedPlayerLayer {
@@ -4688,26 +4425,23 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: (userConfig ? userConfig.notchOpenWidth : 640) + dynamicResizeEngine.activeExtraWidthFull
                 height: (userConfig ? userConfig.notchOpenHeight : 190) + dynamicResizeEngine.activeExtraHeightFull
-                layer.enabled: visible && mainCapsule.isMorphing
-                layer.smooth: true
-                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.bluetoothExpandedLayerVisible || islandContainer.isContentOutgoing("bluetooth_expanded")
-                // Idle pre-warm incubates across frames; opening the panel flips this
-                // to false, which forces any in-flight load to finish synchronously so
-                // `item` is ready in the same turn as the state change.
                 asynchronous: !islandContainer.bluetoothExpandedLayerVisible
                 visible: opacity > 0.001
-                opacity: islandContainer.expandedContentOpacity(islandContainer.bluetoothExpandedLayerVisible, "bluetooth_expanded")
-                scale: islandContainer.expandedContentScale(islandContainer.bluetoothExpandedLayerVisible)
+                opacity: islandContainer.bluetoothExpandedLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.bluetoothExpandedLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.bluetoothExpandedLayerVisible ? 240 : 100
+                        easing.type: islandContainer.bluetoothExpandedLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
 
@@ -4759,26 +4493,23 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 420
                 height: item && item.powerViewActive ? 150 : 320 + (item ? item.controlCenterExtraHeight : 32)
-                layer.enabled: visible && mainCapsule.isMorphing
-                layer.smooth: true
-                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.controlCenterLayerVisible || root.anyConnectivityDetailMounted || islandContainer.isContentOutgoing("control_center")
-                // Idle pre-warm incubates across frames; opening the panel flips this
-                // to false, which forces any in-flight load to finish synchronously so
-                // `item` is ready in the same turn as the state change.
                 asynchronous: !(islandContainer.controlCenterLayerVisible || root.anyConnectivityDetailMounted)
                 visible: opacity > 0.001
-                opacity: islandContainer.expandedContentOpacity(islandContainer.controlCenterLayerVisible, "control_center")
-                scale: islandContainer.expandedContentScale(islandContainer.controlCenterLayerVisible)
+                opacity: islandContainer.controlCenterLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.controlCenterLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.controlCenterLayerVisible ? 240 : 100
+                        easing.type: islandContainer.controlCenterLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
 
@@ -4830,26 +4561,23 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 410
                 height: item ? item.contentHeight : 200
-                layer.enabled: visible && mainCapsule.isMorphing
-                layer.smooth: true
-                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.notificationCenterLayerVisible || islandContainer.isContentOutgoing("notification_center")
-                // Idle pre-warm incubates across frames; opening the panel flips this
-                // to false, which forces any in-flight load to finish synchronously so
-                // `item` is ready in the same turn as the state change.
                 asynchronous: !islandContainer.notificationCenterLayerVisible
                 visible: opacity > 0.001
-                opacity: islandContainer.expandedContentOpacity(islandContainer.notificationCenterLayerVisible, "notification_center")
-                scale: islandContainer.expandedContentScale(islandContainer.notificationCenterLayerVisible)
+                opacity: islandContainer.notificationCenterLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.notificationCenterLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.notificationCenterLayerVisible ? 240 : 100
+                        easing.type: islandContainer.notificationCenterLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
 
@@ -4874,21 +4602,22 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(root.width - 48, 700)
                 height: 520
-                layer.enabled: visible && mainCapsule.isMorphing
-                layer.smooth: true
                 active: islandContainer.islandState === "widget_library" || islandContainer.isDraggingWidgetFromLibrary || islandContainer.isContentOutgoing("widget_library")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: ((islandContainer.isDraggingWidgetFromLibrary ? 0.0 : 1.0)) * islandContainer.expandedContentOpacity(islandContainer.widgetLibraryLayerVisible, "widget_library")
-                scale: islandContainer.expandedContentScale(islandContainer.widgetLibraryLayerVisible)
+                opacity: (islandContainer.widgetLibraryLayerVisible && !islandContainer.isDraggingWidgetFromLibrary) ? 1.0 : 0.0
+                scale: islandContainer.widgetLibraryLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.widgetLibraryLayerVisible ? 240 : 100
+                        easing.type: islandContainer.widgetLibraryLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
                 z: 100
@@ -4934,26 +4663,23 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 1100
                 height: 260
-                layer.enabled: visible && mainCapsule.isMorphing
-                layer.smooth: true
-                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.wallpaperPickerLayerVisible || islandContainer.isContentOutgoing("wallpaper_picker")
-                // Idle pre-warm incubates across frames; opening the panel flips this
-                // to false, which forces any in-flight load to finish synchronously so
-                // `item` is ready in the same turn as the state change.
                 asynchronous: !islandContainer.wallpaperPickerLayerVisible
                 visible: opacity > 0.001
-                opacity: islandContainer.expandedContentOpacity(islandContainer.wallpaperPickerLayerVisible, "wallpaper_picker")
-                scale: islandContainer.expandedContentScale(islandContainer.wallpaperPickerLayerVisible)
+                opacity: islandContainer.wallpaperPickerLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.wallpaperPickerLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.wallpaperPickerLayerVisible ? 240 : 100
+                        easing.type: islandContainer.wallpaperPickerLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
                 onLoaded: if (islandContainer.wallpaperPickerLayerVisible) root.focusWallpaperPicker()
@@ -4978,26 +4704,23 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 1100
                 height: 260
-                layer.enabled: visible && mainCapsule.isMorphing
-                layer.smooth: true
-                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.applicationLauncherLayerVisible || islandContainer.isContentOutgoing("application_launcher")
-                // Idle pre-warm incubates across frames; opening the panel flips this
-                // to false, which forces any in-flight load to finish synchronously so
-                // `item` is ready in the same turn as the state change.
                 asynchronous: !islandContainer.applicationLauncherLayerVisible
                 visible: opacity > 0.001
-                opacity: islandContainer.expandedContentOpacity(islandContainer.applicationLauncherLayerVisible, "application_launcher")
-                scale: islandContainer.expandedContentScale(islandContainer.applicationLauncherLayerVisible)
+                opacity: islandContainer.applicationLauncherLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.applicationLauncherLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.applicationLauncherLayerVisible ? 240 : 100
+                        easing.type: islandContainer.applicationLauncherLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
                 onLoaded: if (islandContainer.applicationLauncherLayerVisible) root.focusApplicationLauncher()
@@ -5021,21 +4744,22 @@ PanelWindow {
                 anchors.bottomMargin: (userConfig && userConfig.notchExpandedPaddingVertical !== undefined) ? userConfig.notchExpandedPaddingVertical : 6
                 width: Math.max(100, (userConfig ? userConfig.notchOpenWidth : 640) - 2 * ((userConfig && userConfig.notchExpandedPaddingHorizontal !== undefined) ? userConfig.notchExpandedPaddingHorizontal : 8))
                 height: Math.max(60, (userConfig ? userConfig.notchOpenHeight : 190) + (item ? item.extraHeight : 0) - 2 * ((userConfig && userConfig.notchExpandedPaddingVertical !== undefined) ? userConfig.notchExpandedPaddingVertical : 6))
-                layer.enabled: visible && mainCapsule.isMorphing
-                layer.smooth: true
                 active: islandContainer.fileShelfLayerVisible || islandContainer.isContentOutgoing("file_shelf")
                 asynchronous: false
                 visible: opacity > 0.001
-                opacity: islandContainer.expandedContentOpacity(islandContainer.fileShelfLayerVisible, "file_shelf")
-                scale: islandContainer.expandedContentScale(islandContainer.fileShelfLayerVisible)
+                opacity: islandContainer.fileShelfLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.fileShelfLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.fileShelfLayerVisible ? 240 : 100
+                        easing.type: islandContainer.fileShelfLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
                 onLoaded: {
@@ -5082,26 +4806,23 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 520
                 height: item && item.imgFullPreview ? 400 : 350
-                layer.enabled: visible && mainCapsule.isMorphing
-                layer.smooth: true
-                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.clipboardLayerVisible || islandContainer.isContentOutgoing("clipboard")
-                // Idle pre-warm incubates across frames; opening the panel flips this
-                // to false, which forces any in-flight load to finish synchronously so
-                // `item` is ready in the same turn as the state change.
                 asynchronous: !islandContainer.clipboardLayerVisible
                 visible: opacity > 0.001
-                opacity: islandContainer.expandedContentOpacity(islandContainer.clipboardLayerVisible, "clipboard")
-                scale: islandContainer.expandedContentScale(islandContainer.clipboardLayerVisible)
+                opacity: islandContainer.clipboardLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.clipboardLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.clipboardLayerVisible ? 240 : 100
+                        easing.type: islandContainer.clipboardLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
                 onLoaded: if (islandContainer.clipboardLayerVisible) root.focusClipboard()
@@ -5123,26 +4844,23 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 460
                 height: 340
-                layer.enabled: visible && mainCapsule.isMorphing
-                layer.smooth: true
-                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.weatherLayerVisible || islandContainer.isContentOutgoing("weather")
-                // Idle pre-warm incubates across frames; opening the panel flips this
-                // to false, which forces any in-flight load to finish synchronously so
-                // `item` is ready in the same turn as the state change.
                 asynchronous: !islandContainer.weatherLayerVisible
                 visible: opacity > 0.001
-                opacity: islandContainer.expandedContentOpacity(islandContainer.weatherLayerVisible, "weather")
-                scale: islandContainer.expandedContentScale(islandContainer.weatherLayerVisible)
+                opacity: islandContainer.weatherLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.weatherLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.weatherLayerVisible ? 240 : 100
+                        easing.type: islandContainer.weatherLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
                 onLoaded: if (islandContainer.weatherLayerVisible) islandContainer.forceActiveFocus()
@@ -5166,26 +4884,23 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 420
                 height: 340
-                layer.enabled: visible && mainCapsule.isMorphing
-                layer.smooth: true
-                // Pre-warmed while idle (see panelPrewarmTimer) and kept resident.
                 property bool warm: false
                 active: warm || islandContainer.calendarLayerVisible || islandContainer.isContentOutgoing("calendar")
-                // Idle pre-warm incubates across frames; opening the panel flips this
-                // to false, which forces any in-flight load to finish synchronously so
-                // `item` is ready in the same turn as the state change.
                 asynchronous: !islandContainer.calendarLayerVisible
                 visible: opacity > 0.001
-                opacity: islandContainer.expandedContentOpacity(islandContainer.calendarLayerVisible, "calendar")
-                scale: islandContainer.expandedContentScale(islandContainer.calendarLayerVisible)
+                opacity: islandContainer.calendarLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.calendarLayerVisible ? 1.0 : 0.94
                 transformOrigin: root.isBottom ? Item.Bottom : Item.Top
                 Behavior on opacity {
-                    // Morph-driven values are written directly every frame; only
-                    // at-rest gate changes (overview, drag-from-library) animate.
-                    enabled: !capsuleMorph.running
                     NumberAnimation {
-                        duration: 180
-                        easing.type: Easing.OutCubic
+                        duration: islandContainer.calendarLayerVisible ? 240 : 100
+                        easing.type: islandContainer.calendarLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
                     }
                 }
                 onLoaded: if (islandContainer.calendarLayerVisible) islandContainer.forceActiveFocus()

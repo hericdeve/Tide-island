@@ -1093,24 +1093,24 @@ void UserConfigBackendTests::swipeSettingsDefaultsAndClamping()
     // 1. Defaults
     QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 0.35));
     QCOMPARE(config.notchSideSwipeThreshold(), 28);
-    QCOMPARE(config.circleSwipeDistanceThreshold(), 95);
+    QCOMPARE(config.pageSwipeThreshold(), 22);
 
     QSignalSpy velSpy(&config, &UserConfigBackend::pageSwipeVelocityChanged);
     QSignalSpy notchSpy(&config, &UserConfigBackend::notchSideSwipeThresholdChanged);
-    QSignalSpy circleSpy(&config, &UserConfigBackend::circleSwipeDistanceThresholdChanged);
+    QSignalSpy pageSpy(&config, &UserConfigBackend::pageSwipeThresholdChanged);
 
     // 2. Set custom valid values
     config.setPageSwipeVelocity(0.55);
     config.setNotchSideSwipeThreshold(35);
-    config.setCircleSwipeDistanceThreshold(120);
+    config.setPageSwipeThreshold(30);
 
     QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 0.55));
     QCOMPARE(config.notchSideSwipeThreshold(), 35);
-    QCOMPARE(config.circleSwipeDistanceThreshold(), 120);
+    QCOMPARE(config.pageSwipeThreshold(), 30);
 
     QCOMPARE(velSpy.count(), 1);
     QCOMPARE(notchSpy.count(), 1);
-    QCOMPARE(circleSpy.count(), 1);
+    QCOMPARE(pageSpy.count(), 1);
 
     // 3. Clamping - below minimum
     config.setPageSwipeVelocity(0.02);
@@ -1119,9 +1119,8 @@ void UserConfigBackendTests::swipeSettingsDefaultsAndClamping()
     config.setNotchSideSwipeThreshold(2);
     QCOMPARE(config.notchSideSwipeThreshold(), 10);
 
-    config.setCircleSwipeDistanceThreshold(10);
-    QCOMPARE(config.circleSwipeDistanceThreshold(), 30);
-
+    config.setPageSwipeThreshold(5);
+    QCOMPARE(config.pageSwipeThreshold(), 10);
     // 3. Clamping - above maximum
     config.setPageSwipeVelocity(2.50);
     QVERIFY(qFuzzyCompare(config.pageSwipeVelocity(), 1.00));
@@ -1129,25 +1128,21 @@ void UserConfigBackendTests::swipeSettingsDefaultsAndClamping()
     config.setNotchSideSwipeThreshold(99);
     QCOMPARE(config.notchSideSwipeThreshold(), 60);
 
-    config.setCircleSwipeDistanceThreshold(500);
-    QCOMPARE(config.circleSwipeDistanceThreshold(), 250);
-
+    config.setPageSwipeThreshold(80);
+    QCOMPARE(config.pageSwipeThreshold(), 45);
     // 4. Persistence across reload
     config.setPageSwipeVelocity(0.45);
     config.setNotchSideSwipeThreshold(32);
-    config.setCircleSwipeDistanceThreshold(110);
-
+    config.setPageSwipeThreshold(25);
     UserConfigBackend reloaded;
     QVERIFY(qFuzzyCompare(reloaded.pageSwipeVelocity(), 0.45));
     QCOMPARE(reloaded.notchSideSwipeThreshold(), 32);
-    QCOMPARE(reloaded.circleSwipeDistanceThreshold(), 110);
-
+    QCOMPARE(reloaded.pageSwipeThreshold(), 25);
     // 5. Restore defaults
     config.setPageSwipeVelocity(0.35);
     config.setNotchSideSwipeThreshold(28);
-    config.setCircleSwipeDistanceThreshold(95);
+    config.setPageSwipeThreshold(22);
 }
-
 void UserConfigBackendTests::animationSettingsDefaultsAndClamping()
 {
     UserConfigBackend config;

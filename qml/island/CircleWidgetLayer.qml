@@ -117,34 +117,36 @@ Item {
     }
 
     // Shared context passed into each Circle widget
-    readonly property var sharedWidgetContext: ({
-        activePlayer: null,
-        currentTrack: root.currentTrack,
-        currentArtist: root.currentArtist,
-        currentArtUrl: root.currentArtUrl,
-        isPlaying: root.isPlaying,
-        trackProgress: root.trackProgress,
-        timePlayed: "0:00",
-        timeTotal: "0:00",
-        batteryCapacity: root.batteryCapacity,
-        isCharging: root.isCharging,
-        currentCpuUsage: root.currentCpuUsage,
-        currentRamUsage: root.currentRamUsage,
-        currentTime: root.currentTime,
-        currentDateLabel: root.currentDateLabel,
-        iconFontFamily: root.iconFontFamily,
-        textFontFamily: root.textFontFamily,
-        heroFontFamily: root.textFontFamily,
-        bodyFontSize: root.userConfig ? root.userConfig.bodyFontSize : 16,
-        titleFontSize: root.userConfig ? root.userConfig.titleFontSize : 20,
-        iconFontSize: root.userConfig ? root.userConfig.iconFontSize : 18,
-        textScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17,
-        claudeCodeScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17,
-        faceScale: root.faceScale,
-        circleDiameter: root.circleDiameter,
-        uiScale: root.faceScale,
-        isEditMode: root.isEditMode
-    })
+    QtObject {
+        id: circleSharedContextObject
+        readonly property var activePlayer: null
+        readonly property string currentTrack: root.currentTrack
+        readonly property string currentArtist: root.currentArtist
+        readonly property string currentArtUrl: root.currentArtUrl
+        readonly property bool isPlaying: root.isPlaying
+        readonly property real trackProgress: root.trackProgress
+        readonly property string timePlayed: "0:00"
+        readonly property string timeTotal: "0:00"
+        readonly property int batteryCapacity: root.batteryCapacity
+        readonly property bool isCharging: root.isCharging
+        readonly property real currentCpuUsage: root.currentCpuUsage
+        readonly property real currentRamUsage: root.currentRamUsage
+        readonly property string currentTime: root.currentTime
+        readonly property string currentDateLabel: root.currentDateLabel
+        readonly property string iconFontFamily: root.iconFontFamily
+        readonly property string textFontFamily: root.textFontFamily
+        readonly property string heroFontFamily: root.textFontFamily
+        readonly property int bodyFontSize: root.userConfig ? root.userConfig.bodyFontSize : 16
+        readonly property int titleFontSize: root.userConfig ? root.userConfig.titleFontSize : 20
+        readonly property int iconFontSize: root.userConfig ? root.userConfig.iconFontSize : 18
+        readonly property int textScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17
+        readonly property int claudeCodeScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17
+        readonly property real faceScale: root.faceScale
+        readonly property real circleDiameter: root.circleDiameter
+        readonly property real uiScale: root.faceScale
+        readonly property bool isEditMode: root.isEditMode
+    }
+    readonly property var sharedWidgetContext: circleSharedContextObject
 
     anchors.fill: parent
     clip: true

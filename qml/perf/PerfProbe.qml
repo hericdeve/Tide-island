@@ -8,8 +8,7 @@ import Quickshell
 // early return and the frame driver never runs, so the probe costs nothing in
 // normal use.
 //
-// Two kinds of data are collected on the GUI-thread animation clock (the same
-// vsync-locked clock CapsuleMorphSpring runs on):
+// Two kinds of data are collected on the GUI-thread animation clock:
 //   * rolling stats (fps, average/worst frame, janks), published every
 //     `statsInterval` seconds so the HUD does not re-layout text every frame;
 //   * named spans (begin/end) around transitions such as capsule morphs and

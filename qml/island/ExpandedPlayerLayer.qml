@@ -35,7 +35,7 @@ Item {
     readonly property int currentPage: expandedPageStrip ? expandedPageStrip.currentPage : internalCurrentPage
     property int internalCurrentPage: initialPage
     readonly property int shelfExtraHeight: expandedPageStrip ? expandedPageStrip.shelfExtraHeight : 0
-    readonly property bool isPageSettling: expandedPageStrip ? expandedPageStrip.isSettling : false
+    readonly property bool isPageSettling: expandedPageStrip ? (expandedPageStrip.isSettling || expandedPageStrip.isInteractive) : false
 
     readonly property real requestedContentWidth: {
         if (onShelfPage) return 0;
@@ -126,29 +126,31 @@ Item {
 
     readonly property bool isPlaying: activePlayer && activePlayer.playbackState === MprisPlaybackState.Playing
 
-    readonly property var sharedWidgetContext: ({
-        activePlayer: root.activePlayer,
-        currentTrack: root.currentTrack,
-        currentArtist: root.currentArtist,
-        currentArtUrl: root.currentArtUrl,
-        lyricsText: root.lyricsText,
-        timePlayed: root.timePlayed,
-        timeTotal: root.timeTotal,
-        trackProgress: root.trackProgress,
-        isPlaying: root.isPlaying,
-        batteryCapacity: root.batteryCapacity,
-        isCharging: root.isCharging,
-        iconFontFamily: root.iconFontFamily,
-        textFontFamily: root.textFontFamily,
-        heroFontFamily: root.userConfig ? root.userConfig.heroFontFamily : "Sans Serif",
-        bodyFontSize: root.userConfig ? root.userConfig.bodyFontSize : 16,
-        titleFontSize: root.userConfig ? root.userConfig.titleFontSize : 20,
-        iconFontSize: root.userConfig ? root.userConfig.iconFontSize : 18,
-        textScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17,
-        claudeCodeScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17,
-        uiScale: root.uiScale,
-        isEditMode: root.isEditMode
-    })
+    QtObject {
+        id: sharedContextObject
+        readonly property var activePlayer: root.activePlayer
+        readonly property string currentTrack: root.currentTrack
+        readonly property string currentArtist: root.currentArtist
+        readonly property string currentArtUrl: root.currentArtUrl
+        readonly property string lyricsText: root.lyricsText
+        readonly property string timePlayed: root.timePlayed
+        readonly property string timeTotal: root.timeTotal
+        readonly property real trackProgress: root.trackProgress
+        readonly property bool isPlaying: root.isPlaying
+        readonly property int batteryCapacity: root.batteryCapacity
+        readonly property bool isCharging: root.isCharging
+        readonly property string iconFontFamily: root.iconFontFamily
+        readonly property string textFontFamily: root.textFontFamily
+        readonly property string heroFontFamily: root.userConfig ? root.userConfig.heroFontFamily : "Sans Serif"
+        readonly property int bodyFontSize: root.userConfig ? root.userConfig.bodyFontSize : 16
+        readonly property int titleFontSize: root.userConfig ? root.userConfig.titleFontSize : 20
+        readonly property int iconFontSize: root.userConfig ? root.userConfig.iconFontSize : 18
+        readonly property int textScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17
+        readonly property int claudeCodeScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17
+        readonly property real uiScale: root.uiScale
+        readonly property bool isEditMode: root.isEditMode
+    }
+    readonly property var sharedWidgetContext: sharedContextObject
 
     anchors.fill: parent
     focus: showCondition

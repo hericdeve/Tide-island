@@ -64,7 +64,7 @@ Item {
     readonly property int pageCount: 1 + widgetPageCount
     readonly property real clampedPageProgress: Math.max(0, Math.min(pageCount - 1, pageProgress))
     readonly property real pageSlideDistance: pagesContainer
-        ? Math.max(pagesContainer.fixedPageWidth, pagesContainer.width)
+        ? (pagesContainer.fixedPageWidth + pagesContainer.maxExtraPageWidth + 24)
         : Math.max(1, width)
 
     readonly property bool isReorderingShelf: fileShelfItem && fileShelfItem.reorderActive
@@ -105,15 +105,19 @@ Item {
             : 0;
     }
 
-    // Navigation is deliberately discrete: input never moves the page track.
-    // Only an accepted one-page switch animates pageProgress.
+    // Navigation settling duration & interactive tracking.
     readonly property int settleDuration: userConfig ? userConfig.swipeAnimationDuration : 220
     readonly property real pageSwipeActivationDistance: 12
+    readonly property real pageSwipeThreshold: (userConfig && userConfig.pageSwipeThreshold > 0)
+        ? (userConfig.pageSwipeThreshold / 100.0) : 0.22
     property bool isSettling: false
+    property bool isInteractive: false
+    readonly property bool isPageSettling: isSettling || isInteractive
     // Per-instance PerfProbe span id (several islands may slide at once).
     readonly property string perfSpanId: "page:expanded#" + Math.random().toString(36).slice(2, 7)
-    onIsSettlingChanged: {
-        if (isSettling)
+    readonly property bool gestureActive: isSettling || isInteractive
+    onGestureActiveChanged: {
+        if (gestureActive)
             PerfProbe.begin(perfSpanId, "page:expanded");
         else
             PerfProbe.end(perfSpanId);
@@ -126,7 +130,7 @@ Item {
             settleAnimation.stop();
         }
 
-        if (clampedTarget === currentPage) {
+        if (clampedTarget === currentPage && Math.abs(clampedTarget - root.pageProgress) < 0.001) {
             isSettling = false;
             pageProgress = clampedTarget;
             updateActivePageRequestedSizes();
@@ -157,6 +161,7 @@ Item {
             settleAnimation.stop();
         }
         isSettling = false;
+        isInteractive = false;
         const changed = (currentPage !== clamped);
         currentPage = clamped;
         pageProgress = clamped;
@@ -180,7 +185,7 @@ Item {
     }
 
     onPagesChanged: {
-        if (!isSettling && !settleAnimation.running) {
+        if (!isSettling && !isInteractive && !settleAnimation.running) {
             const clamped = Math.max(0, Math.min(pageCount - 1, currentPage));
             if (currentPage !== clamped) {
                 currentPage = clamped;
@@ -191,7 +196,7 @@ Item {
     }
 
     onCurrentPageChanged: {
-        if (!isSettling && !settleAnimation.running) {
+        if (!isSettling && !isInteractive && !settleAnimation.running) {
             pageProgress = currentPage;
         }
         root.updateActivePageRequestedSizes();
@@ -199,7 +204,7 @@ Item {
     }
 
     onInitialPageChanged: {
-        if (!isSettling && !settleAnimation.running) {
+        if (!isSettling && !isInteractive && !settleAnimation.running) {
             const clamped = Math.max(0, Math.min(pageCount - 1, initialPage));
             if (currentPage !== clamped) {
                 currentPage = clamped;
@@ -218,13 +223,23 @@ Item {
 
     clip: true
 
-    // Drag proxy retains MouseArea drag capture without moving the page track.
+    // Interactive drag proxy tracks real-time horizontal drag offset
     Item {
         id: pageDragProxy
         x: 0
+
+        onXChanged: {
+            if (pageSwipeMouseArea.drag.active && root.pageSlideDistance > 0) {
+                if (Math.abs(x) > 6) {
+                    root.isInteractive = true;
+                }
+                if (root.isInteractive) {
+                    root.pageProgress = Math.max(0, Math.min(root.pageCount - 1,
+                        pageSwipeMouseArea.dragStartProgress - (x / root.pageSlideDistance)));
+                }
+            }
+        }
     }
-
-
 
     // Direct multi-touch swipe support (when 2 fingers are detected on touch input)
     MultiPointTouchArea {
@@ -236,14 +251,55 @@ Item {
         maximumTouchPoints: 2
 
         property real startTouchX: 0
+        property real startTouchProgress: 0
+        property int startTouchPage: 0
 
         onPressed: (touchPoints) => {
+            if (touchPoints.length < 2) return;
             startTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
+            startTouchProgress = root.clampedPageProgress;
+            startTouchPage = root.currentPage;
+            if (settleAnimation.running) {
+                settleAnimation.stop();
+                root.isSettling = false;
+            }
+        }
+
+        onUpdated: (touchPoints) => {
+            if (touchPoints.length < 2 || root.pageSlideDistance <= 0) return;
+            const currentTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
+            const deltaX = currentTouchX - startTouchX;
+            if (Math.abs(deltaX) > 6) {
+                root.isInteractive = true;
+            }
+            if (root.isInteractive) {
+                root.pageProgress = Math.max(0, Math.min(root.pageCount - 1,
+                    startTouchProgress - (deltaX / root.pageSlideDistance)));
+            }
         }
 
         onReleased: (touchPoints) => {
-            const currentTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
-            root.switchForHorizontalDelta(currentTouchX - startTouchX);
+            if (root.isInteractive) {
+                const deltaProg = root.pageProgress - startTouchPage;
+                let targetPage = startTouchPage;
+                const thresh = root.pageSwipeThreshold;
+                if (deltaProg > thresh) {
+                    targetPage = Math.min(root.pageCount - 1, startTouchPage + 1);
+                } else if (deltaProg < -thresh) {
+                    targetPage = Math.max(0, startTouchPage - 1);
+                }
+                root.isInteractive = false;
+                root.settlePage(targetPage);
+            }
+            root.isInteractive = false;
+        }
+
+        onCanceled: () => {
+            if (root.isInteractive) {
+                root.isInteractive = false;
+                root.settlePage(startTouchPage);
+            }
+            root.isInteractive = false;
         }
     }
 
@@ -536,15 +592,43 @@ Item {
             NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
         }
 
+        property real dragStartProgress: 0
+        property int dragStartPage: 0
+
         onPressed: (mouse) => {
             pageDragProxy.x = 0;
+            dragStartProgress = root.clampedPageProgress;
+            dragStartPage = root.currentPage;
+            if (settleAnimation.running) {
+                settleAnimation.stop();
+                root.isSettling = false;
+            }
         }
 
         onReleased: (mouse) => {
-            if (drag.active || Math.abs(pageDragProxy.x) > 6) {
-                root.switchForHorizontalDelta(pageDragProxy.x);
+            if (drag.active || root.isInteractive || Math.abs(pageDragProxy.x) > 6) {
+                const deltaProg = root.pageProgress - dragStartPage;
+                let targetPage = dragStartPage;
+                const thresh = root.pageSwipeThreshold;
+                if (deltaProg > thresh) {
+                    targetPage = Math.min(root.pageCount - 1, dragStartPage + 1);
+                } else if (deltaProg < -thresh) {
+                    targetPage = Math.max(0, dragStartPage - 1);
+                }
+                root.isInteractive = false;
+                root.settlePage(targetPage);
             }
             pageDragProxy.x = 0;
+            root.isInteractive = false;
+        }
+
+        onCanceled: () => {
+            if (root.isInteractive) {
+                root.isInteractive = false;
+                root.settlePage(dragStartPage);
+            }
+            pageDragProxy.x = 0;
+            root.isInteractive = false;
         }
 
         Item {
@@ -613,9 +697,12 @@ Item {
 
                 width: pagesContainer.fixedPageWidth
                 height: pagesContainer.fixedPageHeight + root.shelfExtraHeight
-                x: 0
-                visible: true
-                enabled: root.currentPage === 0
+                x: Math.max(0, Math.round((pagesContainer.width - width) / 2))
+                opacity: Math.max(0, 1 - Math.abs(pIdx - root.clampedPageProgress))
+                visible: opacity > 0.001
+                enabled: root.currentPage === 0 && Math.abs(pIdx - root.clampedPageProgress) < 0.05
+                layer.enabled: (root.isSettling || root.isInteractive) && Math.abs(pIdx - root.clampedPageProgress) <= 1.05
+                layer.smooth: true
                 FileShelfLayer {
                     id: fileShelfItem
                     anchors.fill: parent
@@ -629,7 +716,7 @@ Item {
                     cameraMirrorActive: root.cameraMirrorActive
                     isEditMode: root.isEditMode
                     currentPage: root.currentPage
-                    isPageSettling: root.isSettling
+                    isPageSettling: root.isSettling || root.isInteractive
 
                     onCloseRequested: root.closeRequested()
                     onPageSelected: (idx) => root.settlePage(idx)
@@ -651,9 +738,12 @@ Item {
 
                     width: pagesContainer.clampedPageWidth(slotGrid.requestedContentWidth)
                     height: pagesContainer.clampedPageHeight(slotGrid.requestedContentHeight)
-                    x: pIdx * root.pageSlideDistance
-                    visible: true
-                    enabled: pIdx === root.currentPage
+                    x: pIdx * root.pageSlideDistance + Math.max(0, Math.round((pagesContainer.width - width) / 2))
+                    opacity: Math.max(0, 1 - Math.abs(pIdx - root.clampedPageProgress))
+                    visible: opacity > 0.001
+                    enabled: pIdx === root.currentPage && Math.abs(pIdx - root.clampedPageProgress) < 0.05
+                    layer.enabled: (root.isSettling || root.isInteractive) && Math.abs(pIdx - root.clampedPageProgress) <= 1.05
+                    layer.smooth: true
                     WidgetSlotGrid {
                         id: slotGrid
                     anchors.fill: parent

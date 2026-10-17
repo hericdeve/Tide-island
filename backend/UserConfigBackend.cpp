@@ -1631,20 +1631,20 @@ void UserConfigBackend::setNotchSideSwipeThreshold(int threshold)
     writeConfigJsonField(m_userConfigPath, QStringLiteral("notchSideSwipeThreshold"), m_notchSideSwipeThreshold);
 }
 
-int UserConfigBackend::circleSwipeDistanceThreshold() const
+int UserConfigBackend::pageSwipeThreshold() const
 {
-    return m_circleSwipeDistanceThreshold;
+    return m_pageSwipeThreshold;
 }
 
-void UserConfigBackend::setCircleSwipeDistanceThreshold(int distance)
+void UserConfigBackend::setPageSwipeThreshold(int threshold)
 {
-    const int bounded = std::clamp(distance, 30, 250);
-    if (m_circleSwipeDistanceThreshold == bounded)
+    const int bounded = std::clamp(threshold, 10, 45);
+    if (m_pageSwipeThreshold == bounded)
         return;
 
-    m_circleSwipeDistanceThreshold = bounded;
-    emit circleSwipeDistanceThresholdChanged();
-    writeConfigJsonField(m_userConfigPath, QStringLiteral("circleSwipeDistanceThreshold"), m_circleSwipeDistanceThreshold);
+    m_pageSwipeThreshold = bounded;
+    emit pageSwipeThresholdChanged();
+    writeConfigJsonField(m_userConfigPath, QStringLiteral("pageSwipeThreshold"), m_pageSwipeThreshold);
 }
 
 double UserConfigBackend::islandSpringStiffness() const
@@ -2051,7 +2051,7 @@ void UserConfigBackend::loadConfig()
 
     updateField(this, m_pageSwipeVelocity, jsonBoundedDouble(configObject, QLatin1String("pageSwipeVelocity"), 0.35, 0.10, 1.00), &UserConfigBackend::pageSwipeVelocityChanged);
     updateField(this, m_notchSideSwipeThreshold, jsonBoundedInt(configObject, QLatin1String("notchSideSwipeThreshold"), 28, 10, 60), &UserConfigBackend::notchSideSwipeThresholdChanged);
-    updateField(this, m_circleSwipeDistanceThreshold, jsonBoundedInt(configObject, QLatin1String("circleSwipeDistanceThreshold"), 95, 30, 250), &UserConfigBackend::circleSwipeDistanceThresholdChanged);
+    updateField(this, m_pageSwipeThreshold, jsonBoundedInt(configObject, QLatin1String("pageSwipeThreshold"), 22, 10, 45), &UserConfigBackend::pageSwipeThresholdChanged);
 
     updateField(this, m_islandSpringStiffness, jsonBoundedDouble(configObject, QLatin1String("islandSpringStiffness"), 4.0, 1.0, 10.0), &UserConfigBackend::islandSpringStiffnessChanged);
     updateField(this, m_islandSpringDamping, jsonBoundedDouble(configObject, QLatin1String("islandSpringDamping"), 0.33, 0.10, 1.00), &UserConfigBackend::islandSpringDampingChanged);

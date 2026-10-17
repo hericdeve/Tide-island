@@ -132,7 +132,7 @@ class UserConfigBackend final : public QObject {
 
     Q_PROPERTY(double pageSwipeVelocity READ pageSwipeVelocity WRITE setPageSwipeVelocity NOTIFY pageSwipeVelocityChanged FINAL)
     Q_PROPERTY(int notchSideSwipeThreshold READ notchSideSwipeThreshold WRITE setNotchSideSwipeThreshold NOTIFY notchSideSwipeThresholdChanged FINAL)
-    Q_PROPERTY(int circleSwipeDistanceThreshold READ circleSwipeDistanceThreshold WRITE setCircleSwipeDistanceThreshold NOTIFY circleSwipeDistanceThresholdChanged FINAL)
+    Q_PROPERTY(int pageSwipeThreshold READ pageSwipeThreshold WRITE setPageSwipeThreshold NOTIFY pageSwipeThresholdChanged FINAL)
 
     Q_PROPERTY(double islandSpringStiffness READ islandSpringStiffness WRITE setIslandSpringStiffness NOTIFY islandSpringStiffnessChanged FINAL)
     Q_PROPERTY(double islandSpringDamping READ islandSpringDamping WRITE setIslandSpringDamping NOTIFY islandSpringDampingChanged FINAL)
@@ -301,8 +301,8 @@ public:
     void setPageSwipeVelocity(double velocity);
     int notchSideSwipeThreshold() const;
     void setNotchSideSwipeThreshold(int threshold);
-    int circleSwipeDistanceThreshold() const;
-    void setCircleSwipeDistanceThreshold(int distance);
+    int pageSwipeThreshold() const;
+    void setPageSwipeThreshold(int threshold);
 
     double islandSpringStiffness() const;
     void setIslandSpringStiffness(double stiffness);
@@ -433,7 +433,7 @@ signals:
     void weatherRefreshIntervalChanged();
     void pageSwipeVelocityChanged();
     void notchSideSwipeThresholdChanged();
-    void circleSwipeDistanceThresholdChanged();
+    void pageSwipeThresholdChanged();
     void islandSpringStiffnessChanged();
     void islandSpringDampingChanged();
     void swipeAnimationDurationChanged();
@@ -554,7 +554,7 @@ private:
     int m_weatherRefreshInterval = 1800000;
     double m_pageSwipeVelocity = 0.35;
     int m_notchSideSwipeThreshold = 28;
-    int m_circleSwipeDistanceThreshold = 95;
+    int m_pageSwipeThreshold = 22;
     double m_islandSpringStiffness = 4.0;
     double m_islandSpringDamping = 0.33;
     int m_swipeAnimationDuration = 220;

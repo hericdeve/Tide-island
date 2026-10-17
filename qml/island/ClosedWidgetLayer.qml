@@ -108,8 +108,12 @@ Item {
             : closedW;
     }
     readonly property real clampedPageProgress: Math.max(0, Math.min(pageCount - 1, pageProgress))
-    readonly property real pageSlideDistance: Math.max(1, pageStrip.width)
-
+    readonly property real maxExtraClosedWidth: {
+        const enabled = userConfig ? userConfig.dynamicResizeEnabledMinimum === true : false;
+        const pct = (userConfig && userConfig.dynamicResizeMaxPctMinimum !== undefined) ? userConfig.dynamicResizeMaxPctMinimum : 0;
+        return enabled ? Math.round(effectiveBasePageWidth * pct / 100.0) : 0;
+    }
+    readonly property real pageSlideDistance: Math.max(1, effectiveBasePageWidth + maxExtraClosedWidth + 24)
     property real requestedContentWidth: 0
     property real requestedContentHeight: 0
 
@@ -121,15 +125,19 @@ Item {
             ? Number(curPageItem.requestedContentHeight) : 0;
     }
 
-    // Navigation is deliberately discrete: input never moves the page track.
-    // Only an accepted one-page switch animates pageProgress.
+    // Navigation settling duration & interactive tracking.
     readonly property int settleDuration: userConfig ? userConfig.swipeAnimationDuration : 220
     readonly property real pageSwipeActivationDistance: 12
+    readonly property real pageSwipeThreshold: (userConfig && userConfig.pageSwipeThreshold > 0)
+        ? (userConfig.pageSwipeThreshold / 100.0) : 0.22
     property bool isSettling: false
+    property bool isInteractive: false
+    readonly property bool isPageSettling: isSettling || isInteractive
     // Per-instance PerfProbe span id (several islands may slide at once).
     readonly property string perfSpanId: "page:closed#" + Math.random().toString(36).slice(2, 7)
-    onIsSettlingChanged: {
-        if (isSettling)
+    readonly property bool gestureActive: isSettling || isInteractive
+    onGestureActiveChanged: {
+        if (gestureActive)
             PerfProbe.begin(perfSpanId, "page:closed");
         else
             PerfProbe.end(perfSpanId);
@@ -142,7 +150,7 @@ Item {
             settleAnimation.stop();
         }
 
-        if (clampedTarget === currentPage) {
+        if (clampedTarget === currentPage && Math.abs(clampedTarget - root.pageProgress) < 0.001) {
             isSettling = false;
             pageProgress = clampedTarget;
             updateActivePageRequestedSizes();
@@ -173,6 +181,7 @@ Item {
             settleAnimation.stop();
         }
         isSettling = false;
+        isInteractive = false;
         const changed = (currentPage !== clamped);
         currentPage = clamped;
         pageProgress = clamped;
@@ -205,7 +214,7 @@ Item {
     onCurrentPageChanged: {
         root.dotsVisible = true;
         dotsFadeTimer.restart();
-        if (!isSettling && !settleAnimation.running) {
+        if (!isSettling && !isInteractive && !settleAnimation.running) {
             pageProgress = currentPage;
         }
         root.updateActivePageRequestedSizes();
@@ -225,29 +234,31 @@ Item {
     }
 
     // Shared context passed down into each Minimum widget
-    readonly property var sharedWidgetContext: ({
-        activePlayer: null,
-        currentTrack: root.currentTrack,
-        currentArtist: root.currentArtist,
-        currentArtUrl: root.currentArtUrl,
-        isPlaying: root.isPlaying,
-        trackProgress: root.trackProgress,
-        timePlayed: "0:00",
-        timeTotal: "0:00",
-        batteryCapacity: root.batteryCapacity,
-        isCharging: root.isCharging,
-        currentTime: root.currentTime,
-        iconFontFamily: root.iconFontFamily,
-        textFontFamily: root.textFontFamily,
-        heroFontFamily: root.heroFontFamily,
-        bodyFontSize: root.userConfig ? root.userConfig.bodyFontSize : 16,
-        titleFontSize: root.userConfig ? root.userConfig.titleFontSize : 20,
-        iconFontSize: root.userConfig ? root.userConfig.iconFontSize : 18,
-        textScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17,
-        claudeCodeScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17,
-        uiScale: 1.0,
-        isEditMode: root.isEditMode
-    })
+    QtObject {
+        id: closedSharedContextObject
+        readonly property var activePlayer: null
+        readonly property string currentTrack: root.currentTrack
+        readonly property string currentArtist: root.currentArtist
+        readonly property string currentArtUrl: root.currentArtUrl
+        readonly property bool isPlaying: root.isPlaying
+        readonly property real trackProgress: root.trackProgress
+        readonly property string timePlayed: "0:00"
+        readonly property string timeTotal: "0:00"
+        readonly property int batteryCapacity: root.batteryCapacity
+        readonly property bool isCharging: root.isCharging
+        readonly property string currentTime: root.currentTime
+        readonly property string iconFontFamily: root.iconFontFamily
+        readonly property string textFontFamily: root.textFontFamily
+        readonly property string heroFontFamily: root.heroFontFamily
+        readonly property int bodyFontSize: root.userConfig ? root.userConfig.bodyFontSize : 16
+        readonly property int titleFontSize: root.userConfig ? root.userConfig.titleFontSize : 20
+        readonly property int iconFontSize: root.userConfig ? root.userConfig.iconFontSize : 18
+        readonly property int textScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17
+        readonly property int claudeCodeScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17
+        readonly property real uiScale: 1.0
+        readonly property bool isEditMode: root.isEditMode
+    }
+    readonly property var sharedWidgetContext: closedSharedContextObject
 
     // Hold-to-add-page animations (matching circle mode with 250ms pause delay)
     SequentialAnimation {
@@ -361,6 +372,8 @@ Item {
         property real startY: 0
         property bool moved: false
         property bool isHoldTriggered: false
+        property real dragStartProgress: 0
+        property int dragStartPage: 0
 
         onPressed: (mouse) => {
             if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton) {
@@ -368,6 +381,8 @@ Item {
             }
             startX = mouse.x;
             startY = mouse.y;
+            dragStartProgress = root.clampedPageProgress;
+            dragStartPage = root.currentPage;
             moved = false;
             isHoldTriggered = false;
             root.holdProgress = 0.0;
@@ -380,8 +395,17 @@ Item {
                 const dy = mouse.y - startY;
                 if (!moved && Math.hypot(dx, dy) > 8) {
                     moved = true;
+                    root.isInteractive = true;
                     holdProgressAnim.stop();
+                    if (settleAnimation.running) {
+                        settleAnimation.stop();
+                        root.isSettling = false;
+                    }
                     root.holdProgress = 0.0;
+                }
+                if (moved && root.pageCount > 1 && root.pageSlideDistance > 0) {
+                    root.pageProgress = Math.max(0, Math.min(root.pageCount - 1,
+                        dragStartProgress - (dx / root.pageSlideDistance)));
                 }
             }
         }
@@ -389,6 +413,10 @@ Item {
         onCanceled: {
             holdProgressAnim.stop();
             root.holdProgress = 0.0;
+            if (root.isInteractive) {
+                root.isInteractive = false;
+                root.settlePage(dragStartPage);
+            }
             moved = false;
             isHoldTriggered = false;
         }
@@ -415,11 +443,20 @@ Item {
             }
 
             if (moved && root.pageCount > 1) {
-                const dx = mouse.x - startX;
-                root.switchForHorizontalDelta(dx);
+                root.isInteractive = false;
+                const deltaProg = root.pageProgress - dragStartPage;
+                let targetPage = dragStartPage;
+                const thresh = root.pageSwipeThreshold;
+                if (deltaProg > thresh) {
+                    targetPage = Math.min(root.pageCount - 1, dragStartPage + 1);
+                } else if (deltaProg < -thresh) {
+                    targetPage = Math.max(0, dragStartPage - 1);
+                }
+                root.settlePage(targetPage);
                 moved = false;
                 return;
             }
+            root.isInteractive = false;
 
             if (root.isEditMode) {
                 root.isEditMode = false;
@@ -453,14 +490,55 @@ Item {
         maximumTouchPoints: 2
 
         property real startTouchX: 0
+        property real startTouchProgress: 0
+        property int startTouchPage: 0
 
         onPressed: (touchPoints) => {
+            if (touchPoints.length < 2) return;
             startTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
+            startTouchProgress = root.clampedPageProgress;
+            startTouchPage = root.currentPage;
+            if (settleAnimation.running) {
+                settleAnimation.stop();
+                root.isSettling = false;
+            }
+        }
+
+        onUpdated: (touchPoints) => {
+            if (touchPoints.length < 2 || root.pageSlideDistance <= 0) return;
+            const currentTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
+            const deltaX = currentTouchX - startTouchX;
+            if (Math.abs(deltaX) > 6) {
+                root.isInteractive = true;
+            }
+            if (root.isInteractive) {
+                root.pageProgress = Math.max(0, Math.min(root.pageCount - 1,
+                    startTouchProgress - (deltaX / root.pageSlideDistance)));
+            }
         }
 
         onReleased: (touchPoints) => {
-            const currentTouchX = (touchPoints[0].x + touchPoints[1].x) / 2;
-            root.switchForHorizontalDelta(currentTouchX - startTouchX);
+            if (root.isInteractive) {
+                const deltaProg = root.pageProgress - startTouchPage;
+                let targetPage = startTouchPage;
+                const thresh = root.pageSwipeThreshold;
+                if (deltaProg > thresh) {
+                    targetPage = Math.min(root.pageCount - 1, startTouchPage + 1);
+                } else if (deltaProg < -thresh) {
+                    targetPage = Math.max(0, startTouchPage - 1);
+                }
+                root.isInteractive = false;
+                root.settlePage(targetPage);
+            }
+            root.isInteractive = false;
+        }
+
+        onCanceled: () => {
+            if (root.isInteractive) {
+                root.isInteractive = false;
+                root.settlePage(startTouchPage);
+            }
+            root.isInteractive = false;
         }
     }
 
@@ -740,9 +818,11 @@ Item {
                 width: pageStrip.width
                 height: pageStrip.height
                 x: pIdx * root.pageSlideDistance
-                opacity: 1.0
-                visible: true
-                enabled: pIdx === root.currentPage
+                layer.enabled: (root.isSettling || root.isInteractive) && Math.abs(pIdx - root.clampedPageProgress) <= 1.05
+                layer.smooth: true
+                opacity: Math.max(0, 1 - Math.abs(pIdx - root.clampedPageProgress))
+                visible: opacity > 0.001
+                enabled: pIdx === root.currentPage && Math.abs(pIdx - root.clampedPageProgress) < 0.05
 
                 // Delete custom page button on empty custom pages
                 Rectangle {

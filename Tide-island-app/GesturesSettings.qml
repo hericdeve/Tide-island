@@ -105,22 +105,22 @@ PagePanel {
                     SplitLine { width: parent.width }
 
                     SettingsSliderRow {
-                        title: "Two-Finger Swipe Distance"
-                        description: "Touchpad two-finger travel required to switch pages across Expanded, Closed, Circle, and Library views"
-                        keyName: "circleSwipeDistanceThreshold"
-                        fallbackValue: 95
-                        minimumValue: 30
-                        maximumValue: 250
-                        stepSize: 5
-                        suffix: " px"
+                        title: "Page Switch Drag Threshold"
+                        description: "Fraction of page width dragged before release commits to the next page (Upstream default: 22%)"
+                        keyName: "pageSwipeThreshold"
+                        fallbackValue: 22
+                        minimumValue: 10
+                        maximumValue: 45
+                        stepSize: 1
+                        suffix: "%"
                         width: parent.width
                     }
 
                     SplitLine { width: parent.width }
 
                     SettingsSliderRow {
-                        title: "Swipe Flick Velocity"
-                        description: "Minimum flick speed required for fast page switches and island side-swipe actions (higher = less sensitive)"
+                        title: "Island Flick Velocity"
+                        description: "Minimum flick speed required to trigger side-swipe actions on the notch (higher = less sensitive)"
                         keyName: "pageSwipeVelocity"
                         fallbackValue: 0.35
                         minimumValue: 0.10
