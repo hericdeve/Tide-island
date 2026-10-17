@@ -1,6 +1,8 @@
 #include "TodoistBackend.h"
 
+#include <QFile>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QVariantList>
 #include <QVariantMap>
@@ -8,12 +10,76 @@
 class TodoistBackendTests final : public QObject {
     Q_OBJECT
 
+private:
+    QTemporaryDir m_tempDir;
+    QString m_mockTdPath;
+
 private slots:
+    void initTestCase();
+    void cleanupTestCase();
     void defaultValues();
     void colorToHexMapping();
     void filterSwitching();
-    void liveCliSync();
+    void cliSync();
+    void cliUnavailable();
 };
+
+void TodoistBackendTests::initTestCase() {
+    QVERIFY(m_tempDir.isValid());
+    m_mockTdPath = m_tempDir.filePath(QStringLiteral("mock_td.sh"));
+
+    QFile file(m_mockTdPath);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
+
+    const char mockScript[] =
+        "#!/bin/sh\n"
+        "cmd=\"$1\"\n"
+        "sub=\"$2\"\n"
+        "\n"
+        "if [ \"$cmd\" = \"auth\" ] && [ \"$sub\" = \"status\" ]; then\n"
+        "    printf '✓ Authenticated (default)\\n  Email: test@example.com\\n  Name:  Test User\\n  Mode:  read-write\\n'\n"
+        "    exit 0\n"
+        "fi\n"
+        "\n"
+        "if [ \"$cmd\" = \"project\" ] && [ \"$sub\" = \"list\" ]; then\n"
+        "    printf '{\"results\":[{\"id\":\"proj1\",\"name\":\"Work\",\"color\":\"berry_red\",\"isFavorite\":true,\"url\":\"https://todoist.com/app/project/proj1\"}]}\\n'\n"
+        "    exit 0\n"
+        "fi\n"
+        "\n"
+        "if [ \"$cmd\" = \"label\" ] && [ \"$sub\" = \"list\" ]; then\n"
+        "    printf '{\"results\":[{\"id\":\"lbl1\",\"name\":\"urgent\",\"color\":\"red\",\"isFavorite\":false}]}\\n'\n"
+        "    exit 0\n"
+        "fi\n"
+        "\n"
+        "if [ \"$cmd\" = \"stats\" ]; then\n"
+        "    printf '{\"karma\":12500,\"karmaTrend\":\"up\",\"completedCount\":42,\"goals\":{\"dailyGoal\":5,\"weeklyGoal\":30,\"currentDailyStreak\":{\"count\":3}}}\\n'\n"
+        "    exit 0\n"
+        "fi\n"
+        "\n"
+        "if [ \"$cmd\" = \"today\" ] || [ \"$cmd\" = \"upcoming\" ] || [ \"$cmd\" = \"inbox\" ] || [ \"$cmd\" = \"task\" ]; then\n"
+        "    printf '{\"results\":[{\"id\":\"task-123\",\"content\":\"Test Task 1\",\"description\":\"Test description\",\"priority\":4,\"due\":{\"isRecurring\":false,\"string\":\"today\",\"date\":\"2026-10-17\"},\"projectId\":\"proj1\",\"labels\":[\"urgent\"],\"url\":\"https://todoist.com/showTask?id=task-123\"}]}\\n'\n"
+        "    exit 0\n"
+        "fi\n"
+        "\n"
+        "if [ \"$cmd\" = \"completed\" ]; then\n"
+        "    printf '{\"results\":[]}\\n'\n"
+        "    exit 0\n"
+        "fi\n"
+        "\n"
+        "printf '{\"results\":[]}\\n'\n"
+        "exit 0\n";
+
+    file.write(mockScript);
+    file.close();
+    QVERIFY(file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner |
+                                QFileDevice::ReadUser | QFileDevice::ExeUser));
+
+    qputenv("TIDE_ISLAND_TODOIST_TD_PATH", m_mockTdPath.toLocal8Bit());
+}
+
+void TodoistBackendTests::cleanupTestCase() {
+    qunsetenv("TIDE_ISLAND_TODOIST_TD_PATH");
+}
 
 void TodoistBackendTests::defaultValues() {
     TodoistBackend backend;
@@ -50,25 +116,35 @@ void TodoistBackendTests::filterSwitching() {
     QCOMPARE(spy.count(), 3);
 }
 
-void TodoistBackendTests::liveCliSync() {
+void TodoistBackendTests::cliSync() {
     TodoistBackend backend;
     QSignalSpy readySpy(&backend, &TodoistBackend::readyChanged);
 
-    // Wait for initial async CLI auth check
-    QVERIFY(readySpy.wait(3000));
+    // Wait for async mock CLI auth check
+    QVERIFY(readySpy.wait(2000));
     QVERIFY(backend.isReady());
-    QVERIFY(!backend.authUser().isEmpty());
+    QCOMPARE(backend.authUser(), QStringLiteral("test@example.com"));
 
     QSignalSpy tasksSpy(&backend, &TodoistBackend::tasksChanged);
-    QVERIFY(tasksSpy.wait(3000));
-    QVERIFY(backend.tasks().size() > 0);
+    QVERIFY(tasksSpy.wait(2000));
+    QCOMPARE(backend.tasks().size(), 1);
 
     // Verify first task structure
     const QVariantMap firstTask = backend.tasks().first().toMap();
-    QVERIFY(!firstTask.value(QStringLiteral("id")).toString().isEmpty());
-    QVERIFY(!firstTask.value(QStringLiteral("content")).toString().isEmpty());
-    QVERIFY(firstTask.contains(QStringLiteral("priority")));
-    QVERIFY(firstTask.contains(QStringLiteral("priorityColor")));
+    QCOMPARE(firstTask.value(QStringLiteral("id")).toString(), QStringLiteral("task-123"));
+    QCOMPARE(firstTask.value(QStringLiteral("content")).toString(), QStringLiteral("Test Task 1"));
+    QCOMPARE(firstTask.value(QStringLiteral("priority")).toInt(), 4);
+    QCOMPARE(firstTask.value(QStringLiteral("priorityColor")).toString(), QStringLiteral("#de4c4a"));
+    QCOMPARE(firstTask.value(QStringLiteral("projectName")).toString(), QStringLiteral("Work"));
+}
+
+void TodoistBackendTests::cliUnavailable() {
+    qputenv("TIDE_ISLAND_TODOIST_TD_PATH", "disabled");
+    TodoistBackend backend;
+    QVERIFY(!backend.isReady());
+    QVERIFY(!backend.lastError().isEmpty());
+    // Restore mock path
+    qputenv("TIDE_ISLAND_TODOIST_TD_PATH", m_mockTdPath.toLocal8Bit());
 }
 
 QTEST_MAIN(TodoistBackendTests)

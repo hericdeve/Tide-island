@@ -10,6 +10,14 @@
 
 static QString findTdPath()
 {
+    const QString overridePath = qEnvironmentVariable("TIDE_ISLAND_TODOIST_TD_PATH");
+    if (!overridePath.isEmpty()) {
+        if (overridePath == QLatin1String("none") || overridePath == QLatin1String("disabled"))
+            return QString();
+        if (QFileInfo::exists(overridePath))
+            return overridePath;
+    }
+
     QString found = QStandardPaths::findExecutable(QStringLiteral("td"));
     if (!found.isEmpty())
         return found;
@@ -83,8 +91,9 @@ TodoistBackend::~TodoistBackend()
         m_activeProcess->disconnect(this);
         if (m_activeProcess->state() != QProcess::NotRunning) {
             m_activeProcess->kill();
-            m_activeProcess->waitForFinished(500);
+            m_activeProcess->waitForFinished(1000);
         }
+        delete m_activeProcess;
         m_activeProcess = nullptr;
     }
 }
