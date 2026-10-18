@@ -130,8 +130,7 @@ FocusScope {
                     width: Math.min(120, projectRow.implicitWidth + 14)
                     radius: 6
                     color: StyleTokens.input
-                    border.width: 1
-                    border.color: StyleTokens.inputBorder
+                    border.width: 0
                     clip: true
 
                     Row {
@@ -170,11 +169,9 @@ FocusScope {
                     radius: 6
                     readonly property color chipColor: root.priorityColors[root.editPriority] || "#808080"
                     color: chipColor
-                    border.width: 1
-                    border.color: chipColor
+                    border.width: 0
 
                     Behavior on color { ColorAnimation { duration: 120 } }
-                    Behavior on border.color { ColorAnimation { duration: 120 } }
 
                     Row {
                         id: prioRow
@@ -216,11 +213,9 @@ FocusScope {
                     radius: 6
                     readonly property bool hasDue: root.editDue.length > 0 && root.editDue.toLowerCase() !== "no date"
                     color: hasDue ? StyleTokens.accent : StyleTokens.input
-                    border.width: 1
-                    border.color: hasDue ? StyleTokens.accent : StyleTokens.inputBorder
+                    border.width: 0
 
                     Behavior on color { ColorAnimation { duration: 120 } }
-                    Behavior on border.color { ColorAnimation { duration: 120 } }
 
                     Row {
                         id: dueRow
@@ -440,8 +435,7 @@ FocusScope {
                                 height: parent.height
                                 radius: StyleTokens.radiusPrompt
                                 color: StyleTokens.input
-                                border.width: commentInput.activeFocus ? 1.5 : 1.0
-                                border.color: commentInput.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
+                                border.width: 0
 
                                 Row {
                                     anchors.fill: parent

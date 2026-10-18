@@ -180,9 +180,8 @@ Item {
                                 height: 24
                                 width: tabLabelText.implicitWidth + (modelData.badge > 0 ? 30 : 16)
                                 radius: StyleTokens.radiusButton
-                                color: isTabActive ? StyleTokens.accent : (tabMouseArea.containsMouse ? StyleTokens.moduleHover : StyleTokens.input)
-                                border.width: 1
-                                border.color: isTabActive ? StyleTokens.accent : StyleTokens.inputBorder
+                                color: isTabActive ? StyleTokens.accent : (tabMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input)
+                                border.width: 0
                                 Behavior on color { ColorAnimation { duration: 120 } }
 
                                 Row {
@@ -291,15 +290,13 @@ Item {
                 height: 28
                 width: projectBadgeRow.implicitWidth + 18
                 radius: StyleTokens.radiusButton
-                color: backMouseArea.containsMouse ? StyleTokens.moduleHover : StyleTokens.input
-                border.width: 1
-                border.color: backMouseArea.containsMouse ? StyleTokens.accentSoft : StyleTokens.inputBorder
+                color: backMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input
+                border.width: 0
                 scale: backMouseArea.pressed ? 0.96 : (backMouseArea.containsMouse ? 1.02 : 1.0)
                 transformOrigin: Item.Center
 
                 Behavior on scale { NumberAnimation { duration: 100 } }
                 Behavior on color { ColorAnimation { duration: 120 } }
-                Behavior on border.color { ColorAnimation { duration: 120 } }
 
                 Row {
                     id: projectBadgeRow
@@ -371,9 +368,9 @@ Item {
                         height: 22
                         width: 30
                         radius: 6
-                        color: root.selectedPriorityFilter === modelData.p ? modelData.color : StyleTokens.input
-                        border.width: 1
-                        border.color: root.selectedPriorityFilter === modelData.p ? modelData.color : StyleTokens.inputBorder
+                        color: root.selectedPriorityFilter === modelData.p ? modelData.color : (prioMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input)
+                        border.width: 0
+                        Behavior on color { ColorAnimation { duration: 120 } }
 
                         WidgetTextView {
                             anchors.centerIn: parent
@@ -384,7 +381,9 @@ Item {
                         }
 
                         MouseArea {
+                            id: prioMouseArea
                             anchors.fill: parent
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.selectedPriorityFilter = modelData.p
                         }
@@ -484,13 +483,11 @@ Item {
                     height: 46
                     radius: StyleTokens.radiusPrompt
                     color: projectMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input
-                    border.width: 1
-                    border.color: projectMouseArea.containsMouse ? StyleTokens.accentSoft : StyleTokens.inputBorder
+                    border.width: 0
                     scale: projectMouseArea.pressed ? 0.98 : (projectMouseArea.containsMouse ? 1.015 : 1.0)
                     transformOrigin: Item.Center
                     Behavior on scale { NumberAnimation { duration: 90 } }
                     Behavior on color { ColorAnimation { duration: 120 } }
-                    Behavior on border.color { ColorAnimation { duration: 120 } }
                     Row {
                         anchors.fill: parent
                         anchors.leftMargin: 10
@@ -618,8 +615,7 @@ Item {
         width: toastRow.implicitWidth + 24
         radius: StyleTokens.radiusPrompt
         color: StyleTokens.panel
-        border.width: 1.0
-        border.color: StyleTokens.inputBorder
+        border.width: 0
         visible: root.showUndoToast
         z: 100
 

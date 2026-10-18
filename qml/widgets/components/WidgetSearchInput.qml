@@ -29,8 +29,8 @@ Rectangle {
     height: inputHeight
     radius: radiusOverride
     color: StyleTokens.input
-    border.width: inputField.activeFocus ? 1.5 : 1.0
-    border.color: inputField.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
+    border.width: inputField.activeFocus ? 1.0 : 0.0
+    border.color: StyleTokens.accent
 
     Behavior on border.color {
         ColorAnimation { duration: StyleTokens.durationFast }

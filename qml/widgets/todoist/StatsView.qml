@@ -23,8 +23,7 @@ Rectangle {
 
     color: StyleTokens.module
     radius: StyleTokens.radiusModule
-    border.width: 1.0
-    border.color: StyleTokens.inputBorder
+    border.width: 0
     clip: true
 
     Column {
@@ -139,8 +138,7 @@ Rectangle {
                 width: parent.width / 2 - 6
                 radius: StyleTokens.radiusPrompt
                 color: StyleTokens.input
-                border.width: 1
-                border.color: StyleTokens.inputBorder
+                border.width: 0
                 Row {
                     anchors.centerIn: parent
                     spacing: 6
@@ -169,8 +167,7 @@ Rectangle {
                 width: parent.width / 2 - 6
                 radius: StyleTokens.radiusPrompt
                 color: StyleTokens.input
-                border.width: 1
-                border.color: StyleTokens.inputBorder
+                border.width: 0
                 Row {
                     anchors.centerIn: parent
                     spacing: 6

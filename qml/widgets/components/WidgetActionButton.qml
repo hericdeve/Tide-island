@@ -66,8 +66,7 @@ Rectangle {
 
     radius: Math.min(height / 2, radiusOverride)
     color: computedBackground
-    border.width: buttonStyle === "secondary" && !isHovered ? 1 : 0
-    border.color: StyleTokens.track
+    border.width: 0
 
     // Auto dimensions
     implicitHeight: variant === "icon" ? 28 : 28

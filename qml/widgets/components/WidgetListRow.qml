@@ -32,11 +32,9 @@ Rectangle {
         if (isHovered) return StyleTokens.cardFillHover;
         return StyleTokens.transparent;
     }
-    border.width: isHovered ? 1.0 : 0.0
-    border.color: StyleTokens.inputBorder
+    border.width: 0
 
     Behavior on color { ColorAnimation { duration: 120 } }
-    Behavior on border.width { NumberAnimation { duration: 120 } }
 
     HoverHandler {
         id: rowHoverHandler
