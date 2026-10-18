@@ -10,6 +10,7 @@
 #include <QObject>
 #include <QProcess>
 #include <QQueue>
+#include <QHash>
 #include <QSet>
 #include <QStandardPaths>
 #include <QString>
@@ -28,8 +29,11 @@ class TodoistBackend final : public QObject {
 
     Q_PROPERTY(bool ready READ isReady NOTIFY readyChanged FINAL)
     Q_PROPERTY(bool loading READ isLoading NOTIFY loadingChanged FINAL)
+    Q_PROPERTY(bool isSyncing READ isSyncing NOTIFY syncingChanged FINAL)
     Q_PROPERTY(QString authUser READ authUser NOTIFY authUserChanged FINAL)
     Q_PROPERTY(QString currentFilter READ currentFilter WRITE setCurrentFilter NOTIFY currentFilterChanged FINAL)
+    Q_PROPERTY(QString currentProjectName READ currentProjectName NOTIFY currentFilterChanged FINAL)
+    Q_PROPERTY(QString currentProjectColor READ currentProjectColor NOTIFY currentFilterChanged FINAL)
     Q_PROPERTY(QVariantList tasks READ tasks NOTIFY tasksChanged FINAL)
     Q_PROPERTY(QVariantList projects READ projects NOTIFY projectsChanged FINAL)
     Q_PROPERTY(QVariantList labels READ labels NOTIFY labelsChanged FINAL)
@@ -50,8 +54,11 @@ public:
 
     bool isReady() const { return m_ready; }
     bool isLoading() const { return m_loading; }
+    bool isSyncing() const { return m_activeProcess != nullptr || !m_jobQueue.isEmpty(); }
     QString authUser() const { return m_authUser; }
     QString currentFilter() const { return m_currentFilter; }
+    QString currentProjectName() const;
+    QString currentProjectColor() const;
     QVariantList tasks() const { return m_tasks; }
     QVariantList projects() const { return m_projects; }
     QVariantList labels() const { return m_labels; }
@@ -90,10 +97,13 @@ public:
     Q_INVOKABLE void openInBrowser(const QString &taskId);
     Q_INVOKABLE void createProject(const QString &name, const QString &color);
     Q_INVOKABLE QString colorToHex(const QString &colorName) const;
+    Q_INVOKABLE QString resolveProjectName(const QString &projectId) const;
+    Q_INVOKABLE QString resolveProjectColor(const QString &projectId) const;
 
 signals:
     void readyChanged();
     void loadingChanged();
+    void syncingChanged();
     void authUserChanged();
     void currentFilterChanged();
     void tasksChanged();
@@ -117,17 +127,19 @@ private:
 
     void checkCliAvailability();
     void runCommand(const QStringList &args,
-                    std::function<void(int exitCode, const QByteArray &out, const QByteArray &err)> callback);
+                    std::function<void(int exitCode, const QByteArray &out, const QByteArray &err)> callback,
+                    bool priority = false);
     void processNextJob();
-    void fetchTasksForCurrentFilter();
+    void cancelPendingFilterFetches();
+    void updateLoadingState();
+    void fetchTasksForCurrentFilter(bool priority = false);
+    void fetchAllTasks();
     void fetchProjects();
     void fetchLabels();
     void fetchStats();
     void fetchGlobalCounts();
-    void parseTasksJson(const QByteArray &jsonBytes, bool isFilterFetch);
+    void parseTasksJson(const QByteArray &jsonBytes, const QString &filterKey);
     QVariantMap parseTaskObject(const QJsonObject &obj) const;
-    QString resolveProjectName(const QString &projectId) const;
-    QString resolveProjectColor(const QString &projectId) const;
 
     QString m_cliExecutable;
     bool m_ready = false;
@@ -150,6 +162,9 @@ private:
 
     QMap<QString, QString> m_projectIdToName;
     QMap<QString, QString> m_projectIdToColor;
+    QHash<QString, QVariantList> m_tasksCache;
+    QList<QVariantMap> m_allTasks;
+    QSet<QString> m_pendingFilterFetches;
 
     QQueue<CommandJob> m_jobQueue;
     QProcess *m_activeProcess = nullptr;

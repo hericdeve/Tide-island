@@ -22,6 +22,7 @@ private slots:
     void filterSwitching();
     void cliSync();
     void cliUnavailable();
+    void projectCachingAndInstantSwitching();
 };
 
 void TodoistBackendTests::initTestCase() {
@@ -137,6 +138,31 @@ void TodoistBackendTests::cliSync() {
     QCOMPARE(firstTask.value(QStringLiteral("priorityColor")).toString(), QStringLiteral("#de4c4a"));
     QCOMPARE(firstTask.value(QStringLiteral("projectName")).toString(), QStringLiteral("Work"));
 }
+void TodoistBackendTests::projectCachingAndInstantSwitching() {
+    TodoistBackend backend;
+    QSignalSpy readySpy(&backend, &TodoistBackend::readyChanged);
+    QVERIFY(readySpy.wait(2000));
+    QVERIFY(backend.isReady());
+
+    QSignalSpy tasksSpy(&backend, &TodoistBackend::tasksChanged);
+    QVERIFY(tasksSpy.wait(2000));
+
+    // Switch to project filter
+    backend.setCurrentFilter(QStringLiteral("project:proj1"));
+    QCOMPARE(backend.currentFilter(), QStringLiteral("project:proj1"));
+    QCOMPARE(backend.currentProjectName(), QStringLiteral("Work"));
+    QCOMPARE(backend.currentProjectColor(), QStringLiteral("#de4c4a"));
+
+    // Tasks should be immediately available from cache without loading delay
+    QCOMPARE(backend.tasks().size(), 1);
+    QVERIFY(!backend.isLoading());
+
+    // Switching to projects overview grid should not trigger task loading
+    backend.setCurrentFilter(QStringLiteral("projects"));
+    QCOMPARE(backend.currentFilter(), QStringLiteral("projects"));
+    QVERIFY(!backend.isLoading());
+}
+
 
 void TodoistBackendTests::cliUnavailable() {
     qputenv("TIDE_ISLAND_TODOIST_TD_PATH", "disabled");

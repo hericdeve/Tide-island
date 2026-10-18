@@ -51,6 +51,9 @@ Item {
     property string searchQuery: ""
     property bool quickAddExpanded: false
     property string quickAddInput: ""
+    property string selectedProjectId: ""
+    property string selectedProjectName: ""
+    property string selectedProjectColor: "#808080"
     property bool inspectionOpen: TodoistBackend.inspectedTaskId.length > 0
     property string lastCompletedTaskId: ""
     property string lastCompletedTaskTitle: ""
@@ -173,24 +176,24 @@ Item {
                             ]
 
                             Rectangle {
+                                readonly property bool isTabActive: root.activeTab === modelData.id || (modelData.id === "projects" && root.activeTab === "project")
                                 height: 24
                                 width: tabLabelText.implicitWidth + (modelData.badge > 0 ? 30 : 16)
                                 radius: StyleTokens.radiusButton
-                                color: root.activeTab === modelData.id ? StyleTokens.accent : (tabMouseArea.containsMouse ? StyleTokens.moduleHover : StyleTokens.input)
+                                color: isTabActive ? StyleTokens.accent : (tabMouseArea.containsMouse ? StyleTokens.moduleHover : StyleTokens.input)
                                 border.width: 1
-                                border.color: root.activeTab === modelData.id ? StyleTokens.accent : StyleTokens.inputBorder
+                                border.color: isTabActive ? StyleTokens.accent : StyleTokens.inputBorder
                                 Behavior on color { ColorAnimation { duration: 120 } }
 
                                 Row {
                                     anchors.centerIn: parent
                                     spacing: 4
-
                                     WidgetTextView {
                                         id: tabLabelText
                                         anchors.verticalCenter: parent.verticalCenter
                                         role: "caption"
                                         text: modelData.label
-                                        colorOverride: root.activeTab === modelData.id ? StyleTokens.textOnAccent : StyleTokens.textPrimary
+                                        colorOverride: isTabActive ? StyleTokens.textOnAccent : StyleTokens.textPrimary
                                         widgetContext: root.widgetContext
                                     }
 
@@ -201,15 +204,13 @@ Item {
                                         height: 14
                                         width: Math.max(14, badgeText.implicitWidth + 6)
                                         radius: 7
-                                        color: root.activeTab === modelData.id ? Qt.rgba(0, 0, 0, 0.25) : StyleTokens.track
-
+                                        color: isTabActive ? Qt.rgba(0, 0, 0, 0.25) : StyleTokens.track
                                         WidgetTextView {
                                             id: badgeText
                                             anchors.centerIn: parent
                                             role: "caption"
                                             text: String(modelData.badge)
-                                            colorOverride: root.activeTab === modelData.id ? StyleTokens.textOnAccent : StyleTokens.textSecondary
-                                            widgetContext: root.widgetContext
+                                            colorOverride: isTabActive ? StyleTokens.textOnAccent : StyleTokens.textSecondary
                                         }
                                     }
                                 }
@@ -222,6 +223,9 @@ Item {
                                     onClicked: {
                                         root.activeTab = modelData.id;
                                         TodoistBackend.setCurrentFilter(modelData.id);
+                                        if (modelData.id !== "projects" && modelData.id !== "stats") {
+                                            taskListView.positionViewAtBeginning();
+                                        }
                                     }
                                 }
                             }
@@ -239,11 +243,24 @@ Item {
 
                 // Refresh Button
                 WidgetActionButton {
+                    id: refreshButton
                     variant: "icon"
                     icon: "󰑐"
                     buttonStyle: "ghost"
                     widgetContext: root.widgetContext
                     onClicked: TodoistBackend.refresh()
+
+                    RotationAnimator {
+                        target: refreshButton
+                        running: TodoistBackend.isSyncing
+                        from: 0
+                        to: 360
+                        loops: Animation.Infinite
+                        duration: 850
+                        onRunningChanged: {
+                            if (!running) refreshButton.rotation = 0;
+                        }
+                    }
                 }
 
                 // Quick Add Toggle
@@ -266,9 +283,69 @@ Item {
             spacing: 8
             visible: root.activeTab !== "stats" && root.activeTab !== "projects"
 
+            // Project Back / Breadcrumb Button (when viewing a specific project)
+            Rectangle {
+                id: projectBreadcrumbBtn
+                visible: root.activeTab === "project"
+                anchors.verticalCenter: parent.verticalCenter
+                height: 28
+                width: projectBadgeRow.implicitWidth + 18
+                radius: StyleTokens.radiusButton
+                color: backMouseArea.containsMouse ? StyleTokens.moduleHover : StyleTokens.input
+                border.width: 1
+                border.color: backMouseArea.containsMouse ? StyleTokens.accentSoft : StyleTokens.inputBorder
+                scale: backMouseArea.pressed ? 0.96 : (backMouseArea.containsMouse ? 1.02 : 1.0)
+                transformOrigin: Item.Center
+
+                Behavior on scale { NumberAnimation { duration: 100 } }
+                Behavior on color { ColorAnimation { duration: 120 } }
+                Behavior on border.color { ColorAnimation { duration: 120 } }
+
+                Row {
+                    id: projectBadgeRow
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    WidgetIconGlyph {
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: "󰁍"
+                        size: 14
+                        color: StyleTokens.textSecondary
+                        widgetContext: root.widgetContext
+                    }
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 8
+                        height: 8
+                        radius: 4
+                        color: root.selectedProjectColor || TodoistBackend.currentProjectColor || "#808080"
+                    }
+
+                    WidgetTextView {
+                        anchors.verticalCenter: parent.verticalCenter
+                        role: "caption"
+                        text: root.selectedProjectName || TodoistBackend.currentProjectName || "Project"
+                        colorOverride: StyleTokens.textPrimary
+                        widgetContext: root.widgetContext
+                    }
+                }
+
+                MouseArea {
+                    id: backMouseArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        root.activeTab = "projects";
+                        TodoistBackend.setCurrentFilter("projects");
+                    }
+                }
+            }
+
             // Search Bar
             WidgetSearchInput {
-                width: Math.max(140, parent.width - 190)
+                width: Math.max(120, parent.width - (projectBreadcrumbBtn.visible ? (projectBreadcrumbBtn.width + 8) : 0) - 190)
                 inputHeight: 30
                 placeholder: "Filter tasks..."
                 widgetContext: root.widgetContext
@@ -349,20 +426,32 @@ Item {
             // ── 1. Stats View ─────────────────────────────────────────────────
             StatsView {
                 anchors.fill: parent
-                visible: root.activeTab === "stats"
+                visible: opacity > 0.001
+                opacity: root.activeTab === "stats" ? 1.0 : 0.0
+                enabled: root.activeTab === "stats"
                 statsData: TodoistBackend.stats
                 widgetContext: root.widgetContext
+
+                Behavior on opacity {
+                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                }
             }
 
             // ── 2. Projects Grid View ─────────────────────────────────────────
             GridView {
                 id: projectsGrid
                 anchors.fill: parent
-                visible: root.activeTab === "projects"
+                visible: opacity > 0.001
+                opacity: root.activeTab === "projects" ? 1.0 : 0.0
+                enabled: root.activeTab === "projects"
                 cellWidth: Math.max(160, parent.width / 3)
                 cellHeight: 54
                 model: TodoistBackend.projects
                 clip: true
+
+                Behavior on opacity {
+                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                }
 
                 delegate: Rectangle {
                     width: projectsGrid.cellWidth - 8
@@ -370,7 +459,12 @@ Item {
                     radius: StyleTokens.radiusPrompt
                     color: projectMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input
                     border.width: 1
-                    border.color: StyleTokens.inputBorder
+                    border.color: projectMouseArea.containsMouse ? StyleTokens.accentSoft : StyleTokens.inputBorder
+                    scale: projectMouseArea.pressed ? 0.98 : (projectMouseArea.containsMouse ? 1.015 : 1.0)
+                    transformOrigin: Item.Center
+                    Behavior on scale { NumberAnimation { duration: 90 } }
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Behavior on border.color { ColorAnimation { duration: 120 } }
                     Row {
                         anchors.fill: parent
                         anchors.leftMargin: 10
@@ -402,8 +496,12 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
+                            root.selectedProjectId = modelData.id;
+                            root.selectedProjectName = modelData.name || "";
+                            root.selectedProjectColor = modelData.colorHex || "#808080";
                             root.activeTab = "project";
                             TodoistBackend.setCurrentFilter("project:" + modelData.id);
+                            taskListView.positionViewAtBeginning();
                         }
                     }
                 }
@@ -413,10 +511,15 @@ Item {
             WidgetListView {
                 id: taskListView
                 anchors.fill: parent
-                visible: root.activeTab !== "stats" && root.activeTab !== "projects"
+                visible: opacity > 0.001
+                opacity: (root.activeTab !== "stats" && root.activeTab !== "projects") ? 1.0 : 0.0
+                enabled: (root.activeTab !== "stats" && root.activeTab !== "projects")
                 model: root.filteredTasks
                 spacing: 4
                 loading: TodoistBackend.loading
+                Behavior on opacity {
+                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                }
                 emptyIcon: "󰄬"
                 emptyIconColor: StyleTokens.success
                 emptyTitle: root.activeTab === "completed" ? "No completed tasks yet" : "All Clear!"

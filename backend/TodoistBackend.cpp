@@ -138,9 +138,26 @@ void TodoistBackend::checkCliAvailability()
         }
     });
 }
+QString TodoistBackend::currentProjectName() const
+{
+    if (m_currentFilter.startsWith(QLatin1String("project:"))) {
+        return resolveProjectName(m_currentFilter.mid(8));
+    }
+    return QString();
+}
+
+QString TodoistBackend::currentProjectColor() const
+{
+    if (m_currentFilter.startsWith(QLatin1String("project:"))) {
+        return resolveProjectColor(m_currentFilter.mid(8));
+    }
+    return QStringLiteral("#808080");
+}
+
 
 void TodoistBackend::runCommand(const QStringList &args,
-                                std::function<void(int exitCode, const QByteArray &out, const QByteArray &err)> callback)
+                                std::function<void(int exitCode, const QByteArray &out, const QByteArray &err)> callback,
+                                bool priority)
 {
     if (m_cliExecutable.isEmpty()) {
         m_cliExecutable = findTdPath();
@@ -150,24 +167,61 @@ void TodoistBackend::runCommand(const QStringList &args,
         return;
     }
 
-    m_jobQueue.enqueue({args, callback});
+    if (priority) {
+        m_jobQueue.prepend({args, callback});
+    } else {
+        m_jobQueue.enqueue({args, callback});
+    }
+
+    emit syncingChanged();
+
     if (!m_activeProcess) {
         processNextJob();
+    }
+}
+
+void TodoistBackend::cancelPendingFilterFetches()
+{
+    QQueue<CommandJob> kept;
+    while (!m_jobQueue.isEmpty()) {
+        CommandJob job = m_jobQueue.dequeue();
+        bool isFilterJob = false;
+        if (!job.args.isEmpty()) {
+            const QString &first = job.args.at(0);
+            if (first == QLatin1String("today") || first == QLatin1String("upcoming") || first == QLatin1String("inbox")) {
+                isFilterJob = true;
+            } else if (first == QLatin1String("task") && job.args.contains(QLatin1String("list"))) {
+                isFilterJob = true;
+            }
+        }
+        if (!isFilterJob) {
+            kept.enqueue(job);
+        }
+    }
+    m_jobQueue = kept;
+}
+
+void TodoistBackend::updateLoadingState()
+{
+    const bool shouldBeLoading = m_pendingFilterFetches.contains(m_currentFilter)
+                                 && !m_tasksCache.contains(m_currentFilter);
+
+    if (m_loading != shouldBeLoading) {
+        m_loading = shouldBeLoading;
+        emit loadingChanged();
     }
 }
 
 void TodoistBackend::processNextJob()
 {
     if (m_jobQueue.isEmpty()) {
-        m_loading = false;
-        emit loadingChanged();
+        emit syncingChanged();
+        updateLoadingState();
         return;
     }
 
-    m_loading = true;
-    emit loadingChanged();
-
     CommandJob job = m_jobQueue.dequeue();
+    emit syncingChanged();
 
     QProcess *proc = new QProcess(this);
     proc->setProgram(m_cliExecutable);
@@ -203,7 +257,8 @@ void TodoistBackend::refresh()
     fetchLabels();
     fetchStats();
     fetchGlobalCounts();
-    fetchTasksForCurrentFilter();
+    fetchAllTasks();
+    fetchTasksForCurrentFilter(false);
 }
 
 void TodoistBackend::setCurrentFilter(const QString &filter)
@@ -213,7 +268,41 @@ void TodoistBackend::setCurrentFilter(const QString &filter)
 
     m_currentFilter = filter;
     emit currentFilterChanged();
-    fetchTasksForCurrentFilter();
+
+    if (filter == QLatin1String("projects") || filter == QLatin1String("stats")) {
+        updateLoadingState();
+        return;
+    }
+
+    // 1. Instant Cache Check
+    if (m_tasksCache.contains(filter)) {
+        m_tasks = m_tasksCache.value(filter);
+        emit tasksChanged();
+    } else if (filter.startsWith(QLatin1String("project:"))) {
+        const QString projId = filter.mid(8);
+        QVariantList projTasks;
+        for (const auto &tv : m_allTasks) {
+            if (tv.value(QStringLiteral("projectId")).toString() == projId) {
+                projTasks.append(tv);
+            }
+        }
+        if (!projTasks.isEmpty() || !m_allTasks.isEmpty()) {
+            m_tasksCache[filter] = projTasks;
+            m_tasks = projTasks;
+            emit tasksChanged();
+        } else {
+            m_tasks.clear();
+            emit tasksChanged();
+        }
+    } else {
+        m_tasks.clear();
+        emit tasksChanged();
+    }
+
+    updateLoadingState();
+
+    // 2. Background revalidation
+    fetchTasksForCurrentFilter(true);
 }
 
 void TodoistBackend::fetchProjects()
@@ -253,6 +342,20 @@ void TodoistBackend::fetchProjects()
 
         m_projects = list;
         emit projectsChanged();
+
+        for (const QVariant &pv : m_projects) {
+            const QString pId = pv.toMap().value(QStringLiteral("id")).toString();
+            const QString projKey = QStringLiteral("project:") + pId;
+            if (!m_tasksCache.contains(projKey)) {
+                QVariantList projTasks;
+                for (const auto &tv : m_allTasks) {
+                    if (tv.value(QStringLiteral("projectId")).toString() == pId) {
+                        projTasks.append(tv);
+                    }
+                }
+                m_tasksCache[projKey] = projTasks;
+            }
+        }
     });
 }
 
@@ -364,9 +467,64 @@ void TodoistBackend::fetchGlobalCounts()
         emit countsChanged();
     });
 }
-
-void TodoistBackend::fetchTasksForCurrentFilter()
+void TodoistBackend::fetchAllTasks()
 {
+    runCommand({QStringLiteral("task"), QStringLiteral("list"), QStringLiteral("--json")},
+               [this](int exitCode, const QByteArray &out, const QByteArray &) {
+        if (exitCode != 0) return;
+
+        const QJsonDocument doc = QJsonDocument::fromJson(out);
+        if (!doc.isObject()) return;
+
+        const QJsonArray arr = doc.object().value(QStringLiteral("results")).toArray();
+        QList<QVariantMap> allList;
+        QHash<QString, QVariantList> projectBuckets;
+
+        for (const QJsonValue &val : arr) {
+            if (!val.isObject()) continue;
+            const QVariantMap task = parseTaskObject(val.toObject());
+            allList.append(task);
+            const QString pId = task.value(QStringLiteral("projectId")).toString();
+            if (!pId.isEmpty()) {
+                projectBuckets[pId].append(task);
+            }
+        }
+
+        m_allTasks = allList;
+
+        // Pre-populate project caches
+        for (auto it = projectBuckets.begin(); it != projectBuckets.end(); ++it) {
+            const QString projKey = QStringLiteral("project:") + it.key();
+            m_tasksCache[projKey] = it.value();
+            if (m_currentFilter == projKey) {
+                m_tasks = it.value();
+                emit tasksChanged();
+            }
+        }
+
+        for (const QVariant &pv : m_projects) {
+            const QString pId = pv.toMap().value(QStringLiteral("id")).toString();
+            const QString projKey = QStringLiteral("project:") + pId;
+            if (!m_tasksCache.contains(projKey)) {
+                m_tasksCache[projKey] = QVariantList();
+                if (m_currentFilter == projKey) {
+                    m_tasks = QVariantList();
+                    emit tasksChanged();
+                }
+            }
+        }
+
+        updateLoadingState();
+    });
+}
+
+
+void TodoistBackend::fetchTasksForCurrentFilter(bool priority)
+{
+    if (m_currentFilter == QLatin1String("projects") || m_currentFilter == QLatin1String("stats")) {
+        return;
+    }
+
     QStringList args;
     if (m_currentFilter == QLatin1String("today")) {
         args = {QStringLiteral("today"), QStringLiteral("--json")};
@@ -386,21 +544,35 @@ void TodoistBackend::fetchTasksForCurrentFilter()
         args = {QStringLiteral("today"), QStringLiteral("--json")};
     }
 
-    runCommand(args, [this](int exitCode, const QByteArray &out, const QByteArray &err) {
+    const QString requestedFilter = m_currentFilter;
+    m_pendingFilterFetches.insert(requestedFilter);
+    updateLoadingState();
+
+    if (priority) {
+        cancelPendingFilterFetches();
+    }
+
+    runCommand(args, [this, requestedFilter](int exitCode, const QByteArray &out, const QByteArray &err) {
         if (exitCode != 0) {
+            m_pendingFilterFetches.remove(requestedFilter);
+            updateLoadingState();
             m_lastError = QString::fromUtf8(err).trimmed();
             emit errorOccurred(m_lastError);
             return;
         }
 
-        parseTasksJson(out, true);
-    });
+        parseTasksJson(out, requestedFilter);
+    }, priority);
 }
 
-void TodoistBackend::parseTasksJson(const QByteArray &jsonBytes, bool isFilterFetch)
+void TodoistBackend::parseTasksJson(const QByteArray &jsonBytes, const QString &filterKey)
 {
     const QJsonDocument doc = QJsonDocument::fromJson(jsonBytes);
-    if (!doc.isObject()) return;
+    if (!doc.isObject()) {
+        m_pendingFilterFetches.remove(filterKey);
+        updateLoadingState();
+        return;
+    }
 
     const QJsonArray arr = doc.object().value(QStringLiteral("results")).toArray();
     QVariantList list;
@@ -410,10 +582,17 @@ void TodoistBackend::parseTasksJson(const QByteArray &jsonBytes, bool isFilterFe
         list.append(parseTaskObject(val.toObject()));
     }
 
-    if (isFilterFetch) {
+    if (!filterKey.isEmpty()) {
+        m_tasksCache[filterKey] = list;
+    }
+
+    if (m_currentFilter == filterKey) {
         m_tasks = list;
         emit tasksChanged();
     }
+
+    m_pendingFilterFetches.remove(filterKey);
+    updateLoadingState();
 }
 
 QVariantMap TodoistBackend::parseTaskObject(const QJsonObject &obj) const
@@ -562,6 +741,23 @@ void TodoistBackend::completeTask(const QString &taskId)
             break;
         }
     }
+    // Also remove from m_tasksCache
+    for (auto it = m_tasksCache.begin(); it != m_tasksCache.end(); ++it) {
+        QVariantList &list = it.value();
+        for (int i = 0; i < list.size(); ++i) {
+            if (list.at(i).toMap().value(QStringLiteral("id")).toString() == taskId) {
+                list.removeAt(i);
+                break;
+            }
+        }
+    }
+
+    for (int i = 0; i < m_allTasks.size(); ++i) {
+        if (m_allTasks.at(i).value(QStringLiteral("id")).toString() == taskId) {
+            m_allTasks.removeAt(i);
+            break;
+        }
+    }
 
     emit taskCompleted(taskId, taskTitle);
 
@@ -602,6 +798,22 @@ void TodoistBackend::deleteTask(const QString &taskId)
         if (t.value(QStringLiteral("id")).toString() == taskId) {
             m_tasks.removeAt(i);
             emit tasksChanged();
+            break;
+        }
+    }
+    for (auto it = m_tasksCache.begin(); it != m_tasksCache.end(); ++it) {
+        QVariantList &list = it.value();
+        for (int i = 0; i < list.size(); ++i) {
+            if (list.at(i).toMap().value(QStringLiteral("id")).toString() == taskId) {
+                list.removeAt(i);
+                break;
+            }
+        }
+    }
+
+    for (int i = 0; i < m_allTasks.size(); ++i) {
+        if (m_allTasks.at(i).value(QStringLiteral("id")).toString() == taskId) {
+            m_allTasks.removeAt(i);
             break;
         }
     }
