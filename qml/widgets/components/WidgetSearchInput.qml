@@ -22,10 +22,20 @@ Rectangle {
     property bool clearOnSubmit: false
     property var widgetContext: null
 
-    readonly property bool hasActiveFocus: inputField.activeFocus
+    readonly property bool hasActiveFocus: visible && inputField.activeFocus
 
     function forceFocus() {
         inputField.forceActiveFocus();
+    }
+
+    function releaseFocus() {
+        inputField.focus = false;
+    }
+
+    onVisibleChanged: {
+        if (!visible) {
+            inputField.focus = false;
+        }
     }
     readonly property bool hasSubmitButton: submitLabel !== "" || submitIcon !== ""
 

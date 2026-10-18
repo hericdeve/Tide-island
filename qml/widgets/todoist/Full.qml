@@ -24,6 +24,7 @@ FocusScope {
 
     onQuickAddExpandedChanged: {
         if (!quickAddExpanded) {
+            if (quickAddBar) quickAddBar.releaseFocus();
             Qt.callLater(() => {
                 if (root.isPageActive)
                     root.forceActiveFocus();
@@ -31,9 +32,9 @@ FocusScope {
         }
     }
     readonly property bool hasActiveTextInput: {
-        if (typeof searchInput !== "undefined" && searchInput && searchInput.hasActiveFocus) return true;
-        if (typeof quickAddBar !== "undefined" && quickAddBar && quickAddBar.hasActiveFocus) return true;
-        if (typeof detailDrawer !== "undefined" && detailDrawer && detailDrawer.hasActiveTextInput) return true;
+        if (typeof searchInput !== "undefined" && searchInput && searchInput.visible && searchInput.hasActiveFocus) return true;
+        if (typeof quickAddBar !== "undefined" && quickAddBar && root.quickAddExpanded && quickAddBar.hasActiveFocus) return true;
+        if (typeof detailDrawer !== "undefined" && detailDrawer && detailDrawer.visible && detailDrawer.hasActiveTextInput) return true;
         return false;
     }
 
@@ -93,7 +94,7 @@ FocusScope {
 
         if (root.hasActiveTextInput) {
             if (event.key === Qt.Key_Escape) {
-                if (detailDrawer && detailDrawer.hasActiveTextInput) {
+                if (detailDrawer && detailDrawer.visible && detailDrawer.hasActiveTextInput) {
                     TodoistBackend.closeTaskInspection();
                     root.forceActiveFocus();
                     event.accepted = true;
@@ -101,13 +102,17 @@ FocusScope {
                 }
                 if (root.quickAddExpanded) {
                     root.quickAddExpanded = false;
+                    if (quickAddBar) quickAddBar.releaseFocus();
                     root.forceActiveFocus();
                     event.accepted = true;
                     return;
                 }
                 if (root.searchQuery !== "" || (searchInput && searchInput.hasActiveFocus)) {
                     root.searchQuery = "";
-                    if (searchInput) searchInput.text = "";
+                    if (searchInput) {
+                        searchInput.text = "";
+                        searchInput.releaseFocus();
+                    }
                     root.forceActiveFocus();
                     event.accepted = true;
                     return;
@@ -125,12 +130,17 @@ FocusScope {
             }
             if (root.quickAddExpanded) {
                 root.quickAddExpanded = false;
+                if (quickAddBar) quickAddBar.releaseFocus();
                 root.forceActiveFocus();
                 event.accepted = true;
                 return;
             }
             if (root.searchQuery !== "") {
                 root.searchQuery = "";
+                if (searchInput) {
+                    searchInput.text = "";
+                    searchInput.releaseFocus();
+                }
                 root.forceActiveFocus();
                 event.accepted = true;
                 return;
@@ -144,9 +154,10 @@ FocusScope {
 
         if (event.key === Qt.Key_Q || event.key === Qt.Key_A) {
             root.quickAddExpanded = !root.quickAddExpanded;
-            if (root.quickAddExpanded && quickAddBar) {
-                quickAddBar.forceFocus();
+            if (root.quickAddExpanded) {
+                if (quickAddBar) quickAddBar.forceFocus();
             } else {
+                if (quickAddBar) quickAddBar.releaseFocus();
                 root.forceActiveFocus();
             }
             event.accepted = true;
@@ -451,7 +462,12 @@ FocusScope {
                     icon: root.quickAddExpanded ? "󰅖" : "󰐕"
                     buttonStyle: root.quickAddExpanded ? "secondary" : "primary"
                     widgetContext: root.widgetContext
-                    onClicked: root.quickAddExpanded = !root.quickAddExpanded
+                    onClicked: {
+                        root.quickAddExpanded = !root.quickAddExpanded;
+                        if (root.quickAddExpanded && quickAddBar) {
+                            quickAddBar.forceFocus();
+                        }
+                    }
                 }
             }
         }

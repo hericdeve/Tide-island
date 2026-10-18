@@ -20,10 +20,12 @@ FocusScope {
             });
         }
     }
-    readonly property bool hasActiveTextInput: (typeof subInput !== "undefined" && subInput && subInput.activeFocus)
+    readonly property bool hasActiveTextInput: root.activeDropdown !== "" && (
+        (typeof subInput !== "undefined" && subInput && subInput.activeFocus)
         || (typeof topInput !== "undefined" && topInput && topInput.activeFocus)
         || (typeof typInput !== "undefined" && typInput && typInput.activeFocus)
         || (typeof notInput !== "undefined" && notInput && notInput.activeFocus)
+    )
 
     function invokeAction(actionId) {
         switch (actionId) {
