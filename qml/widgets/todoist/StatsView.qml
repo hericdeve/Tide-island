@@ -139,7 +139,7 @@ Rectangle {
             Rectangle {
                 height: 32
                 width: parent.width / 2 - 6
-                radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
+                radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                 color: StyleTokens.input
                 border.width: 0
                 Row {
@@ -168,7 +168,7 @@ Rectangle {
             Rectangle {
                 height: 32
                 width: parent.width / 2 - 6
-                radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
+                radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                 color: StyleTokens.input
                 border.width: 0
                 Row {

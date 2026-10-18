@@ -131,7 +131,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     height: 22
                     width: Math.min(120, projectRow.implicitWidth + 14)
-                    radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
+                    radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                     color: StyleTokens.input
                     border.width: 0
                     clip: true
@@ -169,7 +169,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     height: 22
                     width: prioRow.implicitWidth + 14
-                    radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
+                    radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                     readonly property color chipColor: root.priorityColors[root.editPriority] || "#808080"
                     color: chipColor
                     border.width: 0
@@ -213,7 +213,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     height: 22
                     width: dueRow.implicitWidth + 14
-                    radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
+                    radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                     readonly property bool hasDue: root.editDue.length > 0 && root.editDue.toLowerCase() !== "no date"
                     color: hasDue ? StyleTokens.accent : StyleTokens.input
                     border.width: 0
@@ -276,7 +276,7 @@ FocusScope {
                     icon: "󰆴"
                     buttonStyle: "danger"
                     widgetContext: root.widgetContext
-                    radiusOverride: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
+                    radiusOverride: Math.min(height / 2, Math.max(0, root.cornerRadius))
                     onClicked: {
                         if (root.taskId.length > 0) {
                             root.deleteRequested(root.taskId);
@@ -291,7 +291,7 @@ FocusScope {
                     buttonStyle: "ghost"
                     widgetContext: root.widgetContext
                     onClicked: root.saveAndClose()
-                    radiusOverride: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
+                    radiusOverride: Math.min(height / 2, Math.max(0, root.cornerRadius))
                 }
             }
         }
@@ -493,7 +493,7 @@ FocusScope {
                                 icon: "󰆈"
                                 buttonStyle: "secondary"
                                 widgetContext: root.widgetContext
-                                radiusOverride: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
+                                radiusOverride: Math.min(height / 2, Math.max(0, root.cornerRadius))
                                 onClicked: {
                                     if (root.taskId.length > 0 && root.newCommentText.trim().length > 0) {
                                         root.addCommentRequested(root.taskId, root.newCommentText.trim());

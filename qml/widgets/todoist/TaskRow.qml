@@ -30,7 +30,7 @@ WidgetListRow {
 
     implicitHeight: 38
     height: implicitHeight
-    radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
+    radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
     clickable: true
     onClicked: {
         if (root.taskId.length > 0) {

@@ -27,8 +27,10 @@ Rectangle {
     implicitHeight: subtitle.length > 0 ? 42 : 36
     height: implicitHeight
     radius: (widgetContext && widgetContext.cornerRadius !== undefined)
-        ? Math.min(height / 2, Math.max(0, Math.round(widgetContext.cornerRadius * 0.85)))
-        : StyleTokens.radiusButton
+        ? Math.min(height / 2, Math.max(0, widgetContext.cornerRadius))
+        : ((typeof UserConfig !== "undefined" && UserConfig && UserConfig.notchBottomCornerRadius !== undefined)
+            ? Math.min(height / 2, Math.max(0, UserConfig.notchBottomCornerRadius))
+            : StyleTokens.radiusButton)
     color: {
         if (selected) return StyleTokens.cardFillActive;
         if (isHovered) return StyleTokens.cardFillHover;

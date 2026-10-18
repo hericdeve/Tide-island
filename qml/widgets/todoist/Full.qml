@@ -129,7 +129,7 @@ Item {
                 anchors.right: headerRightControls.left
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 8
+                spacing: 14
                 clip: true
 
                 // Brand Glyph & Title
@@ -156,17 +156,17 @@ Item {
                 // View Tabs Pill Strip
                 Flickable {
                     anchors.verticalCenter: parent.verticalCenter
-                    height: 26
-                    width: Math.min(tabsRow.implicitWidth, headerLeftSection.width - 90)
+                    height: 28
+                    width: Math.min(tabsRow.implicitWidth, headerLeftSection.width - 95)
                     contentWidth: tabsRow.implicitWidth
-                    contentHeight: 26
+                    contentHeight: 28
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
 
                     Row {
                         id: tabsRow
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
+                        spacing: 6
 
                         Repeater {
                             model: [
@@ -180,16 +180,17 @@ Item {
 
                             Rectangle {
                                 readonly property bool isTabActive: root.activeTab === modelData.id || (modelData.id === "projects" && root.activeTab === "project")
-                                height: 24
-                                width: tabLabelText.implicitWidth + (modelData.badge > 0 ? 30 : 16)
-                                radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
+                                height: 26
+                                width: tabContentRow.implicitWidth + 22
+                                radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                                 color: isTabActive ? StyleTokens.accent : (tabMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input)
                                 border.width: 0
                                 Behavior on color { ColorAnimation { duration: 120 } }
 
                                 Row {
+                                    id: tabContentRow
                                     anchors.centerIn: parent
-                                    spacing: 4
+                                    spacing: 6
                                     WidgetTextView {
                                         id: tabLabelText
                                         anchors.verticalCenter: parent.verticalCenter
@@ -203,9 +204,9 @@ Item {
                                     Rectangle {
                                         anchors.verticalCenter: parent.verticalCenter
                                         visible: modelData.badge > 0
-                                        height: 14
-                                        width: Math.max(14, badgeText.implicitWidth + 6)
-                                        radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
+                                        height: 16
+                                        width: Math.max(16, badgeText.implicitWidth + 8)
+                                        radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                                         color: isTabActive ? Qt.rgba(0, 0, 0, 0.25) : StyleTokens.track
                                         WidgetTextView {
                                             id: badgeText
@@ -291,8 +292,8 @@ Item {
                 visible: root.activeTab === "project"
                 anchors.verticalCenter: parent.verticalCenter
                 height: 28
-                width: projectBadgeRow.implicitWidth + 18
-                radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
+                width: projectBadgeRow.implicitWidth + 20
+                radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                 color: backMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input
                 border.width: 0
                 scale: backMouseArea.pressed ? 0.96 : (backMouseArea.containsMouse ? 1.02 : 1.0)
@@ -369,14 +370,14 @@ Item {
                     ]
 
                     Rectangle {
-                        height: 22
-                        width: 30
-                        radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
+                        height: 24
+                        width: Math.max(32, prioLabelText.implicitWidth + 16)
+                        radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                         color: root.selectedPriorityFilter === modelData.p ? modelData.color : (prioMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input)
                         border.width: 0
                         Behavior on color { ColorAnimation { duration: 120 } }
-
                         WidgetTextView {
+                            id: prioLabelText
                             anchors.centerIn: parent
                             role: "caption"
                             text: modelData.label

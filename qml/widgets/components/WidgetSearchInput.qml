@@ -12,7 +12,9 @@ Rectangle {
     property real inputHeight: 32
     readonly property real defaultRadius: (widgetContext && widgetContext.cornerRadius !== undefined)
         ? widgetContext.cornerRadius
-        : StyleTokens.radiusPrompt
+        : ((typeof UserConfig !== "undefined" && UserConfig && UserConfig.notchBottomCornerRadius !== undefined)
+            ? UserConfig.notchBottomCornerRadius
+            : StyleTokens.radiusPrompt)
     property real radiusOverride: defaultRadius
     property bool autoFocus: false
     property string submitLabel: ""

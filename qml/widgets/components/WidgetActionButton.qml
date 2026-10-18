@@ -10,8 +10,10 @@ Rectangle {
     property string label: ""
     property bool enabled: true
     readonly property real defaultRadius: (widgetContext && widgetContext.cornerRadius !== undefined)
-        ? Math.round(widgetContext.cornerRadius * 0.85)
-        : StyleTokens.radiusButton
+        ? widgetContext.cornerRadius
+        : ((typeof UserConfig !== "undefined" && UserConfig && UserConfig.notchBottomCornerRadius !== undefined)
+            ? UserConfig.notchBottomCornerRadius
+            : StyleTokens.radiusButton)
     property real radiusOverride: defaultRadius
     property var widgetContext: null
 
@@ -67,7 +69,7 @@ Rectangle {
         return StyleTokens.textOnButtonFill;
     }
 
-    radius: Math.min(height / 2, radiusOverride)
+    radius: Math.min(height / 2, Math.max(0, radiusOverride))
     color: computedBackground
     border.width: 0
 
