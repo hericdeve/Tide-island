@@ -268,9 +268,8 @@ Item {
 
                 // Quick Add Toggle
                 WidgetActionButton {
-                    variant: "capsule"
+                    variant: "icon"
                     icon: root.quickAddExpanded ? "󰅖" : "󰐕"
-                    label: root.quickAddExpanded ? "Close" : "Task"
                     buttonStyle: root.quickAddExpanded ? "secondary" : "primary"
                     widgetContext: root.widgetContext
                     onClicked: root.quickAddExpanded = !root.quickAddExpanded
