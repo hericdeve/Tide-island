@@ -589,6 +589,10 @@ Item {
 
         Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         onCloseRequested: TodoistBackend.closeInspection()
+        onCompleteRequested: function(taskId) {
+            TodoistBackend.completeTask(taskId);
+            TodoistBackend.closeInspection();
+        }
         onUpdateRequested: function(taskId, content, due, prio, desc) {
             TodoistBackend.updateTask(taskId, content, due, prio, desc);
             TodoistBackend.closeInspection();

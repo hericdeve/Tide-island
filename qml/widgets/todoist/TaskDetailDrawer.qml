@@ -11,6 +11,7 @@ FocusScope {
     property var widgetContext: null
 
     signal closeRequested()
+    signal completeRequested(string taskId)
     signal updateRequested(string taskId, string content, string due, int priority, string description)
     signal rescheduleRequested(string taskId, string date)
     signal deleteRequested(string taskId)
@@ -28,9 +29,41 @@ FocusScope {
     property int editPriority: taskData ? Number(taskData.priority || 1) : 1
     property string editDue: taskData ? String(taskData.dueString || "") : ""
     property string newCommentText: ""
+    property bool commentsExpanded: false
+
+    readonly property var priorityColors: ({
+        1: "#808080",
+        2: "#4073d6",
+        3: "#f2994a",
+        4: "#de4c4a"
+    })
+    readonly property var priorityLabels: ({
+        1: "P4",
+        2: "P3",
+        3: "P2",
+        4: "P1"
+    })
 
     // Expose natural required height so parent widget can drive dynamic notch expansion
-    readonly property real naturalRequiredHeight: 280
+    readonly property real naturalRequiredHeight: 240
+
+    function saveAndClose() {
+        const origContent = taskData ? String(taskData.content || "") : "";
+        const origDesc = taskData ? String(taskData.description || "") : "";
+        const origPrio = taskData ? Number(taskData.priority || 1) : 1;
+        const origDue = taskData ? String(taskData.dueString || "") : "";
+
+        const isDirty = (editTitle !== origContent) ||
+                        (editDescription !== origDesc) ||
+                        (editPriority !== origPrio) ||
+                        (editDue !== origDue);
+
+        if (isDirty && root.taskId.length > 0) {
+            root.updateRequested(root.taskId, editTitle, editDue, editPriority, editDescription);
+        } else {
+            root.closeRequested();
+        }
+    }
 
     onTaskDataChanged: {
         if (taskData) {
@@ -38,6 +71,8 @@ FocusScope {
             editDescription = String(taskData.description || "");
             editPriority = Number(taskData.priority || 1);
             editDue = String(taskData.dueString || "");
+            newCommentText = "";
+            commentsExpanded = false;
         }
     }
 
@@ -50,7 +85,7 @@ FocusScope {
 
     Keys.onEscapePressed: function(event) {
         event.accepted = true;
-        root.closeRequested();
+        root.saveAndClose();
     }
 
     Item {
@@ -67,62 +102,70 @@ FocusScope {
             onClicked: {}
         }
 
-        // ── 1. Top Header Row ─────────────────────────────────────────────────
+        // ── 1. Top Header Toolbar (height: 32) ────────────────────────────────
         Item {
             id: topHeader
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 28
+            height: 32
 
+            // Left Section: Project Pill, Priority Chip, Due Date Pill
             Row {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 8
+                spacing: 6
 
-                WidgetIconGlyph {
-                    anchors.verticalCenter: parent.verticalCenter
-                    glyph: "󰄲"
-                    size: 16
-                    color: StyleTokens.accent
-                    widgetContext: root.widgetContext
-                }
-
-                WidgetTextView {
-                    anchors.verticalCenter: parent.verticalCenter
-                    role: "title"
-                    text: "Task Details"
-                    widgetContext: root.widgetContext
-                }
-            }
-
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 8
-
-                // Priority Cycle Button (Cycles P4 -> P3 -> P2 -> P1 on click)
+                // Project Pill
                 Rectangle {
-                    id: prioBtn
+                    id: projectPill
                     anchors.verticalCenter: parent.verticalCenter
-                    height: 24
+                    height: 22
+                    width: Math.min(120, projectRow.implicitWidth + 14)
+                    radius: 6
+                    color: StyleTokens.input
+                    border.width: 1
+                    border.color: StyleTokens.inputBorder
+                    clip: true
+
+                    Row {
+                        id: projectRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: 7
+                        spacing: 5
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 7
+                            height: 7
+                            radius: 3.5
+                            color: (root.taskData && root.taskData.projectColor) ? root.taskData.projectColor : "#808080"
+                        }
+
+                        WidgetTextView {
+                            anchors.verticalCenter: parent.verticalCenter
+                            role: "caption"
+                            text: (root.taskData && root.taskData.projectName) ? root.taskData.projectName : "Inbox"
+                            colorOverride: StyleTokens.textSecondary
+                            overflowMode: "elide"
+                            width: Math.min(88, implicitWidth)
+                            widgetContext: root.widgetContext
+                        }
+                    }
+                }
+
+                // Priority Chip (Click cycles P4 -> P3 -> P2 -> P1)
+                Rectangle {
+                    id: prioChip
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 22
                     width: prioRow.implicitWidth + 14
                     radius: 6
-                    readonly property var priorityColors: ({
-                        1: "#808080",
-                        2: "#4073d6",
-                        3: "#f2994a",
-                        4: "#de4c4a"
-                    })
-                    readonly property var priorityLabels: ({
-                        1: "P4",
-                        2: "P3",
-                        3: "P2",
-                        4: "P1"
-                    })
-                    color: priorityColors[root.editPriority] || "#808080"
+                    readonly property color chipColor: root.priorityColors[root.editPriority] || "#808080"
+                    color: chipColor
                     border.width: 1
-                    border.color: priorityColors[root.editPriority] || "#808080"
+                    border.color: chipColor
 
                     Behavior on color { ColorAnimation { duration: 120 } }
                     Behavior on border.color { ColorAnimation { duration: 120 } }
@@ -143,7 +186,7 @@ FocusScope {
                         WidgetTextView {
                             anchors.verticalCenter: parent.verticalCenter
                             role: "caption"
-                            text: prioBtn.priorityLabels[root.editPriority] || "P4"
+                            text: root.priorityLabels[root.editPriority] || "P4"
                             colorOverride: StyleTokens.textOnAccent
                             widgetContext: root.widgetContext
                         }
@@ -158,97 +201,72 @@ FocusScope {
                     }
                 }
 
-                // Header Close Button (Icon Only - cancels any action)
-                WidgetActionButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    variant: "icon"
-                    icon: "󰅖"
-                    buttonStyle: "ghost"
-                    widgetContext: root.widgetContext
-                    onClicked: root.closeRequested()
-                }
-            }
-        }
-
-        // ── 2. Bottom Input Bars Container (Anchored to Bottom) ───────────────
-        Column {
-            id: bottomInputsContainer
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            spacing: 6
-
-            // Task Title Input Bar + Icon-Only Save ("󰄬") & Delete ("󰆴") Buttons
-            Row {
-                width: parent.width
-                height: 28
-                spacing: 6
-
+                // Due Date Pill (Click cycles options)
                 Rectangle {
-                    width: parent.width - (saveBtn.width + delBtn.width + parent.spacing * 2)
-                    height: parent.height
-                    radius: StyleTokens.radiusPrompt
-                    color: StyleTokens.input
-                    border.width: titleInput.activeFocus ? 1.5 : 1.0
-                    border.color: titleInput.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
+                    id: duePill
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 22
+                    width: dueRow.implicitWidth + 14
+                    radius: 6
+                    readonly property bool hasDue: root.editDue.length > 0 && root.editDue.toLowerCase() !== "no date"
+                    color: hasDue ? StyleTokens.accent : StyleTokens.input
+                    border.width: 1
+                    border.color: hasDue ? StyleTokens.accent : StyleTokens.inputBorder
+
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Behavior on border.color { ColorAnimation { duration: 120 } }
 
                     Row {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 6
+                        id: dueRow
+                        anchors.centerIn: parent
+                        spacing: 4
 
                         WidgetIconGlyph {
                             anchors.verticalCenter: parent.verticalCenter
-                            glyph: "󰄲"
-                            size: 13
-                            color: titleInput.activeFocus ? StyleTokens.accent : StyleTokens.textTertiary
+                            glyph: "󰥔"
+                            size: 11
+                            color: duePill.hasDue ? StyleTokens.textOnAccent : StyleTokens.textTertiary
                             widgetContext: root.widgetContext
                         }
 
-                        TextInput {
-                            id: titleInput
+                        WidgetTextView {
+                            id: dueLabel
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 20
-                            verticalAlignment: TextInput.AlignVCenter
-                            font.family: root.textFontFamily
-                            font.pixelSize: Math.round(13 * root.bodyFontSize / 16.0)
-                            font.bold: true
-                            color: StyleTokens.textPrimary
-                            text: root.editTitle
-                            onTextChanged: root.editTitle = text
-                            onAccepted: saveBtn.clicked()
-                            selectByMouse: true
+                            role: "caption"
+                            text: {
+                                if (!root.editDue || root.editDue.toLowerCase() === "no date")
+                                    return "No Date";
+                                return root.editDue.charAt(0).toUpperCase() + root.editDue.slice(1);
+                            }
+                            colorOverride: duePill.hasDue ? StyleTokens.textOnAccent : StyleTokens.textPrimary
+                            widgetContext: root.widgetContext
+                        }
+                    }
 
-                            WidgetTextView {
-                                anchors.fill: parent
-                                verticalAlignment: Text.AlignVCenter
-                                text: "Task title..."
-                                role: "caption"
-                                colorOverride: StyleTokens.textTertiary
-                                visible: titleInput.text.length === 0
-                                widgetContext: root.widgetContext
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const options = ["today", "tomorrow", "next week", "no date"];
+                            const cur = root.editDue ? root.editDue.toLowerCase() : "no date";
+                            const idx = options.indexOf(cur);
+                            const next = (idx === -1 || idx >= options.length - 1) ? 0 : (idx + 1);
+                            root.editDue = options[next];
+                            if (root.taskId.length > 0) {
+                                root.rescheduleRequested(root.taskId, options[next]);
                             }
                         }
                     }
                 }
+            }
+
+            // Right Section: Delete Button & Close (Auto-Save) Button
+            Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
 
                 WidgetActionButton {
-                    id: saveBtn
-                    anchors.verticalCenter: parent.verticalCenter
-                    variant: "icon"
-                    icon: "󰄬"
-                    buttonStyle: "primary"
-                    widgetContext: root.widgetContext
-                    onClicked: {
-                        if (root.taskId.length > 0) {
-                            root.updateRequested(root.taskId, root.editTitle, root.editDue, root.editPriority, root.editDescription);
-                        }
-                    }
-                }
-
-                WidgetActionButton {
-                    id: delBtn
                     anchors.verticalCenter: parent.verticalCenter
                     variant: "icon"
                     icon: "󰆴"
@@ -260,139 +278,240 @@ FocusScope {
                         }
                     }
                 }
-            }
 
-            // Task Description Input Bar
-            Rectangle {
-                width: parent.width
-                height: 28
-                radius: StyleTokens.radiusPrompt
-                color: StyleTokens.input
-                border.width: descInput.activeFocus ? 1.5 : 1.0
-                border.color: descInput.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
-
-                Row {
-                    anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    spacing: 6
-
-                    WidgetIconGlyph {
-                        anchors.verticalCenter: parent.verticalCenter
-                        glyph: "󰈙"
-                        size: 13
-                        color: descInput.activeFocus ? StyleTokens.accent : StyleTokens.textTertiary
-                        widgetContext: root.widgetContext
-                    }
-
-                    TextInput {
-                        id: descInput
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 20
-                        verticalAlignment: TextInput.AlignVCenter
-                        font.family: root.textFontFamily
-                        font.pixelSize: Math.round(12 * root.bodyFontSize / 16.0)
-                        color: StyleTokens.textPrimary
-                        text: root.editDescription
-                        onTextChanged: root.editDescription = text
-                        onAccepted: saveBtn.clicked()
-                        selectByMouse: true
-
-                        WidgetTextView {
-                            anchors.fill: parent
-                            verticalAlignment: Text.AlignVCenter
-                            text: "Description (optional)..."
-                            role: "caption"
-                            colorOverride: StyleTokens.textTertiary
-                            visible: descInput.text.length === 0
-                            widgetContext: root.widgetContext
-                        }
-                    }
+                WidgetActionButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "icon"
+                    icon: "󰅖"
+                    buttonStyle: "ghost"
+                    widgetContext: root.widgetContext
+                    onClicked: root.saveAndClose()
                 }
             }
+        }
 
-            // Add Comment Input Bar + Icon-Only Post ("󰆈") Button
-            Row {
-                width: parent.width
-                height: 28
-                spacing: 6
+        // ── 2. Collapsible Comments Footer Sheet (Anchored to Bottom) ─────────
+        Item {
+            id: commentsFooter
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: summaryBar.height + expandableSheet.height
 
-                Rectangle {
-                    width: parent.width - (postCommentBtn.width + parent.spacing)
-                    height: parent.height
-                    radius: StyleTokens.radiusPrompt
-                    color: StyleTokens.input
-                    border.width: commentInput.activeFocus ? 1.5 : 1.0
-                    border.color: commentInput.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
+            Column {
+                anchors.fill: parent
 
+                // Summary Bar (28px)
+                Item {
+                    id: summaryBar
+                    width: parent.width
+                    height: 28
+
+                    // Clickable Toggle Row (Left)
                     Row {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
                         spacing: 6
 
                         WidgetIconGlyph {
                             anchors.verticalCenter: parent.verticalCenter
                             glyph: "󰆈"
                             size: 13
-                            color: commentInput.activeFocus ? StyleTokens.accent : StyleTokens.textTertiary
+                            color: StyleTokens.textTertiary
                             widgetContext: root.widgetContext
                         }
 
-                        TextInput {
-                            id: commentInput
+                        WidgetTextView {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 20
-                            verticalAlignment: TextInput.AlignVCenter
-                            font.family: root.textFontFamily
-                            font.pixelSize: Math.round(12 * root.bodyFontSize / 16.0)
-                            color: StyleTokens.textPrimary
-                            text: root.newCommentText
-                            onTextChanged: root.newCommentText = text
-                            onAccepted: postCommentBtn.clicked()
-                            selectByMouse: true
+                            role: "caption"
+                            text: "Comments (" + (root.comments ? root.comments.length : 0) + ")"
+                            colorOverride: StyleTokens.textSecondary
+                            widgetContext: root.widgetContext
+                        }
 
-                            WidgetTextView {
-                                anchors.fill: parent
-                                verticalAlignment: Text.AlignVCenter
-                                text: "Add a comment..."
-                                role: "caption"
-                                colorOverride: StyleTokens.textTertiary
-                                visible: commentInput.text.length === 0
-                                widgetContext: root.widgetContext
-                            }
+                        WidgetIconGlyph {
+                            anchors.verticalCenter: parent.verticalCenter
+                            glyph: "󰅂"
+                            size: 11
+                            color: StyleTokens.textTertiary
+                            rotation: root.commentsExpanded ? 90 : 0
+                            Behavior on rotation { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                            widgetContext: root.widgetContext
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: parent.width - 32
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.commentsExpanded = !root.commentsExpanded;
+                        }
+                    }
+
+                    // Quick Add Comment Button (Right)
+                    WidgetActionButton {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        variant: "icon"
+                        icon: "󰐕"
+                        buttonStyle: "ghost"
+                        widgetContext: root.widgetContext
+                        onClicked: {
+                            root.commentsExpanded = true;
+                            commentInput.forceActiveFocus();
                         }
                     }
                 }
 
-                WidgetActionButton {
-                    id: postCommentBtn
-                    anchors.verticalCenter: parent.verticalCenter
-                    variant: "icon"
-                    icon: "󰆈"
-                    buttonStyle: "secondary"
-                    widgetContext: root.widgetContext
-                    onClicked: {
-                        if (root.taskId.length > 0 && root.newCommentText.trim().length > 0) {
-                            root.addCommentRequested(root.taskId, root.newCommentText.trim());
-                            root.newCommentText = "";
+                // Expandable Sheet
+                Item {
+                    id: expandableSheet
+                    width: parent.width
+                    height: root.commentsExpanded ? Math.min(100, Math.max(34, commentsCol.implicitHeight + 4)) : 0
+                    clip: true
+
+                    Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+                    Column {
+                        id: commentsCol
+                        width: parent.width
+                        spacing: 6
+
+                        // ListView of existing comments
+                        ListView {
+                            id: commentList
+                            width: parent.width
+                            height: Math.min(60, (root.comments ? root.comments.length * 26 : 0))
+                            model: root.comments
+                            clip: true
+                            spacing: 3
+                            boundsBehavior: Flickable.StopAtBounds
+                            visible: root.comments && root.comments.length > 0
+
+                            delegate: Rectangle {
+                                width: commentList.width
+                                height: 24
+                                radius: 4
+                                color: StyleTokens.cardFillHover
+
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 6
+                                    anchors.rightMargin: 6
+                                    spacing: 6
+
+                                    WidgetTextView {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - 64
+                                        role: "caption"
+                                        text: modelData.content || ""
+                                        overflowMode: "elide"
+                                        widgetContext: root.widgetContext
+                                    }
+
+                                    WidgetTextView {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        role: "caption"
+                                        text: (modelData.postedAt || "").slice(0, 10)
+                                        colorOverride: StyleTokens.textTertiary
+                                        widgetContext: root.widgetContext
+                                    }
+                                }
+                            }
+                        }
+
+                        // Add Comment Input Bar + Post Button
+                        Row {
+                            width: parent.width
+                            height: 26
+                            spacing: 6
+
+                            Rectangle {
+                                width: parent.width - (postCommentBtn.width + parent.spacing)
+                                height: parent.height
+                                radius: StyleTokens.radiusPrompt
+                                color: StyleTokens.input
+                                border.width: commentInput.activeFocus ? 1.5 : 1.0
+                                border.color: commentInput.activeFocus ? StyleTokens.accent : StyleTokens.inputBorder
+
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 8
+                                    anchors.rightMargin: 8
+                                    spacing: 6
+
+                                    WidgetIconGlyph {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        glyph: "󰆈"
+                                        size: 12
+                                        color: commentInput.activeFocus ? StyleTokens.accent : StyleTokens.textTertiary
+                                        widgetContext: root.widgetContext
+                                    }
+
+                                    TextInput {
+                                        id: commentInput
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - 20
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        font.family: root.textFontFamily
+                                        font.pixelSize: Math.round(12 * root.bodyFontSize / 16.0)
+                                        color: StyleTokens.textPrimary
+                                        text: root.newCommentText
+                                        onTextChanged: root.newCommentText = text
+                                        onAccepted: postCommentBtn.clicked()
+                                        selectByMouse: true
+                                        Keys.onEscapePressed: function(event) {
+                                            event.accepted = true;
+                                            root.saveAndClose();
+                                        }
+
+                                        WidgetTextView {
+                                            anchors.fill: parent
+                                            verticalAlignment: Text.AlignVCenter
+                                            text: "Add a comment..."
+                                            role: "caption"
+                                            colorOverride: StyleTokens.textTertiary
+                                            visible: commentInput.text.length === 0
+                                            widgetContext: root.widgetContext
+                                        }
+                                    }
+                                }
+                            }
+
+                            WidgetActionButton {
+                                id: postCommentBtn
+                                anchors.verticalCenter: parent.verticalCenter
+                                variant: "icon"
+                                icon: "󰆈"
+                                buttonStyle: "secondary"
+                                widgetContext: root.widgetContext
+                                onClicked: {
+                                    if (root.taskId.length > 0 && root.newCommentText.trim().length > 0) {
+                                        root.addCommentRequested(root.taskId, root.newCommentText.trim());
+                                        root.newCommentText = "";
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        // ── 3. Middle Scrollable Content (Due Dates & Comments History) ───────
+        // ── 3. Editorial Document Body (Flickable) ─────────────────────────────
         Flickable {
-            id: scrollArea
+            id: docFlickable
             anchors.top: topHeader.bottom
-            anchors.bottom: bottomInputsContainer.top
+            anchors.bottom: commentsFooter.top
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.topMargin: 6
+            anchors.topMargin: 8
             anchors.bottomMargin: 6
             contentWidth: width
-            contentHeight: middleColumn.implicitHeight
+            contentHeight: docColumn.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
@@ -413,129 +532,141 @@ FocusScope {
                     }
 
                     if (Math.abs(dy) > 0.001) {
-                        const minY = scrollArea.originY;
-                        const maxY = Math.max(minY, scrollArea.originY + scrollArea.contentHeight - scrollArea.height);
-                        scrollArea.contentY = Math.max(minY, Math.min(maxY, scrollArea.contentY - dy));
+                        const minY = docFlickable.originY;
+                        const maxY = Math.max(minY, docFlickable.originY + docFlickable.contentHeight - docFlickable.height);
+                        docFlickable.contentY = Math.max(minY, Math.min(maxY, docFlickable.contentY - dy));
                         event.accepted = true;
                     }
                 }
             }
 
             Column {
-                id: middleColumn
+                id: docColumn
                 width: parent.width
-                spacing: 8
+                spacing: 10
 
-                // Due Date Quick Chips Row
+                // Title Row: Checkbox Circle + Seamless Inline Title Field
                 Row {
                     width: parent.width
-                    spacing: 6
+                    spacing: 8
 
-                    WidgetIconGlyph {
+                    // Completion Circle
+                    Item {
+                        id: checkContainer
+                        width: 20
+                        height: 20
                         anchors.verticalCenter: parent.verticalCenter
-                        glyph: "󰥔"
-                        size: 13
-                        color: StyleTokens.textTertiary
-                        widgetContext: root.widgetContext
-                    }
-
-                    Repeater {
-                        model: ["today", "tomorrow", "next week", "no date"]
 
                         Rectangle {
-                            height: 22
-                            width: chipText.implicitWidth + 14
-                            radius: 6
-                            color: root.editDue.toLowerCase() === modelData ? StyleTokens.accent : StyleTokens.buttonFill
-                            border.width: 1
-                            border.color: StyleTokens.inputBorder
+                            id: checkCircle
+                            anchors.fill: parent
+                            radius: 10
+                            readonly property color prioColor: root.priorityColors[root.editPriority] || "#808080"
+                            color: checkMouseArea.containsMouse ? Qt.rgba(prioColor.r, prioColor.g, prioColor.b, 0.2) : StyleTokens.transparent
+                            border.width: 1.8
+                            border.color: prioColor
 
-                            WidgetTextView {
-                                id: chipText
+                            Behavior on color { ColorAnimation { duration: 120 } }
+                            Behavior on border.color { ColorAnimation { duration: 120 } }
+
+                            WidgetIconGlyph {
                                 anchors.centerIn: parent
-                                role: "caption"
-                                text: modelData.charAt(0).toUpperCase() + modelData.slice(1)
-                                colorOverride: root.editDue.toLowerCase() === modelData ? StyleTokens.textOnAccent : StyleTokens.textPrimary
+                                glyph: "󰄬"
+                                size: 11
+                                color: checkCircle.prioColor
+                                visible: checkMouseArea.containsMouse
+                                opacity: 0.8
                                 widgetContext: root.widgetContext
                             }
+                        }
 
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.editDue = modelData;
-                                    if (root.taskId.length > 0) {
-                                        root.rescheduleRequested(root.taskId, modelData);
-                                    }
+                        MouseArea {
+                            id: checkMouseArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            preventStealing: true
+                            onClicked: {
+                                if (root.taskId.length > 0) {
+                                    root.completeRequested(root.taskId);
+                                    TodoistBackend.completeTask(root.taskId);
+                                    root.closeRequested();
                                 }
+                            }
+                        }
+                    }
+
+                    // Seamless Title Input
+                    Item {
+                        width: parent.width - (checkContainer.width + parent.spacing)
+                        height: Math.max(24, titleInput.implicitHeight)
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        TextInput {
+                            id: titleInput
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            verticalAlignment: TextInput.AlignVCenter
+                            font.family: root.textFontFamily
+                            font.pixelSize: Math.round(15 * root.titleFontSize / 20.0)
+                            font.bold: true
+                            color: StyleTokens.textPrimary
+                            text: root.editTitle
+                            onTextChanged: root.editTitle = text
+                            selectByMouse: true
+                            onAccepted: descInput.forceActiveFocus()
+                            Keys.onTabPressed: function(event) {
+                                event.accepted = true;
+                                descInput.forceActiveFocus();
+                            }
+                            Keys.onEscapePressed: function(event) {
+                                event.accepted = true;
+                                root.saveAndClose();
+                            }
+
+                            WidgetTextView {
+                                anchors.fill: parent
+                                verticalAlignment: Text.AlignVCenter
+                                text: "Task title..."
+                                role: "title"
+                                colorOverride: StyleTokens.textTertiary
+                                visible: titleInput.text.length === 0
+                                widgetContext: root.widgetContext
                             }
                         }
                     }
                 }
 
-                // Comments Header
-                Row {
-                    width: parent.width
-                    spacing: 6
+                // Multiline Description / Notes Editor
+                Item {
+                    width: parent.width - 28
+                    anchors.left: parent.left
+                    anchors.leftMargin: 28
+                    height: Math.max(60, descInput.implicitHeight)
 
-                    WidgetIconGlyph {
-                        anchors.verticalCenter: parent.verticalCenter
-                        glyph: "󰆈"
-                        size: 13
-                        color: StyleTokens.textTertiary
-                        widgetContext: root.widgetContext
-                    }
+                    TextEdit {
+                        id: descInput
+                        anchors.fill: parent
+                        wrapMode: TextEdit.Wrap
+                        font.family: root.textFontFamily
+                        font.pixelSize: Math.round(13 * root.bodyFontSize / 16.0)
+                        color: StyleTokens.textPrimary
+                        text: root.editDescription
+                        onTextChanged: root.editDescription = text
+                        selectByMouse: true
+                        Keys.onEscapePressed: function(event) {
+                            event.accepted = true;
+                            root.saveAndClose();
+                        }
 
-                    WidgetTextView {
-                        anchors.verticalCenter: parent.verticalCenter
-                        role: "caption"
-                        text: "Comments (" + (root.comments ? root.comments.length : 0) + ")"
-                        colorOverride: StyleTokens.textSecondary
-                        widgetContext: root.widgetContext
-                    }
-                }
-
-                // Scrollable Comments List
-                ListView {
-                    id: commentListView
-                    width: parent.width
-                    height: Math.min(84, Math.max(0, (root.comments ? root.comments.length : 0) * 26))
-                    opacity: (root.comments && root.comments.length > 0) ? 1.0 : 0.0
-                    model: root.comments
-                    clip: true
-                    spacing: 3
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-
-                    delegate: Rectangle {
-                        width: commentListView.width
-                        height: 24
-                        radius: 4
-                        color: StyleTokens.cardFillHover
-
-                        Row {
+                        WidgetTextView {
                             anchors.fill: parent
-                            anchors.leftMargin: 6
-                            anchors.rightMargin: 6
-                            spacing: 6
-
-                            WidgetTextView {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 64
-                                role: "caption"
-                                text: modelData.content || ""
-                                overflowMode: "elide"
-                                widgetContext: root.widgetContext
-                            }
-
-                            WidgetTextView {
-                                anchors.verticalCenter: parent.verticalCenter
-                                role: "caption"
-                                text: (modelData.postedAt || "").slice(0, 10)
-                                colorOverride: StyleTokens.textTertiary
-                                widgetContext: root.widgetContext
-                            }
+                            text: "Add description or notes..."
+                            role: "caption"
+                            colorOverride: StyleTokens.textTertiary
+                            visible: descInput.text.length === 0
+                            widgetContext: root.widgetContext
                         }
                     }
                 }
