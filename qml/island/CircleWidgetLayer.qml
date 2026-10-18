@@ -145,6 +145,7 @@ Item {
         readonly property real circleDiameter: root.circleDiameter
         readonly property real uiScale: root.faceScale
         readonly property bool isEditMode: root.isEditMode
+        readonly property int cornerRadius: root.userConfig ? root.userConfig.notchBottomCornerRadius : 14
     }
     readonly property var sharedWidgetContext: circleSharedContextObject
 

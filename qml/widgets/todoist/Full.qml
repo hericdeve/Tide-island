@@ -17,6 +17,9 @@ Item {
     readonly property int bodyFontSize: widgetContext ? widgetContext.bodyFontSize : 16
     readonly property int titleFontSize: widgetContext ? widgetContext.titleFontSize : 20
     readonly property int iconFontSize: widgetContext ? widgetContext.iconFontSize : 18
+    readonly property real cornerRadius: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.notchBottomCornerRadius !== undefined)
+        ? UserConfig.notchBottomCornerRadius
+        : (widgetContext && widgetContext.cornerRadius !== undefined ? widgetContext.cornerRadius : 14)
 
     // ── Dynamic Resize Protocol ──────────────────────────────────────────────
     property real maxAllowedExpansion: 76
@@ -179,7 +182,7 @@ Item {
                                 readonly property bool isTabActive: root.activeTab === modelData.id || (modelData.id === "projects" && root.activeTab === "project")
                                 height: 24
                                 width: tabLabelText.implicitWidth + (modelData.badge > 0 ? 30 : 16)
-                                radius: StyleTokens.radiusButton
+                                radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
                                 color: isTabActive ? StyleTokens.accent : (tabMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input)
                                 border.width: 0
                                 Behavior on color { ColorAnimation { duration: 120 } }
@@ -202,7 +205,7 @@ Item {
                                         visible: modelData.badge > 0
                                         height: 14
                                         width: Math.max(14, badgeText.implicitWidth + 6)
-                                        radius: 7
+                                        radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
                                         color: isTabActive ? Qt.rgba(0, 0, 0, 0.25) : StyleTokens.track
                                         WidgetTextView {
                                             id: badgeText
@@ -289,7 +292,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 height: 28
                 width: projectBadgeRow.implicitWidth + 18
-                radius: StyleTokens.radiusButton
+                radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
                 color: backMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input
                 border.width: 0
                 scale: backMouseArea.pressed ? 0.96 : (backMouseArea.containsMouse ? 1.02 : 1.0)
@@ -345,6 +348,7 @@ Item {
                 width: Math.max(120, parent.width - (projectBreadcrumbBtn.visible ? (projectBreadcrumbBtn.width + 8) : 0) - 190)
                 inputHeight: 30
                 placeholder: "Filter tasks..."
+                radiusOverride: Math.min(inputHeight / 2, Math.max(0, root.cornerRadius))
                 widgetContext: root.widgetContext
                 onTextEdited: function(query) { root.searchQuery = query; }
                 onCleared: root.searchQuery = ""
@@ -367,7 +371,7 @@ Item {
                     Rectangle {
                         height: 22
                         width: 30
-                        radius: 6
+                        radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
                         color: root.selectedPriorityFilter === modelData.p ? modelData.color : (prioMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input)
                         border.width: 0
                         Behavior on color { ColorAnimation { duration: 120 } }
@@ -405,6 +409,7 @@ Item {
             submitLabel: "Add"
             submitIcon: "󰄬"
             clearOnSubmit: true
+            radiusOverride: Math.min(inputHeight / 2, Math.max(0, root.cornerRadius))
             widgetContext: root.widgetContext
             onAccepted: (query) => {
                 if (query.trim().length > 0) {
@@ -481,7 +486,7 @@ Item {
                 delegate: Rectangle {
                     width: projectsGrid.cellWidth - 8
                     height: 46
-                    radius: StyleTokens.radiusPrompt
+                    radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                     color: projectMouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.input
                     border.width: 0
                     scale: projectMouseArea.pressed ? 0.98 : (projectMouseArea.containsMouse ? 1.015 : 1.0)
@@ -583,6 +588,7 @@ Item {
         taskData: TodoistBackend.inspectedTask
         comments: TodoistBackend.inspectedComments
         widgetContext: root.widgetContext
+        cornerRadius: root.cornerRadius
 
         Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         onCloseRequested: TodoistBackend.closeInspection()
@@ -613,7 +619,7 @@ Item {
         anchors.bottomMargin: 10
         height: 32
         width: toastRow.implicitWidth + 24
-        radius: StyleTokens.radiusPrompt
+        radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
         color: StyleTokens.panel
         border.width: 0
         visible: root.showUndoToast

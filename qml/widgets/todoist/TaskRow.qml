@@ -24,10 +24,13 @@ WidgetListRow {
     readonly property string projectColor: taskData ? String(taskData.projectColor || "#808080") : "#808080"
     readonly property var taskLabels: (taskData && taskData.labels) ? taskData.labels : []
     readonly property bool isCompleted: taskData ? Boolean(taskData.completed) : false
+    readonly property real cornerRadius: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.notchBottomCornerRadius !== undefined)
+        ? UserConfig.notchBottomCornerRadius
+        : (widgetContext && widgetContext.cornerRadius !== undefined ? widgetContext.cornerRadius : 14)
 
     implicitHeight: 38
     height: implicitHeight
-    radius: 6
+    radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
     clickable: true
     onClicked: {
         if (root.taskId.length > 0) {

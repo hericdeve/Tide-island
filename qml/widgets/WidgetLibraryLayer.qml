@@ -234,7 +234,8 @@ Item {
         uiScale: 1.0,
         isEditMode: false,
         faceScale: 0.72,
-        circleDiameter: 64
+        circleDiameter: 64,
+        cornerRadius: root.userConfig ? root.userConfig.notchBottomCornerRadius : 14
     })
 
     opacity: showCondition ? 1.0 : 0.0

@@ -134,9 +134,13 @@ void StyleTokensBackend::loadTheme()
     if (userConfigFile.exists() && userConfigFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
         const QJsonDocument doc = QJsonDocument::fromJson(userConfigFile.readAll());
         if (doc.isObject()) {
-            const QString rawStyle = doc.object().value(QStringLiteral("themeStyle")).toString().trimmed().toLower();
+            const QJsonObject obj = doc.object();
+            const QString rawStyle = obj.value(QStringLiteral("themeStyle")).toString().trimmed().toLower();
             if (rawStyle == QLatin1String("white") || rawStyle == QLatin1String("noctalia") || rawStyle == QLatin1String("black")) {
                 style = rawStyle;
+            }
+            if (obj.contains(QLatin1String("notchBottomCornerRadius"))) {
+                m_notchBottomCornerRadius = qBound(0, obj.value(QLatin1String("notchBottomCornerRadius")).toInt(14), 160);
             }
         }
     }
@@ -497,10 +501,10 @@ QColor StyleTokensBackend::workspaceOverlay() const { return m_palette.workspace
 QColor StyleTokensBackend::workspaceOverlayHover() const { return m_palette.workspaceOverlayHover; }
 QColor StyleTokensBackend::workspaceActiveBorder() const { return m_palette.workspaceActiveBorder; }
 
-int StyleTokensBackend::radiusPanel() const { return 28; }
-int StyleTokensBackend::radiusModule() const { return 24; }
-int StyleTokensBackend::radiusPrompt() const { return 16; }
-int StyleTokensBackend::radiusButton() const { return 12; }
+int StyleTokensBackend::radiusPanel() const { return m_notchBottomCornerRadius * 2; }
+int StyleTokensBackend::radiusModule() const { return qRound(m_notchBottomCornerRadius * 1.7); }
+int StyleTokensBackend::radiusPrompt() const { return qRound(m_notchBottomCornerRadius * 1.15); }
+int StyleTokensBackend::radiusButton() const { return qRound(m_notchBottomCornerRadius * 0.85); }
 int StyleTokensBackend::durationFast() const { return 120; }
 int StyleTokensBackend::durationControl() const { return 130; }
 int StyleTokensBackend::durationQuick() const { return 140; }

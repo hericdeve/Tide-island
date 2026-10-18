@@ -86,10 +86,10 @@ class StyleTokensBackend final : public QObject {
     Q_PROPERTY(QColor workspaceOverlayHover READ workspaceOverlayHover NOTIFY themeChanged FINAL)
     Q_PROPERTY(QColor workspaceActiveBorder READ workspaceActiveBorder NOTIFY themeChanged FINAL)
 
-    Q_PROPERTY(int radiusPanel READ radiusPanel CONSTANT FINAL)
-    Q_PROPERTY(int radiusModule READ radiusModule CONSTANT FINAL)
-    Q_PROPERTY(int radiusPrompt READ radiusPrompt CONSTANT FINAL)
-    Q_PROPERTY(int radiusButton READ radiusButton CONSTANT FINAL)
+    Q_PROPERTY(int radiusPanel READ radiusPanel NOTIFY themeChanged FINAL)
+    Q_PROPERTY(int radiusModule READ radiusModule NOTIFY themeChanged FINAL)
+    Q_PROPERTY(int radiusPrompt READ radiusPrompt NOTIFY themeChanged FINAL)
+    Q_PROPERTY(int radiusButton READ radiusButton NOTIFY themeChanged FINAL)
     Q_PROPERTY(int durationFast READ durationFast CONSTANT FINAL)
     Q_PROPERTY(int durationControl READ durationControl CONSTANT FINAL)
     Q_PROPERTY(int durationQuick READ durationQuick CONSTANT FINAL)
@@ -252,4 +252,5 @@ private:
     ThemePalette m_palette;
     QFileSystemWatcher m_watcher;
     QTimer m_reloadTimer;
+    int m_notchBottomCornerRadius = 14;
 };

@@ -149,6 +149,7 @@ Item {
         readonly property int claudeCodeScrollSpeed: root.userConfig ? root.userConfig.textScrollSpeed : 17
         readonly property real uiScale: root.uiScale
         readonly property bool isEditMode: root.isEditMode
+        readonly property int cornerRadius: root.userConfig ? root.userConfig.notchBottomCornerRadius : 14
     }
     readonly property var sharedWidgetContext: sharedContextObject
 

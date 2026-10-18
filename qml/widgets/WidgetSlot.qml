@@ -47,7 +47,9 @@ Item {
         id: emptyPlaceholder
         anchors.fill: parent
         anchors.margins: 4
-        radius: 12
+        radius: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.notchBottomCornerRadius !== undefined)
+            ? Math.max(0, UserConfig.notchBottomCornerRadius)
+            : 12
         visible: opacity > 0.001
         opacity: (!root.hasWidget && root.isEditMode) ? 1.0 : 0.0
         scale: (!root.hasWidget && root.isEditMode) ? 1.0 : 0.90

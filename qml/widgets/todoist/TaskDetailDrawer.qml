@@ -9,6 +9,9 @@ FocusScope {
     property var taskData: null
     property var comments: []
     property var widgetContext: null
+    property real cornerRadius: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.notchBottomCornerRadius !== undefined)
+        ? UserConfig.notchBottomCornerRadius
+        : (widgetContext && widgetContext.cornerRadius !== undefined ? widgetContext.cornerRadius : 14)
 
     signal closeRequested()
     signal completeRequested(string taskId)
@@ -128,7 +131,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     height: 22
                     width: Math.min(120, projectRow.implicitWidth + 14)
-                    radius: 6
+                    radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
                     color: StyleTokens.input
                     border.width: 0
                     clip: true
@@ -166,7 +169,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     height: 22
                     width: prioRow.implicitWidth + 14
-                    radius: 6
+                    radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
                     readonly property color chipColor: root.priorityColors[root.editPriority] || "#808080"
                     color: chipColor
                     border.width: 0
@@ -210,7 +213,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     height: 22
                     width: dueRow.implicitWidth + 14
-                    radius: 6
+                    radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.5)))
                     readonly property bool hasDue: root.editDue.length > 0 && root.editDue.toLowerCase() !== "no date"
                     color: hasDue ? StyleTokens.accent : StyleTokens.input
                     border.width: 0
@@ -273,6 +276,7 @@ FocusScope {
                     icon: "󰆴"
                     buttonStyle: "danger"
                     widgetContext: root.widgetContext
+                    radiusOverride: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
                     onClicked: {
                         if (root.taskId.length > 0) {
                             root.deleteRequested(root.taskId);
@@ -287,6 +291,7 @@ FocusScope {
                     buttonStyle: "ghost"
                     widgetContext: root.widgetContext
                     onClicked: root.saveAndClose()
+                    radiusOverride: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
                 }
             }
         }
@@ -395,7 +400,7 @@ FocusScope {
                             delegate: Rectangle {
                                 width: commentList.width
                                 height: 24
-                                radius: 4
+                                radius: Math.max(0, Math.round(root.cornerRadius * 0.35))
                                 color: StyleTokens.cardFillHover
 
                                 Row {
@@ -433,7 +438,7 @@ FocusScope {
                             Rectangle {
                                 width: parent.width - (postCommentBtn.width + parent.spacing)
                                 height: parent.height
-                                radius: StyleTokens.radiusPrompt
+                                radius: Math.min(height / 2, Math.max(0, root.cornerRadius))
                                 color: StyleTokens.input
                                 border.width: 0
 
@@ -488,6 +493,7 @@ FocusScope {
                                 icon: "󰆈"
                                 buttonStyle: "secondary"
                                 widgetContext: root.widgetContext
+                                radiusOverride: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
                                 onClicked: {
                                     if (root.taskId.length > 0 && root.newCommentText.trim().length > 0) {
                                         root.addCommentRequested(root.taskId, root.newCommentText.trim());

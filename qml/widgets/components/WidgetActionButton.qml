@@ -9,7 +9,10 @@ Rectangle {
     property string icon: ""
     property string label: ""
     property bool enabled: true
-    property real radiusOverride: StyleTokens.radiusButton
+    readonly property real defaultRadius: (widgetContext && widgetContext.cornerRadius !== undefined)
+        ? Math.round(widgetContext.cornerRadius * 0.85)
+        : StyleTokens.radiusButton
+    property real radiusOverride: defaultRadius
     property var widgetContext: null
 
     signal clicked()

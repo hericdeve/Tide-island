@@ -20,9 +20,12 @@ Rectangle {
     readonly property int dailyGoal: statsData ? Number(statsData.dailyGoal || 5) : 5
     readonly property int weeklyGoal: statsData ? Number(statsData.weeklyGoal || 30) : 30
     readonly property int streakDays: statsData ? Number(statsData.dailyStreakCount || 0) : 0
+    readonly property real cornerRadius: (typeof UserConfig !== "undefined" && UserConfig && UserConfig.notchBottomCornerRadius !== undefined)
+        ? UserConfig.notchBottomCornerRadius
+        : (widgetContext && widgetContext.cornerRadius !== undefined ? widgetContext.cornerRadius : StyleTokens.radiusModule)
 
     color: StyleTokens.module
-    radius: StyleTokens.radiusModule
+    radius: Math.max(0, root.cornerRadius)
     border.width: 0
     clip: true
 
@@ -136,7 +139,7 @@ Rectangle {
             Rectangle {
                 height: 32
                 width: parent.width / 2 - 6
-                radius: StyleTokens.radiusPrompt
+                radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
                 color: StyleTokens.input
                 border.width: 0
                 Row {
@@ -165,7 +168,7 @@ Rectangle {
             Rectangle {
                 height: 32
                 width: parent.width / 2 - 6
-                radius: StyleTokens.radiusPrompt
+                radius: Math.min(height / 2, Math.max(0, Math.round(root.cornerRadius * 0.85)))
                 color: StyleTokens.input
                 border.width: 0
                 Row {

@@ -10,7 +10,10 @@ Rectangle {
     property string icon: "󰍉"
     property bool showClearButton: true
     property real inputHeight: 32
-    property real radiusOverride: StyleTokens.radiusPrompt
+    readonly property real defaultRadius: (widgetContext && widgetContext.cornerRadius !== undefined)
+        ? widgetContext.cornerRadius
+        : StyleTokens.radiusPrompt
+    property real radiusOverride: defaultRadius
     property bool autoFocus: false
     property string submitLabel: ""
     property string submitIcon: ""
