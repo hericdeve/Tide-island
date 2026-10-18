@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QTimeZone>
 #include <QUrl>
 #include <QUuid>
@@ -649,7 +650,37 @@ QVariantList CalendarBackend::eventsForDate(const QDate &date) const {
 }
 
 bool CalendarBackend::hasEventsForDate(const QDate &date) const {
-    return !eventsForDate(date).isEmpty();
+    if (!date.isValid()) return false;
+
+    // 1. Check custom iCal feeds
+    QSet<QString> enabledCals;
+    for (const auto &cal : m_calendars) {
+        if (cal.enabled) {
+            enabledCals.insert(cal.id);
+        }
+    }
+
+    for (const auto &ev : m_events) {
+        if (enabledCals.contains(ev.calendarId) && eventMatchesDate(ev, date)) {
+            return true;
+        }
+    }
+
+    // 2. Check Google Calendars
+    QSet<QString> enabledGCals;
+    for (const auto &gcal : m_googleAuth.calendars()) {
+        if (gcal.enabled) {
+            enabledGCals.insert(gcal.id);
+        }
+    }
+
+    for (const auto &ev : m_googleEvents) {
+        if (enabledGCals.contains(ev.calendarId) && eventMatchesDate(ev, date)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 QVariantMap CalendarBackend::nextEvent(const QDate &date) const {

@@ -4062,6 +4062,8 @@ PanelWindow {
                     && (warm || (islandContainer.islandState === "normal" || islandContainer.islandState === "notification"))
                 asynchronous: false
                 visible: opacity > 0.001
+                layer.enabled: visible && mainCapsule.isMorphing && (!item || !item.isPageSettling)
+                layer.smooth: true
                 readonly property bool targetShown: (islandContainer.islandState === "normal" || islandContainer.islandState === "notification") && Math.abs(islandContainer.swipeTransitionProgress) < 0.01
                 enabled: targetShown && opacity > 0.001
                 opacity: targetShown ? 1.0 : 0.0
@@ -4306,6 +4308,8 @@ PanelWindow {
                 active: islandContainer.expandedLayerVisible || warm
                 asynchronous: false
                 visible: opacity > 0.001
+                layer.enabled: visible && mainCapsule.isMorphing && (!item || !item.isPageSettling)
+                layer.smooth: true
                 enabled: islandContainer.expandedLayerVisible && opacity > 0.001
                 opacity: islandContainer.expandedLayerVisible ? 1.0 : 0.0
                 scale: islandContainer.expandedLayerVisible ? 1.0 : 0.94

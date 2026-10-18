@@ -162,6 +162,8 @@ UserConfigBackend::UserConfigBackend(QObject *parent)
 {
     m_reloadTimer.setSingleShot(true);
     m_reloadTimer.setInterval(50);
+    m_widgetLayoutsPersistTimer.setSingleShot(true);
+    connect(&m_widgetLayoutsPersistTimer, &QTimer::timeout, this, &UserConfigBackend::persistWidgetLayouts);
 
     connect(&m_reloadTimer, &QTimer::timeout, this, &UserConfigBackend::loadConfig);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, &UserConfigBackend::scheduleReload);
@@ -172,7 +174,7 @@ UserConfigBackend::UserConfigBackend(QObject *parent)
 
 UserConfigBackend::~UserConfigBackend()
 {
-    if (m_widgetLayoutsPersistPending) {
+    if (m_widgetLayoutsPersistTimer.isActive()) {
         persistWidgetLayouts();
     }
 }
@@ -1338,14 +1340,14 @@ void UserConfigBackend::saveWidgetLayouts(const QJsonObject &layouts)
         return;
 
     m_widgetLayouts = layouts;
-    m_widgetLayoutsPersistPending = false;
+    m_widgetLayoutsPersistTimer.stop();
     emit widgetLayoutsChanged();
     persistWidgetLayouts();
 }
 
 void UserConfigBackend::persistWidgetLayouts()
 {
-    m_widgetLayoutsPersistPending = false;
+    m_widgetLayoutsPersistTimer.stop();
     m_suppressReloadUntil = QDateTime::currentMSecsSinceEpoch() + 1000;
     writeConfigJsonField(m_userConfigPath, QStringLiteral("widgetLayouts"), m_widgetLayouts);
 }
@@ -1567,11 +1569,8 @@ void UserConfigBackend::setActivePage(const QString &mode, int pageIndex)
 
     // Do not emit widgetLayoutsChanged() here to prevent tearing down and rebuilding
     // active widget strip QML delegates mid-animation. Active page selection is persisted
-    // asynchronously to keep UI morph transitions free from synchronous disk I/O.
-    if (!m_widgetLayoutsPersistPending) {
-        m_widgetLayoutsPersistPending = true;
-        QMetaObject::invokeMethod(this, &UserConfigBackend::persistWidgetLayouts, Qt::QueuedConnection);
-    }
+    // asynchronously with a 500ms debounce to keep UI morph transitions free from synchronous disk I/O.
+    m_widgetLayoutsPersistTimer.start(500);
 }
 
 void UserConfigBackend::resetWidgetLayouts()

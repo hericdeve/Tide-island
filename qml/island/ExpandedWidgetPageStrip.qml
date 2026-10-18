@@ -699,10 +699,9 @@ Item {
                 height: pagesContainer.fixedPageHeight + root.shelfExtraHeight
                 x: Math.max(0, Math.round((pagesContainer.width - width) / 2))
                 opacity: Math.max(0, 1 - Math.abs(pIdx - root.clampedPageProgress))
-                visible: opacity > 0.001
-                enabled: root.currentPage === 0 && Math.abs(pIdx - root.clampedPageProgress) < 0.05
-                layer.enabled: (root.isSettling || root.isInteractive) && Math.abs(pIdx - root.clampedPageProgress) <= 1.05
-                layer.smooth: true
+                visible: true
+                enabled: opacity > 0.001
+                layer.enabled: false
                 FileShelfLayer {
                     id: fileShelfItem
                     anchors.fill: parent
@@ -740,10 +739,9 @@ Item {
                     height: pagesContainer.clampedPageHeight(slotGrid.requestedContentHeight)
                     x: pIdx * root.pageSlideDistance + Math.max(0, Math.round((pagesContainer.width - width) / 2))
                     opacity: Math.max(0, 1 - Math.abs(pIdx - root.clampedPageProgress))
-                    visible: opacity > 0.001
-                    enabled: pIdx === root.currentPage && Math.abs(pIdx - root.clampedPageProgress) < 0.05
-                    layer.enabled: (root.isSettling || root.isInteractive) && Math.abs(pIdx - root.clampedPageProgress) <= 1.05
-                    layer.smooth: true
+                    visible: true
+                    enabled: opacity > 0.001
+                    layer.enabled: false
                     WidgetSlotGrid {
                         id: slotGrid
                     anchors.fill: parent

@@ -818,11 +818,10 @@ Item {
                 width: pageStrip.width
                 height: pageStrip.height
                 x: pIdx * root.pageSlideDistance
-                layer.enabled: (root.isSettling || root.isInteractive) && Math.abs(pIdx - root.clampedPageProgress) <= 1.05
-                layer.smooth: true
+                layer.enabled: false
                 opacity: Math.max(0, 1 - Math.abs(pIdx - root.clampedPageProgress))
-                visible: opacity > 0.001
-                enabled: pIdx === root.currentPage && Math.abs(pIdx - root.clampedPageProgress) < 0.05
+                visible: true
+                enabled: opacity > 0.001
 
                 // Delete custom page button on empty custom pages
                 Rectangle {

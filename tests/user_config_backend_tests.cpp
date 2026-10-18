@@ -183,13 +183,21 @@ void UserConfigBackendTests::setActivePagePersistence()
     config.setActivePage(QStringLiteral("expanded"), 1);
     QCOMPARE(spy.count(), 0);
 
-    // Verify persistence across reload
-    QCoreApplication::processEvents();
+    // Verify persistence across reload after debounce expires (500ms)
+    QTest::qWait(550);
     UserConfigBackend configReloaded;
     expanded = configReloaded.widgetLayouts().value(QStringLiteral("expanded")).toObject();
     QCOMPARE(expanded.value(QStringLiteral("activePageIndex")).toInt(-1), 1);
-}
 
+    // Verify destructor flushes immediately even if destroyed before 500ms debounce expires
+    {
+        UserConfigBackend scopedConfig;
+        scopedConfig.setActivePage(QStringLiteral("expanded"), 0);
+    }
+    UserConfigBackend configAfterDestruct;
+    expanded = configAfterDestruct.widgetLayouts().value(QStringLiteral("expanded")).toObject();
+    QCOMPARE(expanded.value(QStringLiteral("activePageIndex")).toInt(-1), 0);
+}
 void UserConfigBackendTests::movePageReordersAndUpdatesActivePage()
 {
     UserConfigBackend config;

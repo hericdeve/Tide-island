@@ -547,7 +547,7 @@ private:
     bool m_statusBarShowSettings = true;
     bool m_scrollTextOnlyOnHover = false;
     QJsonObject m_widgetLayouts;
-    bool m_widgetLayoutsPersistPending = false;
+    QTimer m_widgetLayoutsPersistTimer;
     bool m_weatherEnabled = true;
     QString m_weatherLocation;
     QString m_weatherUnits = QStringLiteral("metric");
