@@ -3,7 +3,7 @@ import QtQuick.Controls
 import IslandBackend
 import "../components"
 
-Item {
+FocusScope {
     id: root
 
     // ── Standard Widget Contract ─────────────────────────────────────────────
@@ -13,6 +13,23 @@ Item {
     property bool isPageActive: false
     focus: root.isPageActive
 
+    onIsPageActiveChanged: {
+        if (isPageActive) {
+            Qt.callLater(() => {
+                if (root.isPageActive)
+                    root.forceActiveFocus();
+            });
+        }
+    }
+
+    onQuickAddExpandedChanged: {
+        if (!quickAddExpanded) {
+            Qt.callLater(() => {
+                if (root.isPageActive)
+                    root.forceActiveFocus();
+            });
+        }
+    }
     readonly property bool hasActiveTextInput: {
         if (typeof searchInput !== "undefined" && searchInput && searchInput.hasActiveFocus) return true;
         if (typeof quickAddBar !== "undefined" && quickAddBar && quickAddBar.hasActiveFocus) return true;
@@ -78,16 +95,20 @@ Item {
             if (event.key === Qt.Key_Escape) {
                 if (detailDrawer && detailDrawer.hasActiveTextInput) {
                     TodoistBackend.closeTaskInspection();
+                    root.forceActiveFocus();
                     event.accepted = true;
                     return;
                 }
                 if (root.quickAddExpanded) {
                     root.quickAddExpanded = false;
+                    root.forceActiveFocus();
                     event.accepted = true;
                     return;
                 }
-                if (root.searchQuery !== "") {
+                if (root.searchQuery !== "" || (searchInput && searchInput.hasActiveFocus)) {
                     root.searchQuery = "";
+                    if (searchInput) searchInput.text = "";
+                    root.forceActiveFocus();
                     event.accepted = true;
                     return;
                 }
@@ -98,16 +119,19 @@ Item {
         if (event.key === Qt.Key_Escape) {
             if (TodoistBackend.inspectedTaskId.length > 0) {
                 TodoistBackend.closeTaskInspection();
+                root.forceActiveFocus();
                 event.accepted = true;
                 return;
             }
             if (root.quickAddExpanded) {
                 root.quickAddExpanded = false;
+                root.forceActiveFocus();
                 event.accepted = true;
                 return;
             }
             if (root.searchQuery !== "") {
                 root.searchQuery = "";
+                root.forceActiveFocus();
                 event.accepted = true;
                 return;
             }
@@ -122,6 +146,8 @@ Item {
             root.quickAddExpanded = !root.quickAddExpanded;
             if (root.quickAddExpanded && quickAddBar) {
                 quickAddBar.forceFocus();
+            } else {
+                root.forceActiveFocus();
             }
             event.accepted = true;
             return;

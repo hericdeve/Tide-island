@@ -3,7 +3,7 @@ import QtQuick.Controls
 import IslandBackend
 import "../components"
 
-Item {
+FocusScope {
     id: root
 
     property var widgetContext: null
@@ -12,6 +12,14 @@ Item {
     property bool isPageActive: false
     focus: root.isPageActive
 
+    onIsPageActiveChanged: {
+        if (isPageActive) {
+            Qt.callLater(() => {
+                if (root.isPageActive)
+                    root.forceActiveFocus();
+            });
+        }
+    }
     readonly property bool hasActiveTextInput: (typeof subInput !== "undefined" && subInput && subInput.activeFocus)
         || (typeof topInput !== "undefined" && topInput && topInput.activeFocus)
         || (typeof typInput !== "undefined" && typInput && typInput.activeFocus)
@@ -52,6 +60,10 @@ Item {
                 else if (typeof typInput !== "undefined" && typInput.activeFocus) typInput.focus = false;
                 else if (typeof notInput !== "undefined" && notInput.activeFocus) notInput.focus = false;
                 root.activeDropdown = "";
+                Qt.callLater(() => {
+                    if (root.isPageActive)
+                        root.forceActiveFocus();
+                });
                 event.accepted = true;
                 return;
             }
@@ -61,6 +73,10 @@ Item {
         if (event.key === Qt.Key_Escape) {
             if (root.activeDropdown !== "") {
                 root.activeDropdown = "";
+                Qt.callLater(() => {
+                    if (root.isPageActive)
+                        root.forceActiveFocus();
+                });
                 event.accepted = true;
                 return;
             }

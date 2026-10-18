@@ -1732,6 +1732,9 @@ PanelWindow {
                     event.accepted = true;
                     return;
                 }
+                if (expandedPlayerLoader.item && expandedPlayerLoader.item.grabKeyboardFocus) {
+                    expandedPlayerLoader.item.grabKeyboardFocus();
+                }
             }
 
 
