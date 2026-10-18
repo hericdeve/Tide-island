@@ -11,5 +11,47 @@
   "defaultSlotSpan": 2,
   "capabilities": [
     "dynamic_resize"
+  ],
+  "actions": [
+    {
+      "id": "openPage",
+      "label": "Open Page",
+      "description": "Navigate notch directly to Pomotroid page",
+      "submapChord": "o",
+      "ipcMethod": "openPage",
+      "focusKey": "o"
+    },
+    {
+      "id": "toggleTimer",
+      "label": "Play / Pause",
+      "description": "Toggle running state of focus session",
+      "submapChord": "space",
+      "ipcMethod": "toggleTimer",
+      "focusKey": "Space / p"
+    },
+    {
+      "id": "skipRound",
+      "label": "Skip Round",
+      "description": "Advance to next break or work round",
+      "submapChord": "s",
+      "ipcMethod": "skipRound",
+      "focusKey": "s / n"
+    },
+    {
+      "id": "restartRound",
+      "label": "Restart Round",
+      "description": "Restart current round from beginning",
+      "submapChord": "r",
+      "ipcMethod": "restartRound",
+      "focusKey": "r"
+    },
+    {
+      "id": "resetTimer",
+      "label": "Reset Timer",
+      "description": "Reset pomodoro cycle to round 1",
+      "submapChord": "x",
+      "ipcMethod": "resetTimer",
+      "focusKey": "x"
+    }
   ]
 }

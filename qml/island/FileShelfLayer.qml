@@ -26,6 +26,7 @@ FocusScope {
     property string textFontFamily: ""
     property int selectedIndex: FileShelf.count > 0 ? 0 : -1
     property int currentPage: 0
+    property bool isPageActive: true
     property bool isPageSettling: false
     property bool isEditMode: false
     property bool cameraMirrorActive: false
@@ -465,6 +466,8 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
+        if (!root.isPageActive) return;
+
         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
             const pasted = FileShelf.pasteFromClipboard();
             if (pasted > 0) {
@@ -474,7 +477,6 @@ FocusScope {
             event.accepted = true;
             return;
         }
-
         switch (event.key) {
         case Qt.Key_Escape:
             root.closeRequested();
@@ -503,6 +505,16 @@ FocusScope {
             break;
         case Qt.Key_Return:
         case Qt.Key_Enter:
+            root.openCurrent();
+            event.accepted = true;
+            break;
+        case Qt.Key_C:
+            if (!event.modifiers && FileShelf.count > 0) {
+                root.clearShelf();
+                event.accepted = true;
+            }
+            break;
+        case Qt.Key_Space:
             root.openCurrent();
             event.accepted = true;
             break;

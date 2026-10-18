@@ -16,6 +16,28 @@ Item {
     property int hoveredSlotIndex: -1
     property bool isDraggingWidget: false
 
+    property bool isPageActive: false
+
+    function grabKeyboardFocus() {
+        for (let i = 0; i < slotsRepeater.count; ++i) {
+            const wrapper = slotsRepeater.itemAt(i);
+            if (wrapper && wrapper.slotItem && wrapper.slotItem.grabKeyboardFocus) {
+                if (wrapper.slotItem.grabKeyboardFocus()) return true;
+            }
+        }
+        return false;
+    }
+
+    function findWidgetInstance(wId) {
+        if (!slotsRepeater) return null;
+        for (let i = 0; i < slotsRepeater.count; ++i) {
+            const wrapper = slotsRepeater.itemAt(i);
+            if (wrapper && wrapper.slotItem && wrapper.slotItem.widgetId === wId) {
+                return wrapper.slotItem.loadedWidget;
+            }
+        }
+        return null;
+    }
     signal removeSlotWidgetRequested(int pageIndex, int slotIndex)
     signal addWidgetRequested(int pageIndex, int slotIndex)
     signal spanChangeRequested(int pageIndex, int slotIndex, int newSpan)
@@ -125,6 +147,7 @@ Item {
                         (slotWrapper.currentSlotIndex <= root.hoveredSlotIndex && slotWrapper.currentSlotIndex + slotWrapper.span > root.hoveredSlotIndex)
                     )
                     widgetContext: root.widgetContext
+                    isPageActive: root.isPageActive
 
                     onAddWidgetRequested: (sIdx) => root.addWidgetRequested(root.pageIndex, sIdx)
                     onRemoveRequested: (sIdx) => root.removeSlotWidgetRequested(root.pageIndex, sIdx)

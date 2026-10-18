@@ -11,5 +11,47 @@
   "defaultSlotSpan": 2,
   "capabilities": [
     "dynamic_resize"
+  ],
+  "actions": [
+    {
+      "id": "openPage",
+      "label": "Open Page",
+      "description": "Navigate notch directly to Todoist page",
+      "submapChord": "o",
+      "ipcMethod": "openPage",
+      "focusKey": "o"
+    },
+    {
+      "id": "quickAdd",
+      "label": "Add Task",
+      "description": "Expand and focus quick add task input",
+      "submapChord": "a",
+      "ipcMethod": "quickAdd",
+      "focusKey": "q / a"
+    },
+    {
+      "id": "search",
+      "label": "Search Tasks",
+      "description": "Focus task search query input",
+      "submapChord": "s",
+      "ipcMethod": "search",
+      "focusKey": "/"
+    },
+    {
+      "id": "refresh",
+      "label": "Refresh Tasks",
+      "description": "Sync tasks with Todoist server",
+      "submapChord": "r",
+      "ipcMethod": "refresh",
+      "focusKey": "r"
+    },
+    {
+      "id": "nextTab",
+      "label": "Cycle Tabs",
+      "description": "Cycle to the next view tab",
+      "submapChord": "tab",
+      "ipcMethod": "nextTab",
+      "focusKey": "Tab"
+    }
   ]
 }

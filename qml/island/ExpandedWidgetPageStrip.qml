@@ -80,7 +80,24 @@ Item {
     function grabKeyboardFocus() {
         if (currentPage === 0 && fileShelfItem) {
             fileShelfItem.grabKeyboardFocus();
+        } else if (pagesRepeater && currentPage > 0) {
+            const pageWrapper = pagesRepeater.itemAt(currentPage - 1);
+            if (pageWrapper && pageWrapper.gridItem && pageWrapper.gridItem.grabKeyboardFocus) {
+                pageWrapper.gridItem.grabKeyboardFocus();
+            }
         }
+    }
+
+    function findWidgetInstance(widgetId) {
+        if (!pagesRepeater) return null;
+        for (let p = 0; p < pagesRepeater.count; ++p) {
+            const pageWrapper = pagesRepeater.itemAt(p);
+            if (pageWrapper && pageWrapper.gridItem && pageWrapper.gridItem.findWidgetInstance) {
+                const item = pageWrapper.gridItem.findWidgetInstance(widgetId);
+                if (item) return item;
+            }
+        }
+        return null;
     }
 
     function updateActivePageRequestedSizes() {
@@ -716,6 +733,7 @@ Item {
                     isEditMode: root.isEditMode
                     currentPage: root.currentPage
                     isPageSettling: root.isSettling || root.isInteractive
+                    isPageActive: (root.currentPage === 0) && root.showCondition
 
                     onCloseRequested: root.closeRequested()
                     onPageSelected: (idx) => root.settlePage(idx)
@@ -753,6 +771,7 @@ Item {
                     widgetContext: root.widgetContext
                     hoveredSlotIndex: root.hoveredSlotIndex
                     isDraggingWidget: root.isDraggingWidget && (pageWrapper.pIdx === root.currentPage)
+                    isPageActive: (pageWrapper.pIdx === root.currentPage) && root.showCondition
 
                     onAddWidgetRequested: (pI, sI) => root.addWidgetRequested(pI, sI)
                     onRemoveSlotWidgetRequested: (pI, sI) => root.removeSlotWidgetRequested(pI, sI)

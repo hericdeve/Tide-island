@@ -60,6 +60,12 @@ Item {
             expandedPageStrip.grabKeyboardFocus();
         }
     }
+    function findWidgetInstance(widgetId) {
+        return expandedPageStrip && expandedPageStrip.findWidgetInstance
+            ? expandedPageStrip.findWidgetInstance(widgetId)
+            : null;
+    }
+
 
     function updateExternalDropPoint(point) {
         if (!expandedPageStrip) {

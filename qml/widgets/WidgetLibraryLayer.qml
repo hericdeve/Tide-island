@@ -30,6 +30,7 @@ Item {
 
     signal widgetSelected(string widgetId)
     signal closeRequested()
+    signal openWidgetRequested(string widgetId)
     signal widgetStaged(string widgetId, string sizeType, int slotSpan)
     signal widgetDragStarted(string widgetId, string sizeType, int slotSpan, real winX, real winY)
     signal widgetDragMoved(real winX, real winY)
@@ -619,6 +620,57 @@ Item {
                                 wrapMode: Text.WordWrap
                                 maximumLineCount: 2
                                 elide: Text.ElideRight
+                            }
+                        }
+                    }
+
+                    // Direct Jump to Widget Page button (if already added in expanded mode)
+                    Rectangle {
+                        id: openPageBtn
+                        visible: root.currentWidget && root.isWidgetAddedInMode(root.currentWidget.id, "expanded")
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 34
+                        width: openPageRow.implicitWidth + 22
+                        radius: 17
+                        color: openPageMouse.pressed ? StyleTokens.accentPressed : (openPageMouse.containsMouse ? StyleTokens.accentSoft : Qt.rgba(StyleTokens.accent.r, StyleTokens.accent.g, StyleTokens.accent.b, 0.22))
+                        border.width: 1
+                        border.color: StyleTokens.accent
+
+                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                        Row {
+                            id: openPageRow
+                            anchors.centerIn: parent
+                            spacing: 6
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "󰜰"
+                                font.family: root.iconFontFamily
+                                font.pixelSize: 14
+                                color: StyleTokens.textPrimaryBright
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Open Page"
+                                font.family: root.textFontFamily
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                                color: StyleTokens.textPrimaryBright
+                            }
+                        }
+
+                        MouseArea {
+                            id: openPageMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (root.currentWidget) {
+                                    root.openWidgetRequested(root.currentWidget.id);
+                                    root.closeRequested();
+                                }
                             }
                         }
                     }

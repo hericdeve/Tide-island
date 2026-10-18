@@ -9,6 +9,116 @@ Item {
     property var widgetContext: null
     property int slotSpan: 2
     property bool isEditMode: false
+    property bool isPageActive: false
+    focus: root.isPageActive
+
+    readonly property bool hasActiveTextInput: (typeof subInput !== "undefined" && subInput && subInput.activeFocus)
+        || (typeof topInput !== "undefined" && topInput && topInput.activeFocus)
+        || (typeof typInput !== "undefined" && typInput && typInput.activeFocus)
+        || (typeof notInput !== "undefined" && notInput && notInput.activeFocus)
+
+    function invokeAction(actionId) {
+        switch (actionId) {
+        case "toggleTimer":
+            PomotroidBackend.toggleTimer();
+            break;
+        case "skipRound":
+            PomotroidBackend.skipRound();
+            break;
+        case "restartRound":
+            PomotroidBackend.restartRound();
+            break;
+        case "resetTimer":
+            PomotroidBackend.resetTimer();
+            break;
+        case "startCustom":
+            PomotroidBackend.startCustomSession();
+            break;
+        case "startEvent":
+            PomotroidBackend.startEventSession();
+            break;
+        case "openPage":
+            break;
+        }
+    }
+
+    Keys.onPressed: (event) => {
+        if (!root.isPageActive) return;
+
+        if (root.hasActiveTextInput) {
+            if (event.key === Qt.Key_Escape) {
+                if (typeof subInput !== "undefined" && subInput.activeFocus) subInput.focus = false;
+                else if (typeof topInput !== "undefined" && topInput.activeFocus) topInput.focus = false;
+                else if (typeof typInput !== "undefined" && typInput.activeFocus) typInput.focus = false;
+                else if (typeof notInput !== "undefined" && notInput.activeFocus) notInput.focus = false;
+                root.activeDropdown = "";
+                event.accepted = true;
+                return;
+            }
+            return;
+        }
+
+        if (event.key === Qt.Key_Escape) {
+            if (root.activeDropdown !== "") {
+                root.activeDropdown = "";
+                event.accepted = true;
+                return;
+            }
+            return;
+        }
+
+        if (event.modifiers & Qt.ControlModifier) {
+            return;
+        }
+
+        if (event.key === Qt.Key_Space || event.key === Qt.Key_P) {
+            PomotroidBackend.toggleTimer();
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_S || event.key === Qt.Key_N) {
+            PomotroidBackend.skipRound();
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_R) {
+            if (event.modifiers & Qt.ShiftModifier) {
+                PomotroidBackend.resetTimer();
+            } else {
+                PomotroidBackend.restartRound();
+            }
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_X) {
+            PomotroidBackend.resetTimer();
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_Q) {
+            if (!root.sessionActive && PomotroidBackend.hasCalendarEvent) {
+                PomotroidBackend.startCustomSession();
+            } else if (!root.sessionActive) {
+                PomotroidBackend.startCustomSession();
+            } else {
+                PomotroidBackend.openMainWindow();
+            }
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_C) {
+            if (!root.sessionActive && PomotroidBackend.hasCalendarEvent) {
+                PomotroidBackend.startEventSession();
+                event.accepted = true;
+                return;
+            }
+        }
+    }
 
     readonly property string iconFontFamily: (widgetContext && widgetContext.iconFontFamily !== undefined) ? widgetContext.iconFontFamily : "Sans Serif"
     readonly property string textFontFamily: (widgetContext && widgetContext.textFontFamily !== undefined) ? widgetContext.textFontFamily : "Sans Serif"

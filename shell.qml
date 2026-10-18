@@ -342,6 +342,88 @@ Scope {
         function closeCalendar() {
             shellRoot.forFocusedWindow((window) => window.closeCalendarWindow ? window.closeCalendarWindow() : window.toggleCalendarWindow());
         }
+
+        function toggleKeybinds() {
+            shellRoot.forFocusedWindow((window) => window.toggleKeybindsWindow ? window.toggleKeybindsWindow() : window.executeClickCommand("togglekeybinds"));
+        }
+
+        function showKeybinds() {
+            shellRoot.forFocusedWindow((window) => window.showKeybindsWindow ? window.showKeybindsWindow() : window.executeClickCommand("keybinds"));
+        }
+
+        function toggleLibrary() {
+            shellRoot.forFocusedWindow((window) => window.toggleWidgetLibraryWindow ? window.toggleWidgetLibraryWindow() : window.executeClickCommand("togglelibrary"));
+        }
+    }
+
+    IpcHandler {
+        target: "todoist"
+
+        function openPage() {
+            shellRoot.forFocusedWindow((window) => window.openWidgetPage("todoist"));
+        }
+
+        function quickAdd() {
+            shellRoot.forFocusedWindow((window) => window.invokeWidgetAction("todoist", "quickAdd"));
+        }
+
+        function search() {
+            shellRoot.forFocusedWindow((window) => window.invokeWidgetAction("todoist", "search"));
+        }
+
+        function refresh() {
+            if (TodoistBackend)
+                TodoistBackend.refresh();
+        }
+
+        function nextTab() {
+            shellRoot.forFocusedWindow((window) => window.invokeWidgetAction("todoist", "nextTab"));
+        }
+    }
+
+    IpcHandler {
+        target: "pomodoro"
+
+        function openPage() {
+            shellRoot.forFocusedWindow((window) => window.openWidgetPage("pomodoro"));
+        }
+
+        function toggleTimer() {
+            if (PomotroidBackend)
+                PomotroidBackend.toggleTimer();
+        }
+
+        function skipRound() {
+            if (PomotroidBackend)
+                PomotroidBackend.skipRound();
+        }
+
+        function restartRound() {
+            if (PomotroidBackend)
+                PomotroidBackend.restartRound();
+        }
+
+        function resetTimer() {
+            if (PomotroidBackend)
+                PomotroidBackend.resetTimer();
+        }
+    }
+
+    IpcHandler {
+        target: "shelf"
+
+        function toggle() {
+            shellRoot.forFocusedWindow((window) => window.toggleFileShelfWindow());
+        }
+
+        function clear() {
+            if (FileShelf)
+                FileShelf.clear();
+        }
+
+        function paste() {
+            shellRoot.forFocusedWindow((window) => window.pasteIntoShelf());
+        }
     }
 
     IpcHandler {

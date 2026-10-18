@@ -47,6 +47,10 @@ FocusScope {
         4: "P1"
     })
 
+    readonly property bool hasActiveTextInput: (typeof commentInput !== "undefined" && commentInput.activeFocus)
+        || (typeof titleInput !== "undefined" && titleInput.activeFocus)
+        || (typeof descInput !== "undefined" && descInput.activeFocus)
+
     // Expose natural required height dynamically so parent widget can drive responsive notch resizing
     readonly property real naturalRequiredHeight: {
         const headerH = topHeader ? topHeader.height : 32;

@@ -10,6 +10,159 @@ Item {
     property var widgetContext: null
     property int slotSpan: 2
     property bool isEditMode: false
+    property bool isPageActive: false
+    focus: root.isPageActive
+
+    readonly property bool hasActiveTextInput: {
+        if (typeof searchInput !== "undefined" && searchInput && searchInput.hasActiveFocus) return true;
+        if (typeof quickAddBar !== "undefined" && quickAddBar && quickAddBar.hasActiveFocus) return true;
+        if (typeof detailDrawer !== "undefined" && detailDrawer && detailDrawer.hasActiveTextInput) return true;
+        return false;
+    }
+
+    function switchTab(tabId) {
+        root.activeTab = tabId;
+        TodoistBackend.setCurrentFilter(tabId);
+        if (tabId !== "projects" && tabId !== "stats" && typeof taskListView !== "undefined") {
+            taskListView.positionViewAtBeginning();
+        }
+    }
+
+    function cycleNextTab() {
+        const tabs = ["today", "upcoming", "inbox", "projects", "stats", "completed"];
+        const curIdx = tabs.indexOf(root.activeTab === "project" ? "projects" : root.activeTab);
+        const nextIdx = (curIdx + 1) % tabs.length;
+        root.switchTab(tabs[nextIdx]);
+    }
+
+    function cyclePrevTab() {
+        const tabs = ["today", "upcoming", "inbox", "projects", "stats", "completed"];
+        const curIdx = tabs.indexOf(root.activeTab === "project" ? "projects" : root.activeTab);
+        const prevIdx = (curIdx - 1 + tabs.length) % tabs.length;
+        root.switchTab(tabs[prevIdx]);
+    }
+
+    function openFirstTaskDetail() {
+        if (root.filteredTasks && root.filteredTasks.length > 0) {
+            TodoistBackend.inspectTask(root.filteredTasks[0].id);
+        }
+    }
+
+    function invokeAction(actionId) {
+        switch (actionId) {
+        case "quickAdd":
+            root.quickAddExpanded = true;
+            if (quickAddBar) quickAddBar.forceFocus();
+            break;
+        case "search":
+            if (searchInput) searchInput.forceFocus();
+            break;
+        case "nextTab":
+            cycleNextTab();
+            break;
+        case "prevTab":
+            cyclePrevTab();
+            break;
+        case "refresh":
+            TodoistBackend.refresh();
+            break;
+        case "openPage":
+            break;
+        }
+    }
+
+    Keys.onPressed: (event) => {
+        if (!root.isPageActive) return;
+
+        if (root.hasActiveTextInput) {
+            if (event.key === Qt.Key_Escape) {
+                if (detailDrawer && detailDrawer.hasActiveTextInput) {
+                    TodoistBackend.closeTaskInspection();
+                    event.accepted = true;
+                    return;
+                }
+                if (root.quickAddExpanded) {
+                    root.quickAddExpanded = false;
+                    event.accepted = true;
+                    return;
+                }
+                if (root.searchQuery !== "") {
+                    root.searchQuery = "";
+                    event.accepted = true;
+                    return;
+                }
+            }
+            return;
+        }
+
+        if (event.key === Qt.Key_Escape) {
+            if (TodoistBackend.inspectedTaskId.length > 0) {
+                TodoistBackend.closeTaskInspection();
+                event.accepted = true;
+                return;
+            }
+            if (root.quickAddExpanded) {
+                root.quickAddExpanded = false;
+                event.accepted = true;
+                return;
+            }
+            if (root.searchQuery !== "") {
+                root.searchQuery = "";
+                event.accepted = true;
+                return;
+            }
+            return;
+        }
+
+        if (event.modifiers & Qt.ControlModifier) {
+            return;
+        }
+
+        if (event.key === Qt.Key_Q || event.key === Qt.Key_A) {
+            root.quickAddExpanded = !root.quickAddExpanded;
+            if (root.quickAddExpanded && quickAddBar) {
+                quickAddBar.forceFocus();
+            }
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_Slash) {
+            if (searchInput) {
+                searchInput.forceFocus();
+            }
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_R) {
+            TodoistBackend.refresh();
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_D) {
+            root.openFirstTaskDetail();
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_Tab) {
+            if (event.modifiers & Qt.ShiftModifier) {
+                root.cyclePrevTab();
+            } else {
+                root.cycleNextTab();
+            }
+            event.accepted = true;
+            return;
+        }
+
+        if (event.key === Qt.Key_Backtab) {
+            root.cyclePrevTab();
+            event.accepted = true;
+            return;
+        }
+    }
 
     // ── Typography & Metrics ─────────────────────────────────────────────────
     readonly property string iconFontFamily: widgetContext ? widgetContext.iconFontFamily : "Sans Serif"
@@ -345,6 +498,7 @@ Item {
 
             // Search Bar
             WidgetSearchInput {
+                id: searchInput
                 width: Math.max(120, parent.width - (projectBreadcrumbBtn.visible ? (projectBreadcrumbBtn.width + 8) : 0) - 190)
                 inputHeight: 30
                 placeholder: "Filter tasks..."

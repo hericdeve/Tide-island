@@ -277,7 +277,9 @@ PanelWindow {
                 || islandContainer.calendarLayerVisible)
             return WlrKeyboardFocus.Exclusive;
         if (islandContainer.fileShelfLayerVisible
-                || islandContainer.islandState === "widget_library")
+                || islandContainer.islandState === "widget_library"
+                || islandContainer.keybindsLayerVisible
+                || islandContainer.expandedLayerVisible)
             return WlrKeyboardFocus.OnDemand;
         // Keep keyboard focus on the overview until an overview action closes it.
         // Click-to-focus closes the overview before focusing the selected client.
@@ -310,7 +312,7 @@ PanelWindow {
     ])
     readonly property int configuredHoverExpandAction: {
         const action = Number(userConfig.hoverExpandAction);
-        return isNaN(action) ? 0 : Math.max(0, Math.min(3, Math.round(action)));
+        return isNaN(action) ? 0 : Math.max(0, Math.min(4, Math.round(action)));
     }
     readonly property real baseExclusiveZone: userConfig.islandExclusiveZone
     readonly property bool hoverExpandEnabled: configuredHoverExpandAction > 0 && !autoHideEnabled
@@ -875,6 +877,78 @@ PanelWindow {
             islandContainer.smartRestoreState();
     }
 
+    function toggleKeybindsWindow() {
+        if (islandContainer.islandState === "keybinds")
+            islandContainer.smartRestoreState();
+        else
+            islandContainer.showKeybinds();
+    }
+
+    function showKeybindsWindow() {
+        islandContainer.showKeybinds();
+    }
+
+    function openWidgetPage(widgetId) {
+        if (!widgetId) return false;
+        if (widgetId === "shelf" || widgetId === "fileshelf") {
+            islandContainer.showExpandedPlayer(false, 0);
+            return true;
+        }
+        const cfg = userConfig && userConfig.widgetLayouts && userConfig.widgetLayouts.expanded;
+        if (cfg && cfg.pages) {
+            for (let p = 0; p < cfg.pages.length; ++p) {
+                const pageObj = cfg.pages[p];
+                if (pageObj && pageObj.items) {
+                    for (let it = 0; it < pageObj.items.length; ++it) {
+                        if (pageObj.items[it].widgetId === widgetId) {
+                            const targetP = p + 1;
+                            islandContainer.showExpandedPlayer(false, targetP);
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        islandContainer.showExpandedPlayer(false);
+        return false;
+    }
+
+    function invokeWidgetAction(widgetId, actionId) {
+        root.openWidgetPage(widgetId);
+        root.focusExpandedPlayer();
+
+        const dispatch = function() {
+            if (!expandedPlayerLoader.item) return;
+            const widget = expandedPlayerLoader.item.findWidgetInstance(widgetId);
+            if (widget && widget.invokeAction) {
+                widget.invokeAction(actionId);
+            }
+        };
+
+        dispatch();
+        widgetActionTimer.pendingWidgetId = widgetId;
+        widgetActionTimer.pendingActionId = actionId;
+        widgetActionTimer.restart();
+    }
+
+    function pasteIntoShelf() {
+        const pasted = FileShelf.pasteFromClipboard();
+        if (pasted > 0) {
+            islandContainer.showExpandedPlayer(false, 0);
+        }
+    }
+
+    function navigateExpandedPage(delta) {
+        if (!islandContainer.expandedLayerVisible || !expandedPlayerLoader.item) return;
+        const cur = expandedPlayerLoader.item.currentPage;
+        expandedPlayerLoader.item.showPage(cur + delta, false);
+    }
+
+    function jumpExpandedPage(targetPage) {
+        if (!islandContainer.expandedLayerVisible || !expandedPlayerLoader.item) return;
+        expandedPlayerLoader.item.showPage(targetPage, false);
+    }
+
     onOverviewVisibleChanged: {
         if (overviewVisible && monitorFocused) overviewFocusTimer.restart();
         if (overviewVisible)
@@ -943,6 +1017,24 @@ PanelWindow {
         interval: 0
         repeat: false
         onTriggered: root.focusExpandedPlayer()
+    }
+
+    Timer {
+        id: widgetActionTimer
+        interval: 100
+        repeat: false
+        property string pendingWidgetId: ""
+        property string pendingActionId: ""
+        onTriggered: {
+            if (pendingWidgetId && pendingActionId && expandedPlayerLoader.item) {
+                const widget = expandedPlayerLoader.item.findWidgetInstance(pendingWidgetId);
+                if (widget && widget.invokeAction) {
+                    widget.invokeAction(pendingActionId);
+                }
+            }
+            pendingWidgetId = "";
+            pendingActionId = "";
+        }
     }
 
     Timer {
@@ -1153,6 +1245,8 @@ PanelWindow {
             || expandedPlayerKeyboardFocusRequested
             || (root.monitorFocused && (root.overviewVisible || root.connectivityPromptActive))
             || islandState === "widget_library"
+            || keybindsLayerVisible
+            || expandedLayerVisible
 
         property string islandState: "normal"
         property string splitIcon: root.defaultSplitIcon
@@ -1247,6 +1341,7 @@ PanelWindow {
             || islandState === "clipboard"
             || islandState === "weather"
             || islandState === "calendar"
+            || islandState === "keybinds"
         readonly property bool splitShowsProgress: islandState === "split" && osdProgress >= 0
         readonly property bool splitShowsText: islandState === "split" && osdProgress < 0 && osdCustomText !== ""
         readonly property bool splitShowsIconOnly: islandState === "split" && osdProgress < 0 && osdCustomText === ""
@@ -1298,6 +1393,7 @@ PanelWindow {
         readonly property bool clipboardLayerVisible: !root.overviewVisible && islandState === "clipboard"
         readonly property bool weatherLayerVisible: !root.overviewVisible && islandState === "weather"
         readonly property bool calendarLayerVisible: !root.overviewVisible && islandState === "calendar"
+        readonly property bool keybindsLayerVisible: !root.overviewVisible && islandState === "keybinds"
         readonly property var activePlayer: mediaController.activePlayer
         readonly property string lyricsDisplayText: mediaController.displayText
         readonly property string currentTrack: mediaController.currentTrack
@@ -1332,6 +1428,7 @@ PanelWindow {
             || islandState === "clipboard"
             || islandState === "weather"
             || islandState === "calendar"
+            || islandState === "keybinds"
 
         readonly property bool isClosedState: islandState === "normal"
             || islandState === "custom"
@@ -1612,7 +1709,31 @@ PanelWindow {
                     event.accepted = true;
                     return;
                 }
+                if (islandContainer.islandState === "keybinds") {
+                    islandContainer.smartRestoreState();
+                    event.accepted = true;
+                    return;
+                }
             }
+            if (islandContainer.expandedLayerVisible) {
+                if (event.key === Qt.Key_BracketLeft) {
+                    root.navigateExpandedPage(-1);
+                    event.accepted = true;
+                    return;
+                }
+                if (event.key === Qt.Key_BracketRight) {
+                    root.navigateExpandedPage(1);
+                    event.accepted = true;
+                    return;
+                }
+                if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+                    const pageNum = event.key - Qt.Key_1;
+                    root.jumpExpandedPage(pageNum);
+                    event.accepted = true;
+                    return;
+                }
+            }
+
 
             if (!root.overviewVisible) return;
 
@@ -1693,6 +1814,19 @@ PanelWindow {
                 if (islandState === "widget_library")
                     smartRestoreState();
                 return;
+            case "toggleKeybinds":
+                if (islandState === "keybinds")
+                    smartRestoreState();
+                else
+                    showKeybinds();
+                return;
+            case "openKeybinds":
+                showKeybinds();
+                return;
+            case "closeKeybinds":
+                if (islandState === "keybinds")
+                    smartRestoreState();
+                return;
             case "toggleOverview":
                 root.toggleOverviewEverywhere();
                 return;
@@ -1771,6 +1905,14 @@ PanelWindow {
             const lower = trimmed.toLowerCase();
             if (lower === "library" || lower === "openlibrary" || lower === "widget_library" || lower === "openwidgetlibrary") {
                 showWidgetLibrary();
+                return;
+            }
+            if (lower === "keybinds" || lower === "keybindings" || lower === "openkeybinds" || lower === "openkeybindings") {
+                showKeybinds();
+                return;
+            }
+            if (lower === "togglekeybinds" || lower === "togglekeybindings") {
+                toggleKeybinds();
                 return;
             }
             if (lower === "togglelibrary" || lower === "togglewidgetlibrary") {
@@ -2944,6 +3086,22 @@ PanelWindow {
             stopAutoHideTimer();
         }
 
+        function showKeybinds() {
+            cancelSideSwipeSettle();
+            abortSideTransientMode();
+            clearTransientCapsule();
+            islandState = "keybinds";
+            stopAutoHideTimer();
+            islandContainer.forceActiveFocus();
+        }
+
+        function toggleKeybinds() {
+            if (islandState === "keybinds")
+                smartRestoreState();
+            else
+                showKeybinds();
+        }
+
         function showFileShelf(manuallyOpened) {
             showExpandedPlayer(false, 0);
         }
@@ -3068,6 +3226,8 @@ PanelWindow {
                     target = "control_center";
                 else if (root.configuredHoverExpandAction === 3)
                     target = "widget_library";
+                else if (root.configuredHoverExpandAction === 4)
+                    target = "keybinds";
 
                 if (current === target) return;
                 if (current !== "normal" && current !== "custom" && current !== "lyrics")
@@ -3078,6 +3238,8 @@ PanelWindow {
                     islandContainer.showControlCenter();
                 else if (root.configuredHoverExpandAction === 3)
                     islandContainer.showWidgetLibrary();
+                else if (root.configuredHoverExpandAction === 4)
+                    islandContainer.showKeybinds();
                 else
                     islandContainer.showExpandedPlayer(false);
             }
@@ -3404,6 +3566,8 @@ PanelWindow {
                     return 1100;
                 case "widget_library":
                     return Math.min(root.width - 48, 700);
+                case "keybinds":
+                    return Math.min(root.width - 48, 720);
                 case "file_shelf":
                     return userConfig.notchOpenWidth;
                 case "clipboard":
@@ -3444,6 +3608,8 @@ PanelWindow {
                     return 260;
                 case "widget_library":
                     return 520;
+                case "keybinds":
+                    return 520;
                 case "file_shelf":
                     return userConfig.notchOpenHeight + (fileShelfLoader.item ? fileShelfLoader.item.extraHeight : 0);
                 case "clipboard":
@@ -3482,6 +3648,8 @@ PanelWindow {
                 case "calendar":
                     return 34;
                 case "widget_library":
+                    return 26;
+                case "keybinds":
                     return 26;
                 case "file_shelf":
                 case "expanded":
@@ -4644,6 +4812,10 @@ PanelWindow {
                         currentTime: timeObj.currentTime
                         currentDateLabel: timeObj.currentDateLabel
                         onCloseRequested: islandContainer.smartRestoreState()
+                        onOpenWidgetRequested: function(widgetId) {
+                            islandContainer.smartRestoreState();
+                            root.openWidgetPage(widgetId);
+                        }
                         onWidgetStaged: function(widgetId, sizeType, slotSpan) {
                             islandContainer.stageWidgetForPlacement(widgetId, sizeType, slotSpan);
                         }
@@ -4659,6 +4831,43 @@ PanelWindow {
                     }
                 }
             }
+            Loader {
+                id: keybindsLoader
+                anchors.top: !root.isBottom ? parent.top : undefined
+                anchors.bottom: root.isBottom ? parent.bottom : undefined
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(root.width - 48, 720)
+                height: 520
+                active: islandContainer.islandState === "keybinds" || islandContainer.isContentOutgoing("keybinds")
+                asynchronous: false
+                visible: opacity > 0.001
+                opacity: islandContainer.keybindsLayerVisible ? 1.0 : 0.0
+                scale: islandContainer.keybindsLayerVisible ? 1.0 : 0.94
+                transformOrigin: root.isBottom ? Item.Bottom : Item.Top
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: islandContainer.keybindsLayerVisible ? 240 : 100
+                        easing.type: islandContainer.keybindsLayerVisible ? Easing.OutCubic : Easing.OutQuad
+                    }
+                }
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: mainCapsule.morphDuration
+                        easing.type: Easing.OutQuint
+                    }
+                }
+                z: 100
+
+                sourceComponent: Component {
+                    KeybindsLayer {
+                        iconFontFamily: root.iconFontFamily
+                        textFontFamily: root.textFontFamily
+                        showCondition: islandContainer.islandState === "keybinds"
+                        onCloseRequested: islandContainer.smartRestoreState()
+                    }
+                }
+            }
+
 
             Loader {
                 id: wallpaperPickerLoader

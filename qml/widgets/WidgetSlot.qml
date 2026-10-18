@@ -15,6 +15,16 @@ Item {
     property bool isEditMode: false
     property bool isDropTarget: false
     property var widgetContext: null
+    property bool isPageActive: false
+    readonly property var loadedWidget: widgetLoader.item
+
+    function grabKeyboardFocus() {
+        if (widgetLoader.item && widgetLoader.item.forceActiveFocus) {
+            widgetLoader.item.forceActiveFocus();
+            return true;
+        }
+        return false;
+    }
 
     readonly property real baseSlotHeight: {
         const vertPadding = (UserConfig && UserConfig.notchExpandedPaddingVertical !== undefined)
@@ -154,6 +164,8 @@ Item {
                     if (item.maxAllowedExpansion !== undefined)
                         item.maxAllowedExpansion = root.maxAllowedExpansion;
                 }
+                    if (item.isPageActive !== undefined)
+                        item.isPageActive = root.isPageActive;
             }
 
             onStatusChanged: {
@@ -202,6 +214,20 @@ Item {
                 property: "maxAllowedExpansion"
                 value: root.maxAllowedExpansion
                 when: widgetLoader.item && widgetLoader.item.maxAllowedExpansion !== undefined
+            }
+
+            Binding {
+                target: widgetLoader.item
+                property: "isPageActive"
+                value: root.isPageActive
+                when: widgetLoader.item && widgetLoader.item.isPageActive !== undefined
+            }
+
+            Binding {
+                target: widgetLoader.item
+                property: "focus"
+                value: root.isPageActive
+                when: widgetLoader.item && widgetLoader.item.focus !== undefined && root.isPageActive
             }
         }
 

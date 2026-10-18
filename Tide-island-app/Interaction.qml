@@ -17,7 +17,8 @@ PagePanel {
         { "label": "Disabled", "value": 0 },
         { "label": "Expanded Notch", "value": 1 },
         { "label": "Control Center", "value": 2 },
-        { "label": "Widget Library", "value": 3 }
+        { "label": "Widget Library", "value": 3 },
+        { "label": "Keybinds", "value": 4 }
     ]
     readonly property var playerPaneRestoreOptions: [
         { "label": "Home", "value": 0 },
@@ -25,6 +26,7 @@ PagePanel {
     ]
     readonly property var commandPresetOptions: [
         { "label": "Library", "value": "library" },
+        { "label": "Keybinds", "value": "keybinds" },
         { "label": "Control Center", "value": "controlcenter" },
         { "label": "Clipboard History", "value": "clipboard" },
         { "label": "Weather Forecast", "value": "weather" },
@@ -54,6 +56,7 @@ PagePanel {
             const optVal = root.commandPresetOptions[i].value.toLowerCase();
             if (trimmed === optVal) return i;
             if (optVal === "library" && (trimmed === "widget_library" || trimmed === "togglelibrary" || trimmed === "openlibrary")) return i;
+            if (optVal === "keybinds" && (trimmed === "keybinds" || trimmed === "keybindings" || trimmed === "togglekeybinds" || trimmed === "openkeybinds")) return i;
             if (optVal === "controlcenter" && (trimmed === "control_center" || trimmed === "togglecontrolcenter" || trimmed === "togglecontrol_center" || trimmed === "opencontrolcenter")) return i;
             if (optVal === "clipboard" && (trimmed === "toggleclipboard" || trimmed === "openclipboard" || trimmed === "showclipboard")) return i;
             if (optVal === "weather" && (trimmed === "toggleweather" || trimmed === "openweather" || trimmed === "showweather")) return i;
