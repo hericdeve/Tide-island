@@ -397,15 +397,25 @@ FocusScope {
             boundsBehavior: Flickable.StopAtBounds
 
             WheelHandler {
-                target: scrollArea
+                target: null
                 orientation: Qt.Vertical
                 acceptedDevices: PointerDevice.AllDevices
                 onWheel: (event) => {
+                    const px = (event.pixelDelta && event.pixelDelta.x !== undefined) ? event.pixelDelta.x : 0;
                     const py = (event.pixelDelta && event.pixelDelta.y !== undefined) ? event.pixelDelta.y : 0;
+                    const ax = (event.angleDelta && event.angleDelta.x !== undefined) ? event.angleDelta.x : 0;
                     const ay = (event.angleDelta && event.angleDelta.y !== undefined) ? event.angleDelta.y : 0;
-                    const dy = Math.abs(py) > 0.001 ? py : (ay / 2.0);
-                    if (Math.abs(dy) > 0.1) {
-                        scrollArea.flick(0, dy * 10);
+                    const dx = Math.abs(px) > 0.001 ? px : (ax / 120.0 * 80);
+                    const dy = Math.abs(py) > 0.001 ? py : (ay / 120.0 * 80);
+
+                    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 1.0) {
+                        return;
+                    }
+
+                    if (Math.abs(dy) > 0.001) {
+                        const minY = scrollArea.originY;
+                        const maxY = Math.max(minY, scrollArea.originY + scrollArea.contentHeight - scrollArea.height);
+                        scrollArea.contentY = Math.max(minY, Math.min(maxY, scrollArea.contentY - dy));
                         event.accepted = true;
                     }
                 }

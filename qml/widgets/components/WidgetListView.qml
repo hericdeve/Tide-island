@@ -48,19 +48,57 @@ Item {
         reuseItems: true
 
         WheelHandler {
-            target: listView
+            target: null
             orientation: Qt.Vertical
             acceptedDevices: PointerDevice.AllDevices
             onWheel: (event) => {
+                const px = (event.pixelDelta && event.pixelDelta.x !== undefined) ? event.pixelDelta.x : 0;
                 const py = (event.pixelDelta && event.pixelDelta.y !== undefined) ? event.pixelDelta.y : 0;
+                const ax = (event.angleDelta && event.angleDelta.x !== undefined) ? event.angleDelta.x : 0;
                 const ay = (event.angleDelta && event.angleDelta.y !== undefined) ? event.angleDelta.y : 0;
-                const dy = Math.abs(py) > 0.001 ? py : (ay / 2.0);
-                if (Math.abs(dy) > 0.1) {
-                    listView.flick(0, dy * 10);
+                const dx = Math.abs(px) > 0.001 ? px : (ax / 120.0 * 80);
+                const dy = Math.abs(py) > 0.001 ? py : (ay / 120.0 * 80);
+
+                // If primarily horizontal, do not consume so page-switching gesture strip can handle it
+                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 1.0) {
+                    return;
+                }
+
+                if (Math.abs(dy) > 0.001) {
+                    const minY = listView.originY;
+                    const maxY = Math.max(minY, listView.originY + listView.contentHeight - listView.height);
+                    listView.contentY = Math.max(minY, Math.min(maxY, listView.contentY - dy));
+                    scrollIndicatorTimer.restart();
                     event.accepted = true;
                 }
             }
         }
+    }
+
+    // ── Subtle Scroll Indicator ───────────────────────────────────────────────
+    Rectangle {
+        id: scrollThumb
+        anchors.right: parent.right
+        anchors.rightMargin: 2
+        width: 3
+        radius: 1.5
+        color: StyleTokens.textTertiary
+        visible: listView.contentHeight > listView.height
+        opacity: (listView.moving || listView.flicking || scrollIndicatorTimer.running) ? 0.6 : 0.0
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+
+        height: Math.max(16, listView.height * (listView.height / Math.max(1, listView.contentHeight)))
+        y: {
+            const maxScroll = Math.max(1, listView.contentHeight - listView.height);
+            const scrollRatio = Math.max(0, Math.min(1.0, (listView.contentY - listView.originY) / maxScroll));
+            return scrollRatio * (listView.height - height);
+        }
+    }
+
+    Timer {
+        id: scrollIndicatorTimer
+        interval: 800
+        repeat: false
     }
 
     // ── Built-in Loading State Overlay ───────────────────────────────────────

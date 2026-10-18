@@ -449,6 +449,32 @@ Item {
                 model: TodoistBackend.projects
                 clip: true
 
+                boundsBehavior: Flickable.StopAtBounds
+
+                WheelHandler {
+                    target: null
+                    orientation: Qt.Vertical
+                    acceptedDevices: PointerDevice.AllDevices
+                    onWheel: (event) => {
+                        const px = (event.pixelDelta && event.pixelDelta.x !== undefined) ? event.pixelDelta.x : 0;
+                        const py = (event.pixelDelta && event.pixelDelta.y !== undefined) ? event.pixelDelta.y : 0;
+                        const ax = (event.angleDelta && event.angleDelta.x !== undefined) ? event.angleDelta.x : 0;
+                        const ay = (event.angleDelta && event.angleDelta.y !== undefined) ? event.angleDelta.y : 0;
+                        const dx = Math.abs(px) > 0.001 ? px : (ax / 120.0 * 80);
+                        const dy = Math.abs(py) > 0.001 ? py : (ay / 120.0 * 80);
+
+                        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 1.0) {
+                            return;
+                        }
+
+                        if (Math.abs(dy) > 0.001) {
+                            const minY = projectsGrid.originY;
+                            const maxY = Math.max(minY, projectsGrid.originY + projectsGrid.contentHeight - projectsGrid.height);
+                            projectsGrid.contentY = Math.max(minY, Math.min(maxY, projectsGrid.contentY - dy));
+                            event.accepted = true;
+                        }
+                    }
+                }
                 Behavior on opacity {
                     NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
                 }
