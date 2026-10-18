@@ -21,8 +21,7 @@ Rectangle {
     readonly property bool hasCustomBody: customBodySlot.children.length > 0
     readonly property bool hasCustomLeading: leadingSlot.children.length > 0
     readonly property bool hasHoverActions: hoverActionsRow.children.length > 0
-    readonly property bool isHovered: mouseArea.containsMouse
-
+    readonly property bool isHovered: root.clickable && (rowHoverHandler.hovered || mouseArea.containsMouse)
     signal clicked()
 
     implicitHeight: subtitle.length > 0 ? 42 : 36
@@ -38,6 +37,11 @@ Rectangle {
 
     Behavior on color { ColorAnimation { duration: 120 } }
     Behavior on border.width { NumberAnimation { duration: 120 } }
+
+    HoverHandler {
+        id: rowHoverHandler
+        enabled: root.clickable
+    }
 
     MouseArea {
         id: mouseArea
