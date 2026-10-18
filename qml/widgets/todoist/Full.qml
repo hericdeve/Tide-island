@@ -24,7 +24,7 @@ Item {
     readonly property real requestedContentHeight: {
         if (root.inspectionOpen) {
             // Task detail modal natural requirement
-            const modalNeeded = detailDrawer.naturalRequiredHeight + 16;
+            const modalNeeded = detailDrawer.naturalRequiredHeight + 12;
             if (modalNeeded > baseSlotHeight) {
                 const extraH = Math.min(maxAllowedExpansion, modalNeeded - baseSlotHeight);
                 return baseSlotHeight + extraH;
@@ -579,7 +579,7 @@ Item {
     TaskDetailDrawer {
         id: detailDrawer
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.margins: 6
         z: 50
         visible: opacity > 0.001
         opacity: root.inspectionOpen ? 1.0 : 0.0

@@ -44,8 +44,14 @@ FocusScope {
         4: "P1"
     })
 
-    // Expose natural required height so parent widget can drive dynamic notch expansion
-    readonly property real naturalRequiredHeight: 240
+    // Expose natural required height dynamically so parent widget can drive responsive notch resizing
+    readonly property real naturalRequiredHeight: {
+        const headerH = topHeader ? topHeader.height : 32;
+        const marginsH = 12;
+        const bodyH = docColumn ? docColumn.implicitHeight : 52;
+        const footerH = commentsFooter ? commentsFooter.height : 28;
+        return Math.round(headerH + marginsH + bodyH + footerH);
+    }
 
     function saveAndClose() {
         const origContent = taskData ? String(taskData.content || "") : "";
@@ -508,7 +514,7 @@ FocusScope {
             anchors.bottom: commentsFooter.top
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.topMargin: 8
+            anchors.topMargin: 6
             anchors.bottomMargin: 6
             contentWidth: width
             contentHeight: docColumn.implicitHeight
@@ -543,7 +549,7 @@ FocusScope {
             Column {
                 id: docColumn
                 width: parent.width
-                spacing: 10
+                spacing: 8
 
                 // Title Row: Checkbox Circle + Seamless Inline Title Field
                 Row {
@@ -643,7 +649,7 @@ FocusScope {
                     width: parent.width - 28
                     anchors.left: parent.left
                     anchors.leftMargin: 28
-                    height: Math.max(60, descInput.implicitHeight)
+                    height: Math.max(22, descInput.contentHeight)
 
                     TextEdit {
                         id: descInput
