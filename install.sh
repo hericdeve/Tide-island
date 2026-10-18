@@ -569,6 +569,12 @@ configure_service() {
     return
   fi
 
+  local user_override="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/tide-island.service.d"
+  if [[ -d "$user_override" ]]; then
+    log "Removing legacy systemd user override at $user_override"
+    run rm -rf -- "$user_override"
+  fi
+
   log "Enabling and starting the Tide Island user service"
   run systemctl --user daemon-reload
   run systemctl --user enable --now tide-island.service
@@ -587,6 +593,30 @@ uninstall_tide_island() {
   remove_manifest_files
   run sudo rm -f -- "$INSTALL_MANIFEST"
   run sudo rmdir --ignore-fail-on-non-empty "$STATE_DIR"
+
+  # Clean up any leftover directories or files under /usr/share/tide-island and backend modules
+  if [[ -d "$PREFIX/share/tide-island" ]]; then
+    if command -v pacman >/dev/null 2>&1 && pacman -Q tide-island >/dev/null 2>&1; then
+      run sudo find "$PREFIX/share/tide-island" -type d -empty -delete 2>/dev/null || true
+    else
+      run sudo rm -rf -- "$PREFIX/share/tide-island"
+    fi
+  fi
+  if [[ -d "$PREFIX/lib/qt6/qml/IslandBackend" ]]; then
+    if command -v pacman >/dev/null 2>&1 && pacman -Q tide-island >/dev/null 2>&1; then
+      run sudo find "$PREFIX/lib/qt6/qml/IslandBackend" -type d -empty -delete 2>/dev/null || true
+    else
+      run sudo rm -rf -- "$PREFIX/lib/qt6/qml/IslandBackend"
+    fi
+  fi
+
+  # Remove any legacy systemd user override redirecting QML to project source
+  local user_override="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/tide-island.service.d"
+  if [[ -d "$user_override" ]]; then
+    log "Removing systemd user override at $user_override"
+    run rm -rf -- "$user_override"
+  fi
+
   command -v systemctl >/dev/null 2>&1 && run systemctl --user daemon-reload || true
   log "Tide Island was removed. Quickshell and distribution dependencies were left installed."
 }
