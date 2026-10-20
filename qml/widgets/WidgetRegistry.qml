@@ -128,6 +128,18 @@ QtObject {
             minimumComponent: Qt.resolvedUrl("todoist/Minimum.qml"),
             circleComponent: Qt.resolvedUrl("todoist/Circle.qml")
         }
+        ,
+        {
+            id: "power_manager",
+            name: "Power Manager",
+            description: "System power profiles, thermal limits, sched-ext scheduler, and process management",
+            icon: "󰚥",
+            supportedSizes: ["full", "minimum", "circle"],
+            defaultSlotSpan: 2,
+            fullComponent: Qt.resolvedUrl("power_manager/Full.qml"),
+            minimumComponent: Qt.resolvedUrl("power_manager/Minimum.qml"),
+            circleComponent: Qt.resolvedUrl("power_manager/Circle.qml")
+        }
     ]
 
     function getWidget(widgetId) {

@@ -71,7 +71,7 @@ Item {
     }
 
     property real baseSlotHeight: 138
-    property real maxAllowedExpansion: 76
+    property real maxAllowedExpansion: 152
     readonly property real requestedContentWidth: {
         if (root.slotSpan <= 1) {
             return 360;

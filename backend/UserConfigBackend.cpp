@@ -602,7 +602,7 @@ int UserConfigBackend::dynamicResizeMaxPctFull() const
 
 void UserConfigBackend::setDynamicResizeMaxPctFull(int pct)
 {
-    const int bounded = std::clamp(pct, 10, 200);
+    const int bounded = std::clamp(pct, 10, 400);
     if (m_dynamicResizeMaxPctFull == bounded)
         return;
 
@@ -618,7 +618,7 @@ int UserConfigBackend::dynamicResizeMaxPctMinimum() const
 
 void UserConfigBackend::setDynamicResizeMaxPctMinimum(int pct)
 {
-    const int bounded = std::clamp(pct, 10, 200);
+    const int bounded = std::clamp(pct, 10, 400);
     if (m_dynamicResizeMaxPctMinimum == bounded)
         return;
 
@@ -634,7 +634,7 @@ int UserConfigBackend::dynamicResizeMaxPctCircle() const
 
 void UserConfigBackend::setDynamicResizeMaxPctCircle(int pct)
 {
-    const int bounded = std::clamp(pct, 10, 200);
+    const int bounded = std::clamp(pct, 10, 400);
     if (m_dynamicResizeMaxPctCircle == bounded)
         return;
 
@@ -1855,9 +1855,9 @@ void UserConfigBackend::loadConfig()
     updateField(this, m_dynamicResizeEnabledFull, jsonBool(configObject, QLatin1String("dynamicResizeEnabledFull"), true), &UserConfigBackend::dynamicResizeEnabledFullChanged);
     updateField(this, m_dynamicResizeEnabledMinimum, jsonBool(configObject, QLatin1String("dynamicResizeEnabledMinimum"), true), &UserConfigBackend::dynamicResizeEnabledMinimumChanged);
     updateField(this, m_dynamicResizeEnabledCircle, jsonBool(configObject, QLatin1String("dynamicResizeEnabledCircle"), false), &UserConfigBackend::dynamicResizeEnabledCircleChanged);
-    updateField(this, m_dynamicResizeMaxPctFull, jsonBoundedInt(configObject, QLatin1String("dynamicResizeMaxPctFull"), 40, 10, 200), &UserConfigBackend::dynamicResizeMaxPctFullChanged);
-    updateField(this, m_dynamicResizeMaxPctMinimum, jsonBoundedInt(configObject, QLatin1String("dynamicResizeMaxPctMinimum"), 50, 10, 200), &UserConfigBackend::dynamicResizeMaxPctMinimumChanged);
-    updateField(this, m_dynamicResizeMaxPctCircle, jsonBoundedInt(configObject, QLatin1String("dynamicResizeMaxPctCircle"), 60, 10, 200), &UserConfigBackend::dynamicResizeMaxPctCircleChanged);
+    updateField(this, m_dynamicResizeMaxPctFull, jsonBoundedInt(configObject, QLatin1String("dynamicResizeMaxPctFull"), 40, 10, 400), &UserConfigBackend::dynamicResizeMaxPctFullChanged);
+    updateField(this, m_dynamicResizeMaxPctMinimum, jsonBoundedInt(configObject, QLatin1String("dynamicResizeMaxPctMinimum"), 50, 10, 400), &UserConfigBackend::dynamicResizeMaxPctMinimumChanged);
+    updateField(this, m_dynamicResizeMaxPctCircle, jsonBoundedInt(configObject, QLatin1String("dynamicResizeMaxPctCircle"), 60, 10, 400), &UserConfigBackend::dynamicResizeMaxPctCircleChanged);
     updateField(this, m_circleDynamicOpacityEnabled, jsonBool(configObject, QLatin1String("circleDynamicOpacityEnabled"), false), &UserConfigBackend::circleDynamicOpacityEnabledChanged);
     updateField(this, m_circleDynamicOpacityInactive, jsonBoundedInt(configObject, QLatin1String("circleDynamicOpacityInactive"), 40, 0, 100), &UserConfigBackend::circleDynamicOpacityInactiveChanged);
     updateField(this, m_hoverExpandAction, jsonInt(configObject, QLatin1String("hoverExpandAction"), 1), &UserConfigBackend::hoverExpandActionChanged);

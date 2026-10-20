@@ -212,7 +212,7 @@ FocusScope {
         : (widgetContext && widgetContext.cornerRadius !== undefined ? widgetContext.cornerRadius : 14)
 
     // ── Dynamic Resize Protocol ──────────────────────────────────────────────
-    property real maxAllowedExpansion: 76
+    property real maxAllowedExpansion: 152
     property real baseSlotHeight: 138
     readonly property real requestedContentHeight: {
         if (root.inspectionOpen) {

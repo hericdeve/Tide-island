@@ -585,7 +585,7 @@ PagePanel {
                         keyName: "dynamicResizeMaxPctFull"
                         fallbackValue: 40
                         minimumValue: 10
-                        maximumValue: 200
+                        maximumValue: 400
                         stepSize: 5
                         suffix: "%"
                         width: parent.width
@@ -600,7 +600,7 @@ PagePanel {
                         fallbackText: "50"
                         numeric: true
                         minimumValue: 10
-                        maximumValue: 200
+                        maximumValue: 400
                         width: parent.width
                     }
 
@@ -613,7 +613,7 @@ PagePanel {
                         fallbackText: "60"
                         numeric: true
                         minimumValue: 10
-                        maximumValue: 200
+                        maximumValue: 400
                         width: parent.width
                     }
                 }

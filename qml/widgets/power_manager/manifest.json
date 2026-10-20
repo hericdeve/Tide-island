@@ -1,0 +1,52 @@
+{
+  "id": "power_manager",
+  "name": "Power Manager",
+  "description": "Comprehensive system power management: profiles, thermal limits, TLP, sched-ext scheduler, animations, display modes, and background process control",
+  "icon": "󰚥",
+  "supportedSizes": [
+    "full",
+    "minimum",
+    "circle"
+  ],
+  "defaultSlotSpan": 2,
+  "capabilities": [
+    "dynamic_resize"
+  ],
+  "elements": [
+    "action_control",
+    "icon_glyph",
+    "list_row",
+    "list_view",
+    "progress_bar",
+    "progress_ring",
+    "search_bar",
+    "status_card",
+    "text_view"
+  ],
+  "actions": [
+    {
+      "id": "cycleProfile",
+      "label": "Cycle Power Profile",
+      "description": "Switch to next power profile",
+      "submapChord": "p",
+      "ipcMethod": "cycleProfile",
+      "focusKey": "p"
+    },
+    {
+      "id": "reconcile",
+      "label": "Reconcile Processes",
+      "description": "Align managed processes with profile policy",
+      "submapChord": "r",
+      "ipcMethod": "reconcile",
+      "focusKey": "r"
+    },
+    {
+      "id": "adaptProfile",
+      "label": "Adapt to Power Source",
+      "description": "Apply default profile for AC or battery",
+      "submapChord": "a",
+      "ipcMethod": "adaptProfile",
+      "focusKey": "a"
+    }
+  ]
+}

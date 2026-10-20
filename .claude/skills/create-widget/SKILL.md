@@ -103,7 +103,7 @@ Item {
     property int slotSpan: 1
     property bool isEditMode: false
     property real baseSlotHeight: 138
-    property real maxAllowedExpansion: 76
+    property real maxAllowedExpansion: 152
     // ── Convenience Typography & Metrics ─────────────────────────────────────
     readonly property string iconFont: widgetContext ? widgetContext.iconFontFamily : "monospace"
     readonly property string textFont: widgetContext ? widgetContext.textFontFamily : "sans-serif"

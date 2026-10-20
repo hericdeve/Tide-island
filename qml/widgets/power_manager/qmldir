@@ -1,0 +1,4 @@
+singleton PowerManagerService 1.0 PowerManagerService.qml
+Full 1.0 Full.qml
+Minimum 1.0 Minimum.qml
+Circle 1.0 Circle.qml

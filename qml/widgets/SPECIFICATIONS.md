@@ -292,7 +292,7 @@ The strict adherence to usable space **does not mean content must be cramped or 
    Compare the measured height against the baseline slot height and request the exact expansion needed:
    ```qml
    property real baseSlotHeight: 138
-   property real maxAllowedExpansion: 76
+   property real maxAllowedExpansion: 152
    readonly property real requestedContentHeight: {
        const textH = bodyText.measuredHeight;
        const restingTextH = 40; // Height allocated in standard resting state

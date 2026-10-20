@@ -518,12 +518,12 @@ void UserConfigBackendTests::dynamicResizeMaxPctDefaultsAndClamping()
     QCOMPARE(spyMin.count(), 1);
     QCOMPARE(spyCircle.count(), 1);
 
-    // Test clamping bounds [10, 200]
+    // Test clamping bounds [10, 400]
     config.setDynamicResizeMaxPctFull(5); // clamps to 10
     QCOMPARE(config.dynamicResizeMaxPctFull(), 10);
 
-    config.setDynamicResizeMaxPctMinimum(250); // clamps to 200
-    QCOMPARE(config.dynamicResizeMaxPctMinimum(), 200);
+    config.setDynamicResizeMaxPctMinimum(450); // clamps to 400
+    QCOMPARE(config.dynamicResizeMaxPctMinimum(), 400);
 
     // Test polymorphic setDynamicResizeMaxPct
     config.setDynamicResizeMaxPct(QStringLiteral("circle"), 120);
@@ -532,7 +532,7 @@ void UserConfigBackendTests::dynamicResizeMaxPctDefaultsAndClamping()
     // Persists across reload
     UserConfigBackend reloaded;
     QCOMPARE(reloaded.dynamicResizeMaxPctFull(), 10);
-    QCOMPARE(reloaded.dynamicResizeMaxPctMinimum(), 200);
+    QCOMPARE(reloaded.dynamicResizeMaxPctMinimum(), 400);
     QCOMPARE(reloaded.dynamicResizeMaxPctCircle(), 120);
 }
 
