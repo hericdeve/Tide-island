@@ -620,7 +620,7 @@ FocusScope {
                                                 if (typeof m === "string") return m;
                                                 if (typeof m === "object") {
                                                     if (m.enabled === false) return "";
-                                                    return m.level_label || m.label || "";
+                                                    return m.level_label || m.label || m.level_description || m.description || "";
                                                 }
                                                 return "";
                                             };
