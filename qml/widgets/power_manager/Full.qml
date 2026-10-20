@@ -51,7 +51,7 @@ FocusScope {
     readonly property real requestedContentWidth: 0
     readonly property real requestedExtraHeight: {
         switch (root.activeSection) {
-        case "overview": return 180;
+        case "overview": return 210;
         case "power": return 250;
         case "scheduler": return 280;
         case "environment": return 280;
@@ -116,17 +116,30 @@ FocusScope {
         return StyleTokens.warning;
     }
 
-    readonly property string profileGlyph: {
-        if (currentProfileId <= 0) return "󰚥";
-        if (currentProfileId >= 3) return "󰓅";
-        return "󰌪";
+    function glyphForProfile(profileId) {
+        switch (profileId) {
+            case 0: return "󰾆"; // Eco / Power-save
+            case 1: return "󰾅"; // Balanced / Quiet
+            case 2: return "󰓅"; // Performance
+            case 3: return "󰊴"; // Gaming
+            case 4: return "󰓹"; // Turbo / Extreme
+            default: return "󰚥";
+        }
     }
 
-    readonly property color profileColor: {
-        if (currentProfileId <= 0) return StyleTokens.success;
-        if (currentProfileId >= 3) return StyleTokens.danger;
-        return StyleTokens.accent;
+    function colorForProfile(profileId) {
+        switch (profileId) {
+            case 0: return StyleTokens.success;
+            case 1: return StyleTokens.accent;
+            case 2: return StyleTokens.warning;
+            case 3: return StyleTokens.danger;
+            case 4: return StyleTokens.danger;
+            default: return StyleTokens.textSecondary;
+        }
     }
+
+    readonly property string profileGlyph: glyphForProfile(currentProfileId)
+    readonly property color profileColor: colorForProfile(currentProfileId)
 
     // ── Synchronize Scheduler Selection ──────────────────────────────────────
     function syncSchedulerDefaults() {
@@ -557,23 +570,80 @@ FocusScope {
                                 widgetContext: root.widgetContext
                             }
 
-                            // Profiles Matrix
-                            Column {
+                            // Profiles Section Header
+                            Row {
                                 width: parent.width
-                                spacing: 4
+                                height: 16
+                                spacing: 6
+
+                                WidgetTextView {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "Power Profiles"
+                                    role: "caption"
+                                    colorOverride: StyleTokens.textPrimary
+                                    widgetContext: root.widgetContext
+                                }
+
+                                WidgetTextView {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "(" + root.profiles.length + ")"
+                                    role: "caption"
+                                    colorOverride: StyleTokens.textTertiary
+                                    widgetContext: root.widgetContext
+                                }
+                            }
+
+                            // Compact 2-Column Profiles Grid
+                            Grid {
+                                id: profilesGrid
+                                width: parent.width
+                                columns: (contentPane.width >= 280) ? 2 : 1
+                                spacing: 6
 
                                 Repeater {
                                     model: root.profiles
                                     delegate: PowerManagerOptionRow {
                                         required property var modelData
-                                        width: parent.width
+                                        width: (profilesGrid.columns === 2)
+                                            ? Math.floor((profilesGrid.width - profilesGrid.spacing) / 2)
+                                            : profilesGrid.width
+                                        height: 42
+                                        icon: root.glyphForProfile(modelData.id)
+                                        iconColor: (modelData.id === root.currentProfileId)
+                                            ? root.colorForProfile(modelData.id)
+                                            : StyleTokens.textSecondary
                                         title: modelData.name || ("Profile " + modelData.id)
                                         subtitle: {
                                             const details = modelData.module_details || {};
+                                            const getLabel = function(m) {
+                                                if (!m) return "";
+                                                if (typeof m === "string") return m;
+                                                if (typeof m === "object") {
+                                                    if (m.enabled === false) return "";
+                                                    return m.level_label || m.label || "";
+                                                }
+                                                return "";
+                                            };
                                             const parts = [];
-                                            if (details.thermal_profile) parts.push(details.thermal_profile);
-                                            if (details.tlp_pd) parts.push(details.tlp_pd);
-                                            if (details.sched_ext) parts.push(details.sched_ext);
+                                            const therm = getLabel(details.thermal_profile);
+                                            const tlp = getLabel(details.tlp_pd);
+                                            const sched = getLabel(details.sched_ext);
+                                            const disp = getLabel(details.display);
+
+                                            if (therm.length > 0) {
+                                                parts.push(therm);
+                                            } else if (tlp.length > 0) {
+                                                parts.push(tlp);
+                                            }
+
+                                            if (sched.length > 0 && sched !== "Disabled") {
+                                                parts.push(sched);
+                                            } else if (disp.length > 0) {
+                                                const split = disp.split("@");
+                                                if (split.length > 1) {
+                                                    parts.push(split[1].indexOf("Hz") >= 0 ? split[1] : (split[1] + "Hz"));
+                                                }
+                                            }
                                             return parts.length > 0 ? parts.join(" • ") : (modelData.description || "");
                                         }
                                         selected: modelData.id === root.currentProfileId
@@ -584,15 +654,27 @@ FocusScope {
                                 }
                             }
 
+                            // Telemetry Section Header
+                            WidgetTextView {
+                                width: parent.width
+                                text: "Subsystem Telemetry"
+                                role: "caption"
+                                colorOverride: StyleTokens.textPrimary
+                                widgetContext: root.widgetContext
+                            }
+
                             // Four Diagnostic Cards
                             Grid {
+                                id: diagnosticsGrid
                                 width: parent.width
-                                columns: (contentPane.width >= 340) ? 2 : 1
+                                columns: (contentPane.width >= 280) ? 2 : 1
                                 spacing: 6
 
                                 // 1. Scheduler Diagnostic
                                 WidgetStatusCard {
-                                    width: (parent.columns === 2) ? (parent.width - parent.spacing) / 2 : parent.width
+                                    width: (diagnosticsGrid.columns === 2)
+                                        ? Math.floor((diagnosticsGrid.width - diagnosticsGrid.spacing) / 2)
+                                        : diagnosticsGrid.width
                                     height: 44
                                     title: "Scheduler"
                                     icon: "󰓅"
@@ -607,7 +689,9 @@ FocusScope {
 
                                 // 2. Thermal Diagnostic
                                 WidgetStatusCard {
-                                    width: (parent.columns === 2) ? (parent.width - parent.spacing) / 2 : parent.width
+                                    width: (diagnosticsGrid.columns === 2)
+                                        ? Math.floor((diagnosticsGrid.width - diagnosticsGrid.spacing) / 2)
+                                        : diagnosticsGrid.width
                                     height: 44
                                     title: "Thermal"
                                     icon: "󰠠"
@@ -620,7 +704,9 @@ FocusScope {
 
                                 // 3. Display Diagnostic
                                 WidgetStatusCard {
-                                    width: (parent.columns === 2) ? (parent.width - parent.spacing) / 2 : parent.width
+                                    width: (diagnosticsGrid.columns === 2)
+                                        ? Math.floor((diagnosticsGrid.width - diagnosticsGrid.spacing) / 2)
+                                        : diagnosticsGrid.width
                                     height: 44
                                     title: "Display"
                                     icon: "󰍹"
@@ -633,7 +719,9 @@ FocusScope {
 
                                 // 4. Process Health Diagnostic
                                 WidgetStatusCard {
-                                    width: (parent.columns === 2) ? (parent.width - parent.spacing) / 2 : parent.width
+                                    width: (diagnosticsGrid.columns === 2)
+                                        ? Math.floor((diagnosticsGrid.width - diagnosticsGrid.spacing) / 2)
+                                        : diagnosticsGrid.width
                                     height: 44
                                     title: "Processes"
                                     icon: "󰒋"

@@ -6,6 +6,8 @@ import "../components"
 Item {
     id: root
 
+    property string icon: ""
+    property color iconColor: StyleTokens.textSecondary
     property string title: ""
     property string subtitle: ""
     property string badge: ""
@@ -17,7 +19,7 @@ Item {
     signal clicked()
 
     implicitWidth: 200
-    implicitHeight: subtitle.length > 0 ? 44 : 34
+    implicitHeight: subtitle.length > 0 ? 42 : 32
 
     opacity: enabled ? 1.0 : 0.45
 
@@ -46,24 +48,39 @@ Item {
     Row {
         id: contentRow
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
-        spacing: 8
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+        spacing: 6
+
+        WidgetIconGlyph {
+            id: iconItem
+            visible: root.icon.length > 0
+            anchors.verticalCenter: parent.verticalCenter
+            glyph: root.icon
+            size: 14
+            color: root.iconColor
+            widgetContext: root.widgetContext
+        }
 
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            width: contentRow.width - rightItems.width - contentRow.spacing
+            width: Math.max(0, contentRow.width
+                            - (iconItem.visible ? iconItem.width + contentRow.spacing : 0)
+                            - (rightItems.visible ? rightItems.width + contentRow.spacing : 0))
             spacing: 2
 
             WidgetTextView {
+                width: parent.width
                 text: root.title
                 role: "caption"
+                overflowMode: "elide"
                 colorOverride: root.selected ? StyleTokens.textPrimary : StyleTokens.textSecondary
                 widgetContext: root.widgetContext
             }
 
             WidgetTextView {
                 visible: root.subtitle.length > 0
+                width: parent.width
                 text: root.subtitle
                 role: "caption"
                 colorOverride: StyleTokens.textTertiary
@@ -74,6 +91,7 @@ Item {
 
         Row {
             id: rightItems
+            visible: root.badge.length > 0 || root.pending
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
 
@@ -93,7 +111,7 @@ Item {
                     anchors.centerIn: parent
                     text: root.badge
                     role: "caption"
-                    colorOverride: StyleTokens.textTertiary
+                    colorOverride: root.selected ? StyleTokens.accent : StyleTokens.textTertiary
                     widgetContext: root.widgetContext
                 }
             }
