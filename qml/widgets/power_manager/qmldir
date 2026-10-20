@@ -1,4 +1,6 @@
 singleton PowerManagerService 1.0 PowerManagerService.qml
+PowerManagerNavItem 1.0 PowerManagerNavItem.qml
+PowerManagerOptionRow 1.0 PowerManagerOptionRow.qml
 Full 1.0 Full.qml
 Minimum 1.0 Minimum.qml
 Circle 1.0 Circle.qml
