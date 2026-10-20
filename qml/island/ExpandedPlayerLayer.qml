@@ -156,6 +156,11 @@ Item {
         readonly property real uiScale: root.uiScale
         readonly property bool isEditMode: root.isEditMode
         readonly property int cornerRadius: root.userConfig ? root.userConfig.notchBottomCornerRadius : 14
+        readonly property real baseSlotHeight: {
+            const vertPadding = (root.userConfig && root.userConfig.notchExpandedPaddingVertical !== undefined)
+                ? root.userConfig.notchExpandedPaddingVertical * 2 : 12;
+            return Math.max(120, (root.userConfig ? root.userConfig.notchOpenHeight : 190) - (24 + vertPadding + 5));
+        }
     }
     readonly property var sharedWidgetContext: sharedContextObject
 

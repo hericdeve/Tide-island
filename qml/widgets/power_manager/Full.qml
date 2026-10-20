@@ -11,7 +11,8 @@ Item {
     property int slotSpan: 2
     property bool isEditMode: false
 
-    property real baseSlotHeight: 140
+    property real baseSlotHeight: (widgetContext && widgetContext.baseSlotHeight > 0)
+        ? widgetContext.baseSlotHeight : 140
     property string activeTab: "profiles" // "profiles" | "power" | "scheduler" | "tuning" | "processes"
     property string processSearchQuery: ""
 
