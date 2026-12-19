@@ -20,7 +20,6 @@
     "progress_bar",
     "progress_ring",
     "search_bar",
-    "status_card",
     "text_view"
   ],
   "actions": [

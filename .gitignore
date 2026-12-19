@@ -83,6 +83,3 @@ PULL_REQUEST.md
 .DS_Store
 Thumbs.db
 compilar.sh
-
-# graft's local graph cache — regenerable, not committed (run `graft build`).
-/graft/

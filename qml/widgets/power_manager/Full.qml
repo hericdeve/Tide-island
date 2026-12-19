@@ -51,12 +51,12 @@ FocusScope {
     readonly property real requestedContentWidth: 0
     readonly property real requestedExtraHeight: {
         switch (root.activeSection) {
-        case "overview": return 210;
-        case "power": return 250;
-        case "scheduler": return 280;
-        case "environment": return 280;
-        case "processes": return 330;
-        default: return 180;
+        case "overview": return 250;
+        case "power": return 260;
+        case "scheduler": return 290;
+        case "environment": return 290;
+        case "processes": return 340;
+        default: return 250;
         }
     }
     readonly property real requestedContentHeight: root.baseSlotHeight + Math.min(root.maxAllowedExpansion, root.requestedExtraHeight)
@@ -140,6 +140,53 @@ FocusScope {
 
     readonly property string profileGlyph: glyphForProfile(currentProfileId)
     readonly property color profileColor: colorForProfile(currentProfileId)
+
+    readonly property var telemetryItems: [
+        {
+            id: "scheduler",
+            title: "Scheduler",
+            icon: "󰓅",
+            iconColor: StyleTokens.textSecondary,
+            subtitle: root.activeScheduler.length > 0
+                ? (root.activeScheduler + (root.activeSchedulerMode.length > 0 ? " (" + root.activeSchedulerMode + ")" : ""))
+                : "Default (CFS)",
+            badge: "",
+            section: "scheduler"
+        },
+        {
+            id: "thermal",
+            title: "Thermal",
+            icon: "󰠠",
+            iconColor: StyleTokens.textSecondary,
+            subtitle: root.thermalProfileLabel.length > 0 ? root.thermalProfileLabel : "Standard",
+            badge: "",
+            section: "power"
+        },
+        {
+            id: "display",
+            title: "Display",
+            icon: "󰍹",
+            iconColor: StyleTokens.textSecondary,
+            subtitle: root.displayModeLabel.length > 0 ? root.displayModeLabel : "Standard",
+            badge: "",
+            section: "environment"
+        },
+        {
+            id: "processes",
+            title: "Processes",
+            icon: "󰒋",
+            iconColor: (root.processErrorCount > 0)
+                ? StyleTokens.danger
+                : ((root.overriddenProcessCount > 0) ? StyleTokens.warning : StyleTokens.textSecondary),
+            subtitle: (root.processErrorCount > 0)
+                ? (root.processErrorCount + " Errors")
+                : ((root.overriddenProcessCount > 0)
+                    ? (root.overriddenProcessCount + " Overridden")
+                    : "All Aligned"),
+            badge: (root.processErrorCount > 0) ? "Error" : "",
+            section: "processes"
+        }
+    ]
 
     // ── Synchronize Scheduler Selection ──────────────────────────────────────
     function syncSchedulerDefaults() {
@@ -269,13 +316,6 @@ FocusScope {
             width: parent.width
             height: root.topBarHeight
 
-            Rectangle {
-                anchors.fill: parent
-                radius: StyleTokens.radiusButton
-                color: StyleTokens.module
-                border.color: StyleTokens.track
-                border.width: 1
-            }
 
             Row {
                 anchors.left: parent.left
@@ -376,8 +416,7 @@ FocusScope {
             visible: root.noticeText.length > 0
             radius: StyleTokens.radiusButton
             color: StyleTokens.cardFillActive
-            border.color: root.noticeColor
-            border.width: 1
+            border.width: 0
 
             Row {
                 anchors.fill: parent
@@ -417,10 +456,11 @@ FocusScope {
                 id: horizontalNavBar
                 visible: !root.useVerticalRail
                 width: parent.width
-                height: 28
+                height: 30
                 spacing: 4
 
                 PowerManagerNavItem {
+                    height: parent.height
                     icon: "󰚥"
                     label: "Overview"
                     compact: root.width < 340
@@ -430,6 +470,7 @@ FocusScope {
                 }
 
                 PowerManagerNavItem {
+                    height: parent.height
                     icon: "󰠠"
                     label: "Power"
                     compact: root.width < 340
@@ -439,6 +480,7 @@ FocusScope {
                 }
 
                 PowerManagerNavItem {
+                    height: parent.height
                     icon: "󰓅"
                     label: "Scheduler"
                     compact: root.width < 340
@@ -448,6 +490,7 @@ FocusScope {
                 }
 
                 PowerManagerNavItem {
+                    height: parent.height
                     icon: "󰔄"
                     label: "Environment"
                     compact: root.width < 340
@@ -457,6 +500,7 @@ FocusScope {
                 }
 
                 PowerManagerNavItem {
+                    height: parent.height
                     icon: "󰒋"
                     label: "Processes"
                     compact: root.width < 340
@@ -535,7 +579,7 @@ FocusScope {
                 anchors.leftMargin: root.useVerticalRail ? 8 : 0
                 anchors.right: parent.right
                 anchors.top: root.useVerticalRail ? parent.top : horizontalNavBar.bottom
-                anchors.topMargin: root.useVerticalRail ? 0 : 6
+                anchors.topMargin: root.useVerticalRail ? 6 : 14
                 anchors.bottom: parent.bottom
 
                 Flickable {
@@ -559,16 +603,6 @@ FocusScope {
                             spacing: 8
                             visible: root.activeSection === "overview"
 
-                            // Current Profile Status Card
-                            WidgetStatusCard {
-                                width: parent.width
-                                height: 50
-                                title: root.currentProfileName
-                                icon: root.profileGlyph
-                                status: (root.powerSource === "battery" ? "Battery" : "AC") + " Active"
-                                statusColor: root.profileColor
-                                widgetContext: root.widgetContext
-                            }
 
                             // Profiles Section Header
                             Row {
@@ -670,72 +704,22 @@ FocusScope {
                                 columns: (contentPane.width >= 280) ? 2 : 1
                                 spacing: 6
 
-                                // 1. Scheduler Diagnostic
-                                WidgetStatusCard {
-                                    width: (diagnosticsGrid.columns === 2)
-                                        ? Math.floor((diagnosticsGrid.width - diagnosticsGrid.spacing) / 2)
-                                        : diagnosticsGrid.width
-                                    height: 44
-                                    title: "Scheduler"
-                                    icon: "󰓅"
-                                    status: root.activeScheduler.length > 0
-                                        ? (root.activeScheduler + (root.activeSchedulerMode.length > 0 ? " (" + root.activeSchedulerMode + ")" : ""))
-                                        : "Default (CFS/EEVDF)"
-                                    statusColor: StyleTokens.textSecondary
-                                    clickable: true
-                                    widgetContext: root.widgetContext
-                                    onClicked: root.activeSection = "scheduler"
-                                }
-
-                                // 2. Thermal Diagnostic
-                                WidgetStatusCard {
-                                    width: (diagnosticsGrid.columns === 2)
-                                        ? Math.floor((diagnosticsGrid.width - diagnosticsGrid.spacing) / 2)
-                                        : diagnosticsGrid.width
-                                    height: 44
-                                    title: "Thermal"
-                                    icon: "󰠠"
-                                    status: root.thermalProfileLabel.length > 0 ? root.thermalProfileLabel : "Standard"
-                                    statusColor: StyleTokens.textSecondary
-                                    clickable: true
-                                    widgetContext: root.widgetContext
-                                    onClicked: root.activeSection = "power"
-                                }
-
-                                // 3. Display Diagnostic
-                                WidgetStatusCard {
-                                    width: (diagnosticsGrid.columns === 2)
-                                        ? Math.floor((diagnosticsGrid.width - diagnosticsGrid.spacing) / 2)
-                                        : diagnosticsGrid.width
-                                    height: 44
-                                    title: "Display"
-                                    icon: "󰍹"
-                                    status: root.displayModeLabel.length > 0 ? root.displayModeLabel : "Standard"
-                                    statusColor: StyleTokens.textSecondary
-                                    clickable: true
-                                    widgetContext: root.widgetContext
-                                    onClicked: root.activeSection = "environment"
-                                }
-
-                                // 4. Process Health Diagnostic
-                                WidgetStatusCard {
-                                    width: (diagnosticsGrid.columns === 2)
-                                        ? Math.floor((diagnosticsGrid.width - diagnosticsGrid.spacing) / 2)
-                                        : diagnosticsGrid.width
-                                    height: 44
-                                    title: "Processes"
-                                    icon: "󰒋"
-                                    status: (root.processErrorCount > 0)
-                                        ? (root.processErrorCount + " Errors")
-                                        : ((root.overriddenProcessCount > 0)
-                                            ? (root.overriddenProcessCount + " Overridden")
-                                            : "All Aligned")
-                                    statusColor: (root.processErrorCount > 0)
-                                        ? StyleTokens.danger
-                                        : ((root.overriddenProcessCount > 0) ? StyleTokens.warning : StyleTokens.success)
-                                    clickable: true
-                                    widgetContext: root.widgetContext
-                                    onClicked: root.activeSection = "processes"
+                                Repeater {
+                                    model: root.telemetryItems
+                                    delegate: PowerManagerOptionRow {
+                                        required property var modelData
+                                        width: (diagnosticsGrid.columns === 2)
+                                            ? Math.floor((diagnosticsGrid.width - diagnosticsGrid.spacing) / 2)
+                                            : diagnosticsGrid.width
+                                        height: 40
+                                        icon: modelData.icon
+                                        iconColor: modelData.iconColor
+                                        title: modelData.title
+                                        subtitle: modelData.subtitle
+                                        badge: modelData.badge
+                                        widgetContext: root.widgetContext
+                                        onClicked: root.activeSection = modelData.section
+                                    }
                                 }
                             }
                         }
@@ -962,12 +946,11 @@ FocusScope {
                             // Scheduler Guidance Details Box
                             Rectangle {
                                 width: parent.width
-                                height: guidanceCol.implicitHeight + 12
+                                height: guidanceCol.implicitHeight + 8
                                 visible: parent.isAvail && parent.guidance !== null
                                 radius: StyleTokens.radiusButton
-                                color: StyleTokens.module
-                                border.color: StyleTokens.track
-                                border.width: 1
+                                color: StyleTokens.cardFillActive
+                                border.width: 0
                                 Column {
                                     id: guidanceCol
                                     anchors.fill: parent

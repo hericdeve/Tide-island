@@ -29,20 +29,9 @@ Item {
         radius: StyleTokens.radiusButton
         color: root.selected
             ? StyleTokens.cardFillActive
-            : (mouseArea.containsMouse && root.enabled ? StyleTokens.cardFillHover : StyleTokens.module)
-        border.color: root.selected ? StyleTokens.accent : StyleTokens.track
-        border.width: root.selected ? 1.5 : 1
+            : (mouseArea.containsMouse && root.enabled ? StyleTokens.cardFillHover : StyleTokens.transparent)
+        border.width: 0
 
-        // 2px selection rail
-        Rectangle {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: 2
-            radius: 1
-            color: StyleTokens.accent
-            visible: root.selected
-        }
     }
 
     Row {
@@ -103,8 +92,7 @@ Item {
                 width: badgeText.implicitWidth + 8
                 radius: 4
                 color: StyleTokens.cardFillActive
-                border.color: StyleTokens.track
-                border.width: 1
+                border.width: 0
 
                 WidgetTextView {
                     id: badgeText

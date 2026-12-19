@@ -16,7 +16,7 @@ Item {
     signal clicked()
 
     implicitWidth: compact ? 36 : 100
-    implicitHeight: compact ? 28 : 34
+    implicitHeight: compact ? 26 : 30
 
     Rectangle {
         id: bg
@@ -25,19 +25,8 @@ Item {
         color: root.selected
             ? StyleTokens.cardFillActive
             : (mouseArea.containsMouse ? StyleTokens.cardFillHover : StyleTokens.transparent)
-        border.color: root.selected ? StyleTokens.track : StyleTokens.transparent
-        border.width: root.selected ? 1 : 0
+        border.width: 0
 
-        // Subtle accent rail on left
-        Rectangle {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: 2
-            radius: 1
-            color: StyleTokens.accent
-            visible: root.selected
-        }
     }
 
     Row {
